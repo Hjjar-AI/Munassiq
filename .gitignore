@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+runtime/
+*.sqlite3
+*.sqlite3-*
+.coverage
+android-build.log
+
+# Local repository recovery snapshots (never publish).
+.repo-backups/
+operations/generated/
+*.jks
+*.keystore
+*.p12
