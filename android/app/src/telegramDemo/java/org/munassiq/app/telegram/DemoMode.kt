@@ -34,12 +34,14 @@ private class DemoMode(context: Context) : TelegramMode {
             listings = listOf(
                 Listing("event-1", ListingKind.EVENT, "Community Design Workshop",
                     "Bring a notebook for a workshop on planning community events.", "Demo Cultural Centre",
-                    sampleTime.plusSeconds(5 * 3600), sampleTime.plusSeconds(7 * 3600), "https://example.com"),
+                    sampleTime.plusSeconds(5 * 3600), sampleTime.plusSeconds(7 * 3600), "https://example.com",
+                    mapPin = MapPin(33.5138, 36.2765)),
                 Listing("event-2", ListingKind.EVENT, "لقاء منظمي الفعاليات",
                     "لقاء تجريبي لتبادل الخبرات في تنظيم الفعاليات.", "مركز المدينة التجريبي",
                     sampleTime.plusSeconds(29 * 3600)),
                 Listing("service-1", ListingKind.SERVICE, "Community Equipment Library",
-                    "Browse sample equipment and meeting room information.", "Demo Library"),
+                    "Browse sample equipment and meeting room information.", "Demo Library",
+                    mapPin = MapPin(33.515, 36.279)),
                 Listing("service-2", ListingKind.SERVICE, "قاعة الاجتماعات التجريبية",
                     "قاعة تجريبية لعرض معلومات المكان وطرق التواصل.", "المركز الثقافي")
             ))

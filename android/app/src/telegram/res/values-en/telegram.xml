@@ -73,4 +73,15 @@
     <string name="tg_add_admin">Add admin</string>
     <string name="tg_rota_invalid">Check hours, overlaps, and the recurring super admin turn.</string>
     <string name="tg_publish_rota">Publish rota and admin access</string>
+    <string name="tg_map_preview">Map preview</string>
+    <string name="tg_map_sample">Sample map · offline illustration</string>
+    <string name="tg_map_loading">Loading map</string>
+    <string name="tg_map_unavailable">Map preview unavailable</string>
+    <string name="tg_map_retry">Retry map preview</string>
+    <string name="tg_map_copy_sample">Copy sample OpenStreetMap link</string>
+    <string name="tg_map_open">Open in OpenStreetMap</string>
+    <string name="tg_map_latitude">Map pin latitude · optional</string>
+    <string name="tg_map_longitude">Map pin longitude · optional</string>
+    <string name="tg_map_coordinates_invalid">Enter both map coordinates in decimal degrees, or leave both blank. Latitude must be within ±85.05° and longitude within ±180°.</string>
+    <string name="tg_map_pin_at">Map pin %1$s, %2$s</string>
 </resources>

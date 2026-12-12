@@ -150,6 +150,7 @@ internal fun TelegramScreen(model: TelegramModel) {
                     page == details && listing != null -> Pane {
                         CatalogDetailTitle(listing.kind.catalogKey(), listing.title)
                         ListingInformation(listing)
+                        listing.mapPin?.let { pin -> ListingMap(pin, view.demo, model::mapPreview, external) }
                         if (listing.contact.isNotBlank()) {
                             Text(listing.contact)
                             if (!view.demo) OutlinedButton(onClick = { external(listing.contact) }) {
@@ -261,6 +262,9 @@ private fun ListingEditor(listing: Listing?, kind: ListingKind, canWrite: Boolea
     var title by rememberSaveable(original.id) { mutableStateOf(original.title) }
     var description by rememberSaveable(original.id) { mutableStateOf(original.description) }
     var place by rememberSaveable(original.id) { mutableStateOf(original.location) }
+    var latitude by rememberSaveable(original.id) { mutableStateOf(original.mapPin?.latitudeText.orEmpty()) }
+    var longitude by rememberSaveable(original.id) { mutableStateOf(original.mapPin?.longitudeText.orEmpty()) }
+    var invalidPin by rememberSaveable { mutableStateOf(false) }
     var start by rememberSaveable(original.id) { mutableStateOf(original.start.localInput()) }
     var end by rememberSaveable(original.id) { mutableStateOf(original.end.localInput()) }
     var contact by rememberSaveable(original.id) { mutableStateOf(original.contact) }
@@ -268,17 +272,28 @@ private fun ListingEditor(listing: Listing?, kind: ListingKind, canWrite: Boolea
     CatalogField(label("title"), title, { title = it })
     CatalogField(label("description"), description, { description = it }, singleLine = false)
     CatalogField(stringResource(R.string.tg_place), place, { place = it })
+    CatalogField(stringResource(R.string.tg_map_latitude), latitude, { latitude = it },
+        keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+    CatalogField(stringResource(R.string.tg_map_longitude), longitude, { longitude = it },
+        keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+    if (invalidPin) Text(stringResource(R.string.tg_map_coordinates_invalid), color = MaterialTheme.colorScheme.error)
     CatalogField(stringResource(R.string.tg_date_start), start, { start = it })
     CatalogField(stringResource(R.string.tg_date_end), end, { end = it })
     CatalogField(stringResource(R.string.tg_contact_hint), contact, { contact = it }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
     if (invalid) Text(stringResource(R.string.tg_form_invalid), color = MaterialTheme.colorScheme.error)
     Button(enabled = canWrite, onClick = {
-        val candidate = runCatching {
-            original.copy(title = title.trim(), description = description.trim(), location = place.trim(),
-                start = inputInstant(start), end = inputInstant(end), contact = contact.trim()).also(Listing::validate)
-        }.getOrNull()
-        invalid = candidate == null
-        if (candidate != null) onSave(candidate)
+        val pin = runCatching { MapPin.fromInput(latitude, longitude) }
+        invalidPin = pin.isFailure
+        invalid = false
+        if (!invalidPin) {
+            val candidate = runCatching {
+                original.copy(title = title.trim(), description = description.trim(), location = place.trim(),
+                    start = inputInstant(start), end = inputInstant(end), contact = contact.trim(),
+                    mapPin = pin.getOrThrow()).also(Listing::validate)
+            }.getOrNull()
+            invalid = candidate == null
+            if (candidate != null) onSave(candidate)
+        }
     }) { Text(stringResource(R.string.tg_save_draft)) }
 }
 
@@ -294,12 +309,14 @@ private fun ReviewDraft(draft: Draft, snapshot: Snapshot, canWrite: Boolean, onP
                 Text(stringResource(R.string.tg_current_version), style = MaterialTheme.typography.labelLarge)
                 Text(remote.title)
                 ListingInformation(remote)
+                remote.mapPin?.let { Text(stringResource(R.string.tg_map_pin_at, it.latitudeText, it.longitudeText)) }
                 if (remote.contact.isNotBlank()) Text(remote.contact)
             }
             Text(local?.title ?: remote?.title ?: id)
             if (local == null) Text(stringResource(R.string.tg_remove))
             else {
                 ListingInformation(local)
+                local.mapPin?.let { Text(stringResource(R.string.tg_map_pin_at, it.latitudeText, it.longitudeText)) }
                 if (local.contact.isNotBlank()) Text(local.contact)
             }
         }

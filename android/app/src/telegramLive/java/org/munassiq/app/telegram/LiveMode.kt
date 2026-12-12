@@ -68,6 +68,8 @@ private class LiveMode(context: Context) : TelegramMode {
     private val store = WorkspaceFile(workspaceFile,
         seal = { SealedCatalog.encrypt(localKey(true), alias, it) },
         open = { SealedCatalog.decrypt(localKey(false), alias, it) })
+    private val maps = OsmPreview(context.cacheDir.resolve("osm-listing-tiles-v1"))
+
     private val transport = TelegramTransport()
     override val session = CatalogSession(store, transport, transport::writeTime) {
         transport.estimatedTime() ?: Instant.now()
@@ -84,6 +86,8 @@ private class LiveMode(context: Context) : TelegramMode {
                 .setKeySize(256).build())
         }.generateKey()
     }
+
+    override suspend fun mapPreview(pin: MapPin) = maps.render(pin)
 
     override suspend fun create(token: String, group: String) {
         val id = group.trim().toLongOrNull() ?: throw CatalogFailure(Problem.INPUT)

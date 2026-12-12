@@ -1,5 +1,6 @@
 package org.munassiq.app.telegram
 
+import androidx.compose.ui.graphics.ImageBitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
@@ -15,12 +16,16 @@ internal fun JSONObject.optional(key: String) = if (isNull(key)) null else getSt
 
 internal fun Listing.encode() = json(
     "id" to id, "kind" to kind.name, "title" to title, "description" to description,
-    "location" to location, "start" to start?.toString(), "end" to end?.toString(), "contact" to contact
+    "location" to location, "start" to start?.toString(), "end" to end?.toString(), "contact" to contact,
+    "map_pin" to mapPin?.let { json("latitude" to it.latitude, "longitude" to it.longitude) }
 )
 internal fun listing(value: JSONObject) = Listing(
     value.getString("id"), ListingKind.valueOf(value.getString("kind")), value.getString("title"),
     value.getString("description"), value.getString("location"), value.optional("start")?.let(Instant::parse),
-    value.optional("end")?.let(Instant::parse), value.getString("contact")
+    value.optional("end")?.let(Instant::parse), value.getString("contact"),
+    if (value.isNull("map_pin")) null else value.getJSONObject("map_pin").let {
+        MapPin(it.getDouble("latitude"), it.getDouble("longitude"))
+    }
 )
 
 internal fun Editor.encode() = json("id" to id, "name" to name)
@@ -44,17 +49,23 @@ internal fun rota(value: JSONObject): Rota {
 }
 
 internal fun Snapshot.encode() = json(
-    "schema" to 1, "project" to project, "id" to id, "parent" to parent, "sequence" to sequence,
+    // Older writers must not silently strip pins during a full-catalog publication.
+    "schema" to if (listings.any { it.mapPin != null }) 2 else 1,
+    "project" to project, "id" to id, "parent" to parent, "sequence" to sequence,
     "published" to published.toString(), "listings" to JSONArray(listings.map(Listing::encode)),
     "editors" to JSONArray(editors.map(Editor::encode)), "rota" to rota.encode()
 )
 internal fun snapshot(value: JSONObject): Snapshot {
-    requireCatalog(value.getInt("schema") == 1, Problem.INVALID)
+    val schema = value.getInt("schema")
+    requireCatalog(schema in 1..2, Problem.INVALID)
     return Snapshot(
         value.getString("project"), value.getString("id"), value.optional("parent"), value.getLong("sequence"),
         Instant.parse(value.getString("published")), value.getJSONArray("listings").values(::listing),
         value.getJSONArray("editors").values(::editor), rota(value.getJSONObject("rota"))
-    ).also(Snapshot::validate)
+    ).also {
+        requireCatalog(schema == 2 || it.listings.none { listing -> listing.mapPin != null }, Problem.INVALID)
+        it.validate()
+    }
 }
 
 internal fun Connection.encode() = json("schema" to 1, "project" to project, "group" to group,
@@ -112,6 +123,7 @@ internal interface TelegramMode {
     suspend fun create(token: String, group: String)
     suspend fun importInvite(bytes: ByteArray, password: String)
     suspend fun exportInvite(actor: String?, password: String): ByteArray
+    suspend fun mapPreview(pin: MapPin): ImageBitmap? = null
     fun demoAction(action: DemoAction) = Unit
     fun demoEnrollment() = Unit
     fun sampleInvite(admin: Boolean): ByteArray = byteArrayOf()

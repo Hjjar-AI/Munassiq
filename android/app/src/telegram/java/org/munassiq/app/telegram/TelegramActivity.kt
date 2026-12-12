@@ -71,6 +71,8 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    internal suspend fun mapPreview(pin: MapPin) = mode.mapPreview(pin)
+
     internal fun refreshOnResume() {
         if (::mode.isInitialized && !mode.demo && view.value.workspace.connection != null)
             execute { session.refresh() }

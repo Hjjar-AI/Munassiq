@@ -61,6 +61,21 @@ Verify an interrupted publication, review a stale draft, or restore the previous
 catalog through the same screens as the live edition. **Try setup or an invite**
 opens demo enrollment, and **Reset demo** restores all sample content and settings.
 
+## Listing maps
+
+Admins can enter both optional pin coordinates in decimal degrees, keeping the
+human-readable location in its own field. Telegram Live fetches the visible
+OpenStreetMap tiles when a reader opens the listing detail. The **Open in
+OpenStreetMap** button sits below the preview and remains available during loading
+or if the preview fails. Tile files are cached on the device using the server
+headers. On the offline demo, a sample map appears instead, with a button to copy
+its link. **Reset demo** adds sample pins to an existing demo installation.
+[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
+
+Existing text-only catalogs remain readable. Update all Telegram installations
+before publishing map pins. Pinned listings use a newer snapshot schema so older
+writers cannot discard the coordinates during publication.
+
 ## Verification to run
 
 Build and install all three APKs alongside one another. On a de-Googled phone,

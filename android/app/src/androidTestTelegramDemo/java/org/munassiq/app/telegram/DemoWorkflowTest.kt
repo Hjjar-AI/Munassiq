@@ -26,7 +26,13 @@ class DemoWorkflowTest {
         try {
             var mode = createTelegramMode(context)
             val seeded = mode.session.state.published!!.listings
-            val ownerListing = Listing("owner-service", ListingKind.SERVICE, title = "An owner listing")
+            val pin = MapPin(33.5138, 36.2765)
+            val ownerListing = Listing("owner-service", ListingKind.SERVICE, title = "An owner listing", mapPin = pin)
+            val original = mode.session.state.published!!
+            val legacy = original.copy(listings = original.listings.map { it.copy(mapPin = null) }).encode()
+            assertEquals(1, legacy.getInt("schema"))
+            assertTrue(snapshot(legacy).listings.none { it.mapPin != null })
+            assertEquals(2, original.encode().getInt("schema"))
             mode.session.edit(ownerListing.id, ownerListing)
             mode.demoAction(DemoAction.INTERRUPT)
             expect(Problem.UNCERTAIN) { mode.session.publishDraft() }

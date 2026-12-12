@@ -26,7 +26,8 @@ internal data class Listing(
     val location: String = "",
     val start: Instant? = null,
     val end: Instant? = null,
-    val contact: String = ""
+    val contact: String = "",
+    val mapPin: MapPin? = null
 ) {
     fun validate() {
         requireCatalog(id.isNotBlank() && id.length <= 64 && title.isNotBlank() && title.length <= 160 &&
