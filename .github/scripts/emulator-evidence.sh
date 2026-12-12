@@ -20,7 +20,14 @@ capture() {
   timeout 10s adb -s "$serial" exec-out screencap -p > "$out/demo.png" || true
   timeout 10s adb -s "$serial" logcat -d -t 500 > "$out/logcat.txt" || true
 }
-trap capture EXIT
+restore_adb_shell=false
+finish_evidence() {
+  capture
+  if [[ $restore_adb_shell == true ]]; then
+    timeout 10s adb -s "$serial" unroot || true
+  fi
+}
+trap finish_evidence EXIT
 
 sha256sum "$apk" "$test_apk" > "$out/SHA256SUMS"
 python3 -B .github/scripts/android-artifact.py inspect telegramDemo "$apk" > "$out/apk.json"
@@ -48,14 +55,33 @@ run_setup_command "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-ce
 
 radio_command() { run_setup_command adb -s "$serial" shell "$@"; }
 
+set_adb_user() {
+  local command=$1 expected_uid=$2 actual_uid
+  run_setup_command adb -s "$serial" "$command"
+  run_setup_command adb -s "$serial" wait-for-device
+  actual_uid=$(radio_command id -u | tr -d '\r')
+  if [[ $actual_uid != "$expected_uid" ]]; then
+    printf 'ADB %s on API %s expected UID %s, got %s.\n' \
+      "$command" "$api" "$expected_uid" "$actual_uid" >&2
+    return 1
+  fi
+}
+
 prepare_offline() {
   local wifi data airplane attempt settled=0
-  if (( api >= 35 )); then
+  if (( api == 24 )); then
+    # This AOSP image denies CHANGE_WIFI_STATE to the ordinary shell user.
+    restore_adb_shell=true
+    set_adb_user root 0
+  elif (( api >= 35 )); then
     radio_command cmd connectivity airplane-mode enable
   fi
   radio_command svc wifi disable
   radio_command svc data disable
-  if (( api >= 35 )); then
+  if (( api == 24 )); then
+    set_adb_user unroot 2000
+    restore_adb_shell=false
+  elif (( api >= 35 )); then
     # The API 35 image can keep the mobile data preference on in airplane mode.
     radio_command settings put global mobile_data 0
   fi
