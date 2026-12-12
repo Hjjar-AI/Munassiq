@@ -37,14 +37,23 @@ def identity(path, variant, release=False, expected_code=None):
         raise SystemExit('APK package metadata missing')
     package, code, name = match.groups()
     permissions = set(re.findall(r"^uses-permission\S*: name='([^']+)'", text, re.M))
-    if (package != PACKAGES[variant] or "sdkVersion:'24'" not in text or "targetSdkVersion:'35'" not in text
-            or ('android.permission.INTERNET' in permissions) != (variant != 'telegramDemo')
-            or variant != 'backendLive' and 'android.permission.POST_NOTIFICATIONS' in permissions
-            or release and 'application-debuggable' in text or expected_code is not None and int(code) != expected_code):
-        raise SystemExit('APK variant, version, API, debuggable state or permissions differ from contract')
+    min_sdk = re.search(r"^(?:minSdkVersion|sdkVersion):'([0-9]+)'$", text, re.M)
+    target_sdk = re.search(r"^targetSdkVersion:'([0-9]+)'$", text, re.M)
+    if package != PACKAGES[variant]:
+        raise SystemExit(f'Expected package {PACKAGES[variant]}, found {package}')
+    if not min_sdk or min_sdk[1] != '24' or not target_sdk or target_sdk[1] != '35':
+        raise SystemExit('APK must have minSdk 24 and targetSdk 35')
+    if ('android.permission.INTERNET' in permissions) != (variant != 'telegramDemo'):
+        raise SystemExit(f'Unexpected INTERNET permission for {variant}')
+    if variant != 'backendLive' and 'android.permission.POST_NOTIFICATIONS' in permissions:
+        raise SystemExit(f'Unexpected POST_NOTIFICATIONS permission for {variant}')
+    if release and re.search(r'^application-debuggable$', text, re.M):
+        raise SystemExit('Release APK is debuggable')
+    if expected_code is not None and int(code) != expected_code:
+        raise SystemExit(f'Expected APK version code {expected_code}, found {code}')
     manifest = run('aapt2', 'dump', 'xmltree', path, '--file', 'AndroidManifest.xml')
     for attribute in ('allowBackup', 'usesCleartextTraffic'):
-        if not re.search(rf'android:{attribute}\([^\n]+?\)=(?:\(type 0x12\))?0x0\b', manifest):
+        if not re.search(rf'android:{attribute}\(0x[0-9a-f]+\)=(?:false|(?:\(type 0x12\))?0x0+)(?=\s|$)', manifest):
             raise SystemExit(f'APK must disable {attribute}')
     with zipfile.ZipFile(path) as archive:
         if not archive.infolist() or 'AndroidManifest.xml' not in archive.namelist():
@@ -117,7 +126,11 @@ def check_signature(output, expected):
 
 
 def main():
+    if len(sys.argv) < 3:
+        raise SystemExit('Usage: android-artifact.py <command> <variant> <arguments>')
     command, variant, *args = sys.argv[1:]
+    if variant not in PACKAGES:
+        raise SystemExit('Variant must be backendLive, telegramLive or telegramDemo')
     if command == 'inspect':
         print(json.dumps(identity(Path(args[0]), variant, len(args) == 2 and args[1] == 'release')))
     elif command == 'unsigned':

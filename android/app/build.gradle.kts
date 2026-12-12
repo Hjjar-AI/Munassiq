@@ -118,6 +118,11 @@ dependencies {
     add("backendLiveImplementation", "androidx.room:room-runtime:2.7.1")
     add("backendLiveImplementation", "androidx.room:room-ktx:2.7.1")
     add("kspBackendLive", "androidx.room:room-compiler:2.7.1")
+    constraints {
+        add("kspBackendLive", "com.google.guava:guava:33.7.2-jre") {
+            because("Fix the backend Room processor's build JVM dependency")
+        }
+    }
     add("backendLiveImplementation", "androidx.work:work-runtime-ktx:2.10.1")
     add("backendLiveImplementation", platform("com.google.firebase:firebase-bom:33.13.0"))
     add("backendLiveImplementation", "com.google.firebase:firebase-messaging")

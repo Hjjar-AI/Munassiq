@@ -3,6 +3,11 @@ import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 
 // Production runtime, KSP processors and build-plugin coordinates; no suite scopes or upgrades.
+def settingsClasspath
+gradle.settingsEvaluated { settings ->
+    settingsClasspath = settings.buildscript.configurations.findByName('classpath')
+}
+
 gradle.projectsEvaluated {
     def application = gradle.rootProject.project(':app')
     application.tasks.register('ciDependencyInventory') {
@@ -24,6 +29,8 @@ gradle.projectsEvaluated {
             processors.each { configuration ->
                 scopes.add([name: ":app:processor:${configuration.name}", configuration: configuration])
             }
+            if (!settingsClasspath?.canBeResolved) throw new GradleException('Missing settings buildscript classpath')
+            scopes.add([name: 'settings:buildscript:classpath', configuration: settingsClasspath])
             gradle.rootProject.allprojects.sort { it.path }.each { project ->
                 project.buildscript.configurations.findAll {
                     it.canBeResolved && it.name == 'classpath'
@@ -53,7 +60,9 @@ gradle.projectsEvaluated {
                 if (count > 0) populated.add(scope.name.toString())
             }
             if (!populated.containsAll(expected.collect { ":app:runtime:$it".toString() }) ||
-                    !populated.any { it.contains(':buildscript:') } || !populated.any { it.contains(':processor:ksp') }) {
+                    !populated.contains('::buildscript:classpath') ||
+                    !populated.contains('settings:buildscript:classpath') ||
+                    !populated.any { it.contains(':processor:ksp') }) {
                 throw new GradleException('Production runtime/build-plugin inventory incomplete')
             }
             def destination = new File(gradle.rootProject.projectDir.parentFile, 'ci-output/dependencies/inventory.json')

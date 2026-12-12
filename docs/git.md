@@ -29,10 +29,10 @@ the source-only Git hook in an individual checkout, run
 
 | Workflow | Output |
 | --- | --- |
-| 01 Repository | Source integrity, workflow policy and actionlint |
+| 01 Repository | Source integrity, APK inspection regression tests, workflow policy and actionlint |
 | 02 Android | Compile, Telegram JVM checks, Android lint or debug APK previews |
 | 03 Offline demo | API 24 and 35 AOSP emulator results and screenshots |
-| 04 Dependencies | Resolved variant, KSP, and build-plugin Maven coordinates and OSV findings |
+| 04 Dependencies | Resolved variant, KSP, and settings/project buildscript Maven coordinates and OSV findings |
 | 05 History | Redacted finding count for repository history |
 | 06 Security | Android and Actions CodeQL where the repository has access |
 | 07 Delivery | Signed Telegram APK or demo, with optional GitHub draft |
@@ -45,6 +45,12 @@ and Build Tools 35.0.0. PRs and pushes do not launch workflows. Android checks r
 against local validation or demo data. Django service, tests, and deployment are
 deferred. CodeQL on a private repository requires existing code-scanning access.
 Set `MUNASSIQ_CODEQL_READY=true` only after confirming that access.
+
+The December 12 dependency run reported advisories in the buildscript and Room
+processor graphs. The remediation updates Kotlin/KSP and places the Netty BOM and
+other library minimums on the buildscript classpath, with a separate KSP-only
+Guava constraint. The inventory includes the settings classpath that supplies the
+D8/R8 override. Run workflow 04 on the new revision to verify the resolved graph.
 
 The wrapper, Maven artifacts, and emulator images use separate caches.
 Default-branch runs can save and other refs restore only. CI artifacts expire
