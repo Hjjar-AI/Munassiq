@@ -1,5 +1,5 @@
 pluginManagement {
-    // Kotlin 2.4 requires a newer D8/R8 than the one embedded in AGP 8.11.
+    // AGP 8.13.2 bundles D8/R8 8.13.19, so use a release that supports Kotlin 2.4.
     buildscript {
         repositories { google(); mavenCentral() }
         dependencies { classpath("com.android.tools:r8:9.1.57") }

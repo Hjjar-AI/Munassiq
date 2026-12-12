@@ -71,11 +71,13 @@ commands above have not been executed; syntax/source checks alone have passed.
 
 Minimum Android 7.0 (API 24) keeps declarative Network Security Config available
 and avoids a separate Android 6 trust implementation. Compile/target SDK 35,
-Java 17 bytecode, Gradle 8.14.9, AGP 8.11.1, Kotlin/Compose compiler 2.4.21,
+Java 17 bytecode, Gradle 8.14.9, AGP 8.13.2, Kotlin/Compose compiler 2.4.21,
 D8/R8 9.1.57, Compose BOM 2025.04.01, Room 2.7.1 and KSP 2.3.15 are pinned in
-source. D8/R8 uses the published override for Kotlin 2.4 support. Build and
-dependency resolution under the updated pins remain to be verified.
-[Android Kotlin support](https://developer.android.com/build/kotlin-support)
+source. KSP 2.3.15 requires AGP 8.12 or later. D8/R8 uses the published override
+for Kotlin 2.4 support. Build and dependency resolution under the updated pins
+remain to be verified.
+[KSP requirements](https://github.com/google/ksp#compatibility-and-minimum-requirements)
+· [Android Kotlin support](https://developer.android.com/build/kotlin-support)
 Initial package/version placeholders are `org.munassiq.app`, code 1, name 0.1.0;
 review package/signing identity before the first real distribution.
 
