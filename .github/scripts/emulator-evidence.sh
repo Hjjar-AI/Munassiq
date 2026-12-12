@@ -6,6 +6,7 @@ mapfile -t serials < <(adb devices | awk '$2 == "device" {print $1}')
 [[ ${#serials[@]} == 1 && ${serials[0]} =~ ^emulator-[0-9]+$ ]]
 serial=${serials[0]}
 device() { adb -s "$serial" "$@"; }
+api=$(device shell getprop ro.build.version.sdk | tr -d '\r')
 package=org.munassiq.app.telegram.demo
 apk=android/app/build/outputs/apk/telegramDemo/debug/app-telegram-demo-debug.apk
 test_apk=android/app/build/outputs/apk/androidTest/telegramDemo/debug/app-telegram-demo-debug-androidTest.apk
@@ -13,16 +14,43 @@ case_ui=org.munassiq.app.telegram.DemoDeviceTest#offlineCatalogAndHandoff
 case_workflow=org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
 selected="$case_ui,$case_workflow"
 printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nCase %s\n' \
-  "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" \
-  "$(device shell getprop ro.build.version.sdk | tr -d '\r')" "$selected" > "$out/source.txt"
+  "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" > "$out/source.txt"
 sha256sum "$apk" "$test_apk" > "$out/SHA256SUMS"
 python3 -B .github/scripts/android-artifact.py inspect telegramDemo "$apk" > "$out/apk.json"
 "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$out/signer.txt"
-device shell settings put global airplane_mode_on 1
-device shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
-device shell svc wifi disable
-device shell svc data disable
-[[ $(device shell settings get global airplane_mode_on | tr -d '\r') == 1 ]]
+
+prepare_offline() {
+  local wifi data airplane attempt settled=0
+  if (( api >= 35 )); then
+    device shell cmd connectivity airplane-mode enable
+  fi
+  device shell svc wifi disable
+  device shell svc data disable
+  if (( api >= 35 )); then
+    # The API 35 image can keep the mobile data preference on in airplane mode.
+    device shell settings put global mobile_data 0
+  fi
+
+  for attempt in {1..30}; do
+    wifi=$(device shell settings get global wifi_on | tr -d '\r')
+    data=$(device shell settings get global mobile_data | tr -d '\r')
+    airplane=$(device shell settings get global airplane_mode_on | tr -d '\r')
+    printf 'Sample %s  wifi_on=%s  mobile_data=%s  airplane_mode_on=%s\n' \
+      "$attempt" "$wifi" "$data" "$airplane" | tee -a "$out/network.txt"
+    if [[ $wifi == 0 && $data == 0 && ( $api -lt 35 || $airplane == 1 ) ]]; then
+      settled=$((settled + 1))
+      if (( settled == 2 )); then
+        return 0
+      fi
+    else
+      settled=0
+    fi
+    sleep 1
+  done
+  printf 'Offline settings did not settle on API %s. See network.txt for observations.\n' "$api" >&2
+  return 1
+}
+prepare_offline
 device install "$apk"
 device install -t "$test_apk"
 device shell pm path "$package" > "$out/installation.txt"
