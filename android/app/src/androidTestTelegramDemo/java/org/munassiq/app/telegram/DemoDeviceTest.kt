@@ -2,6 +2,7 @@ package org.munassiq.app.telegram
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -28,7 +29,11 @@ class DemoDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(PackageManager.PERMISSION_DENIED,
             context.packageManager.checkPermission(Manifest.permission.INTERNET, context.packageName))
-        val title = "Community Design Workshop"
+        assertEquals("منسق (تجريبي)", context.applicationInfo.loadLabel(context.packageManager).toString())
+        val configuration = app.activity.resources.configuration
+        assertEquals("ar", configuration.locales[0].language)
+        assertEquals(View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)
+        val title = "ورشة تصميم المبادرات المجتمعية"
         val catalog = hasScrollToIndexAction()
         app.waitUntil(15_000) {
             app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty()
@@ -41,5 +46,13 @@ class DemoDeviceTest {
             app.onAllNodesWithText(app.activity.getString(R.string.tg_demo_applied)).fetchSemanticsNodes().isNotEmpty()
         }
         app.onNodeWithText(app.activity.getString(R.string.tg_demo_applied)).performScrollTo().assertIsDisplayed()
+
+        app.onNodeWithText(app.activity.getString(R.string.settings)).performClick()
+        app.onNodeWithText("English").performScrollTo().performClick()
+        app.waitUntil(10_000) { app.activity.resources.configuration.locales[0].language == "en" }
+        app.onNodeWithText("Language").assertIsDisplayed()
+        app.onNodeWithText("العربية").performScrollTo().performClick()
+        app.waitUntil(10_000) { app.activity.resources.configuration.locales[0].language == "ar" }
+        app.onNodeWithText("اللغة").assertIsDisplayed()
     }
 }

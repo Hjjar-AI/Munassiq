@@ -2,7 +2,6 @@ package org.munassiq.app.telegram
 
 import android.app.Application
 import android.content.Context
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,24 +15,24 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.munassiq.app.withDisplayLanguage
 import java.time.Instant
-import java.util.Locale
 
 class TelegramActivity : ComponentActivity() {
     private val model: TelegramModel by viewModels()
 
     override fun attachBaseContext(base: Context) {
-        val chosen = base.getSharedPreferences("display", MODE_PRIVATE).getString("language", "system")
-        val tag = if (chosen in listOf("ar", "en")) chosen!! else
-            if (base.resources.configuration.locales[0].language == "en") "en" else "ar"
-        val locale = Locale.forLanguageTag(tag)
-        val configuration = Configuration(base.resources.configuration).apply { setLocale(locale); setLayoutDirection(locale) }
-        super.attachBaseContext(base.createConfigurationContext(configuration))
+        super.attachBaseContext(base.withDisplayLanguage())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TelegramScreen(model) }
+        setContent {
+            TelegramScreen(model) { language ->
+                getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
+                recreate()
+            }
+        }
     }
 
     override fun onResume() {

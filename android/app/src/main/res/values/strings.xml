@@ -10,7 +10,8 @@
   <string name="announcements">الإعلانات</string>
   <string name="apk_download_url">رابط تنزيل التطبيق</string>
   <string name="apk_version_code">رقم إصدار تطبيق أندرويد</string>
-  <string name="app_name">مُنسِّق</string>
+  <string name="app_name">منسق</string>
+  <string name="app_launcher_name" translatable="false">منسق</string>
   <string name="apply">طلب صفة منظّم</string>
   <string name="apply_filters">تطبيق المرشحات</string>
   <string name="approved">منشور</string>

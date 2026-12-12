@@ -3,14 +3,15 @@
 | APK | Package | Builds with |
 | --- | --- | --- |
 | Backend Android | `org.munassiq.app` | `bash operations/scripts/build_android.sh --validation` |
-| Telegram | `org.munassiq.app.telegram` | `bash operations/scripts/build_android.sh --telegram` |
-| Telegram Demo | `org.munassiq.app.telegram.demo` | `bash operations/scripts/build_android.sh --telegram-demo` |
+| منسق | `org.munassiq.app.telegram` | `bash operations/scripts/build_android.sh --telegram` |
+| منسق (تجريبي) | `org.munassiq.app.telegram.demo` | `bash operations/scripts/build_android.sh --telegram-demo` |
 
 Both Telegram APKs are designed to run on Android 7.0 and later without Google
 Play services or Google sign-in. The live edition uses Android HTTPS to reach
 Telegram. The demo has no Internet permission and uses fictional data. Firebase
-configuration belongs to the backend edition. APK compilation and phone
-verification for the new editions are pending. [Android builds](android.md) ·
+configuration belongs to the backend edition. Both Telegram editions open in Arabic
+by default. Choose **English** under **الإعدادات → اللغة** to switch the interface.
+The launcher names stay in Arabic. [Android builds](android.md) ·
 [Manual CI and signing](git.md)
 
 The editions share the catalog theme, search, listing cards, title cards, basic
@@ -59,7 +60,8 @@ controls** switches roles, advances time, simulates connection loss, inserts a
 competing publication, or interrupts the next write after it reaches the fake pin.
 Verify an interrupted publication, review a stale draft, or restore the previous
 catalog through the same screens as the live edition. **Try setup or an invite**
-opens demo enrollment, and **Reset demo** restores all sample content and settings.
+opens demo enrollment, and **Reset demo** restores the sample catalog in the
+selected language. Switching languages preserves the current catalog and drafts.
 
 ## Listing maps
 

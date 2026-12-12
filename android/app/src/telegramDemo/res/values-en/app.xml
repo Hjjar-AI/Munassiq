@@ -1,1 +1,16 @@
-<resources><string name="telegram_app_name">Munassiq Demo</string></resources>
+<resources>
+    <string name="app_name">Munassiq (Demo)</string>
+    <string name="demo_admin">Demo admin</string>
+    <string name="demo_workshop_title">Community Design Workshop</string>
+    <string name="demo_workshop_description">Bring a notebook for a workshop on planning community events.</string>
+    <string name="demo_workshop_place">Demo Cultural Centre</string>
+    <string name="demo_meetup_title">Event Organizers Meetup</string>
+    <string name="demo_meetup_description">Meet other organizers and share your experience planning events.</string>
+    <string name="demo_meetup_place">Demo City Centre</string>
+    <string name="demo_library_title">Community Equipment Library</string>
+    <string name="demo_library_description">Browse sample equipment and meeting room information.</string>
+    <string name="demo_library_place">Demo Library</string>
+    <string name="demo_meeting_room_title">Demo Meeting Room</string>
+    <string name="demo_meeting_room_description">See room details and contact information.</string>
+    <string name="demo_meeting_room_place">Cultural Centre</string>
+</resources>

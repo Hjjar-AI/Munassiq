@@ -13,6 +13,7 @@ import org.json.JSONObject
 import org.munassiq.app.MunassiqApplication
 import org.munassiq.app.data.ApiFailure
 import org.munassiq.app.data.Repository
+import org.munassiq.app.displayLanguage
 import java.time.ZoneId
 
 data class Screen(val path: String, val title: String, val kind: String = "list", val extra: JSONObject = JSONObject())
@@ -58,10 +59,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         mutable.value = mutable.value.copy(busy = true, error = null)
         try {
             repository.signIn(email, password)
-            val display=getApplication<Application>().getSharedPreferences("display",android.content.Context.MODE_PRIVATE)
-            val selected=display.getString("language","system")
-            val phone=android.content.res.Resources.getSystem().configuration.locales[0].language
-            val language=if(selected in listOf("ar","en"))selected else if(phone=="en")"en"else"ar"
+            val language = getApplication<Application>().displayLanguage()
             runCatching{repository.mutate("me/notification-preferences/","PATCH",JSONObject().put("language",language).put("time_zone",ZoneId.systemDefault().id))}
             org.munassiq.app.notifications.DeviceSync.enqueue(getApplication())
             history.clear(); mutable.value = UiState(user = repository.user()); refresh()

@@ -367,3 +367,12 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   Version reservation and its branch guard were checked with isolated inputs.
   Gradle compilation, Android tests, emulator checks, live Telegram, and hosted
   workflows remain pending.
+
+## 2026-12-12 — Munassiq launcher icon
+
+- Added the supplied Arabic wordmark with the app's light mint theme color as
+  the shared launcher icon for Backend, Telegram Live, and Telegram Demo.
+- All three editions use the flattened PNG in five Android display densities.
+  The wordmark spans about 96% of the icon width. Checked manifest references,
+  PNG dimensions, and side padding at each density.
+  The launcher appearance on a device awaits a rebuilt APK.

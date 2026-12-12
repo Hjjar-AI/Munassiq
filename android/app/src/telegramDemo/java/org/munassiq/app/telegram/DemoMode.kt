@@ -2,6 +2,8 @@ package org.munassiq.app.telegram
 
 import android.content.Context
 import org.json.JSONObject
+import org.munassiq.app.R
+import org.munassiq.app.withDisplayLanguage
 import java.time.DayOfWeek
 import java.time.Instant
 import java.util.UUID
@@ -12,7 +14,7 @@ private val sampleTime = Instant.parse("2026-01-05T05:00:00Z")
 private const val editorId = "demo-editor"
 private val sampleConnection = Connection("munassiq-demo", "", -1, "", ownerId)
 
-private class DemoMode(context: Context) : TelegramMode {
+private class DemoMode(private val context: Context) : TelegramMode {
     override val demo = true
     private val preferences = context.getSharedPreferences("demo-controls", Context.MODE_PRIVATE)
     private val workspace = WorkspaceFile(context.filesDir.resolve("demo-workspace"))
@@ -28,22 +30,23 @@ private class DemoMode(context: Context) : TelegramMode {
 
     private fun clock() = Instant.ofEpochSecond(preferences.getLong("clock", sampleTime.epochSecond))
     private fun seed() {
+        val strings = context.withDisplayLanguage().resources
         val sample = Snapshot(project = sampleConnection.project, published = sampleTime,
-            editors = listOf(Editor(editorId, "Demo admin")),
+            editors = listOf(Editor(editorId, strings.getString(R.string.demo_admin))),
             rota = Rota(DayOfWeek.values().associateWith { listOf(Slot(ownerId, 0, 9), Slot(editorId, 9, 24)) }),
             listings = listOf(
-                Listing("event-1", ListingKind.EVENT, "Community Design Workshop",
-                    "Bring a notebook for a workshop on planning community events.", "Demo Cultural Centre",
+                Listing("event-1", ListingKind.EVENT, strings.getString(R.string.demo_workshop_title),
+                    strings.getString(R.string.demo_workshop_description), strings.getString(R.string.demo_workshop_place),
                     sampleTime.plusSeconds(5 * 3600), sampleTime.plusSeconds(7 * 3600), "https://example.com",
                     mapPin = MapPin(33.5138, 36.2765)),
-                Listing("event-2", ListingKind.EVENT, "لقاء منظمي الفعاليات",
-                    "لقاء تجريبي لتبادل الخبرات في تنظيم الفعاليات.", "مركز المدينة التجريبي",
+                Listing("event-2", ListingKind.EVENT, strings.getString(R.string.demo_meetup_title),
+                    strings.getString(R.string.demo_meetup_description), strings.getString(R.string.demo_meetup_place),
                     sampleTime.plusSeconds(29 * 3600)),
-                Listing("service-1", ListingKind.SERVICE, "Community Equipment Library",
-                    "Browse sample equipment and meeting room information.", "Demo Library",
+                Listing("service-1", ListingKind.SERVICE, strings.getString(R.string.demo_library_title),
+                    strings.getString(R.string.demo_library_description), strings.getString(R.string.demo_library_place),
                     mapPin = MapPin(33.515, 36.279)),
-                Listing("service-2", ListingKind.SERVICE, "قاعة الاجتماعات التجريبية",
-                    "قاعة تجريبية لعرض معلومات المكان وطرق التواصل.", "المركز الثقافي")
+                Listing("service-2", ListingKind.SERVICE, strings.getString(R.string.demo_meeting_room_title),
+                    strings.getString(R.string.demo_meeting_room_description), strings.getString(R.string.demo_meeting_room_place))
             ))
         remote.write(Workspace(published = sample))
         workspace.write(Workspace(sampleConnection, sample, sampleTime))

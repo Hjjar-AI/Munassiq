@@ -45,7 +45,7 @@ private const val demo = "demo"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TelegramScreen(model: TelegramModel) {
+internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
     val view by model.state.collectAsStateWithLifecycle()
     val workspace = view.workspace
     val current = workspace.published
@@ -84,15 +84,15 @@ internal fun TelegramScreen(model: TelegramModel) {
             topBar = {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 7.dp)) {
-                        Text(stringResource(R.string.telegram_app_name), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                         FlowRow {
                             if (page != catalog) TextButton(onClick = { page = catalog }) { Text(label("back")) }
                             if (workspace.connection != null) TextButton(enabled = !view.busy,
                                 onClick = { model.execute { session.refresh() } }) { Text(stringResource(R.string.tg_refresh)) }
                             if (view.demo && page != demo)
                                 TextButton(onClick = { page = demo }) { Text(stringResource(R.string.tg_demo_controls)) }
-                            if (page != access && workspace.connection != null)
-                                TextButton(onClick = { page = access }) { Text(label("settings")) }
+                            if (page != access)
+                                TextButton(onClick = { page = access }) { Text(stringResource(R.string.settings)) }
                         }
                     }
                 }
@@ -114,6 +114,13 @@ internal fun TelegramScreen(model: TelegramModel) {
                         color = MaterialTheme.colorScheme.error)
                 }
                 when {
+                    page == access -> Pane {
+                        AccessPanel(model, view, canWrite && actor == ownerId,
+                            onRota = { page = rota }, dark = dark, onDark = { selected ->
+                                dark = selected
+                                preferences.edit().putString("theme", selected).apply()
+                            }, onLanguageChange = onLanguageChange)
+                    }
                     !view.ready -> Unit
                     page == demo -> Pane {
                         DemoPanel(model, view, onEnrollment = {
@@ -121,13 +128,6 @@ internal fun TelegramScreen(model: TelegramModel) {
                         })
                     }
                     workspace.connection == null -> Pane { Enrollment(model, view) }
-                    page == access -> Pane {
-                        AccessPanel(model, view, canWrite && actor == ownerId,
-                            onRota = { page = rota }, dark = dark, onDark = { selected ->
-                                dark = selected
-                                preferences.edit().putString("theme", selected).apply()
-                            })
-                    }
                     page == rota && current != null -> Pane {
                         RotaEditor(current, canWrite && actor == ownerId) { expected, editors, schedule ->
                             model.execute(after = { page = access }) { session.publishRota(expected, editors, schedule) }
@@ -365,10 +365,10 @@ private fun Enrollment(model: TelegramModel, view: TelegramView) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccessPanel(model: TelegramModel, view: TelegramView, isOwner: Boolean, onRota: () -> Unit,
-                        dark: String, onDark: (String) -> Unit) {
+                        dark: String, onDark: (String) -> Unit, onLanguageChange: (String) -> Unit) {
     val current = view.workspace.published
     val actor = view.workspace.connection?.actor
-    val activity = LocalContext.current as? android.app.Activity
+    val language = LocalContext.current.resources.configuration.locales[0].language
     var password by remember { mutableStateOf("") }
     var inviteFor by rememberSaveable { mutableStateOf<String?>(null) }
     var restore by rememberSaveable { mutableStateOf(false) }
@@ -376,19 +376,20 @@ private fun AccessPanel(model: TelegramModel, view: TelegramView, isOwner: Boole
         if (uri != null) model.saveInvite(uri, inviteFor, password)
         password = ""
     }
-    Text(current?.editorName(actor) ?: stringResource(R.string.tg_reader))
+    Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
+    FlowRow {
+        for ((key, name) in listOf("ar" to "العربية", "en" to "English")) {
+            FilterChip(selected = language == key, onClick = { if (language != key) onLanguageChange(key) },
+                label = { Text(name) }, modifier = Modifier.padding(end = 4.dp))
+        }
+    }
     FlowRow {
         for ((key, resource) in listOf("system" to R.string.tg_system, "light" to R.string.tg_light, "dark" to R.string.tg_dark)) {
             FilterChip(dark == key, { onDark(key) }, label = { Text(stringResource(resource)) }, modifier = Modifier.padding(end = 4.dp))
         }
     }
-    FlowRow {
-        for ((name, key) in listOf("العربية" to "ar", "English" to "en")) {
-            TextButton(onClick = {
-                activity?.getSharedPreferences("display", 0)?.edit()?.putString("language", key)?.apply()
-                activity?.recreate()
-            }) { Text(name) }
-        }
+    if (view.workspace.connection != null) {
+        Text(current?.editorName(actor) ?: stringResource(R.string.tg_reader))
     }
     if (actor == ownerId && current != null) {
         Button(enabled = isOwner, onClick = onRota) { Text(stringResource(R.string.tg_rota)) }

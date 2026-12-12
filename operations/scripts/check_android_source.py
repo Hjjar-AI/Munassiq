@@ -15,7 +15,8 @@ VARIANTS = {
 
 
 def strings(root, language):
-    return {entry.attrib['name'] for path in (root / 'res' / language).glob('*.xml')
+    return {entry.attrib['name']: entry.get('translatable') != 'false'
+            for path in (root / 'res' / language).glob('*.xml')
             for entry in ET.parse(path).getroot().findall('string')}
 
 
@@ -28,10 +29,11 @@ def main():
         for source in sets:
             path = SOURCES / source
             ar, en = strings(path, 'values'), strings(path, 'values-en')
-            if ar != en:
-                raise SystemExit(f'{source}: Arabic and English string keys differ')
+            fixed = {name for name, translatable in ar.items() if not translatable}
+            if ar.keys() - fixed != en.keys():
+                raise SystemExit(f'{source}: translatable Arabic and English string keys differ')
             arabic.update(ar)
-            english.update(en)
+            english.update(en.keys() | fixed)
             manifest = path / 'AndroidManifest.xml'
             if manifest.exists():
                 element = ET.parse(manifest).getroot()

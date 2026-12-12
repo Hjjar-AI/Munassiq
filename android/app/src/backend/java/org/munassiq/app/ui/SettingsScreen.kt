@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.munassiq.app.BuildConfig
+import org.munassiq.app.DEFAULT_DISPLAY_LANGUAGE
+import org.munassiq.app.displayLanguage
 
 @Composable fun SettingsScreen(model:AppViewModel,edit:(FormSpec)->Unit){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val user=model.repository.user()
@@ -62,10 +64,9 @@ import org.munassiq.app.BuildConfig
             }
             HorizontalDivider(Modifier.padding(vertical=16.dp))
             Text(label("display_section"),style=MaterialTheme.typography.titleLarge)
-            Selection(label("language"),prefs.getString("language","system").orEmpty(),listOf("system" to label("system"),"ar" to "العربية","en" to "English")){value->scope.launch{
+            Selection(label("language"),prefs.getString("language",DEFAULT_DISPLAY_LANGUAGE).orEmpty(),listOf("ar" to "العربية","en" to "English","system" to label("system"))){value->scope.launch{
                 try{
-                    val phone=android.content.res.Resources.getSystem().configuration.locales[0].language
-                    val locale=if(value=="system")if(phone=="en")"en"else"ar"else value
+                    val locale=displayLanguage(value)
                     if(user!=null)model.repository.mutate("me/notification-preferences/","PATCH",JSONObject().put("language",locale).put("time_zone",java.time.ZoneId.systemDefault().id))
                     prefs.edit().putString("language",value).apply();(context as? Activity)?.recreate()
                 }catch(error:Exception){model.showError(error)}

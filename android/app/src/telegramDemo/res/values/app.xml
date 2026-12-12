@@ -1,1 +1,17 @@
-<resources><string name="telegram_app_name">مُنسِّق · عرض تجريبي</string></resources>
+<resources>
+    <string name="app_name">منسق (تجريبي)</string>
+    <string name="app_launcher_name" translatable="false">منسق (تجريبي)</string>
+    <string name="demo_admin">مدير تجريبي</string>
+    <string name="demo_workshop_title">ورشة تصميم المبادرات المجتمعية</string>
+    <string name="demo_workshop_description">أحضر دفتر ملاحظات للمشاركة في ورشة عن تنظيم الفعاليات المجتمعية.</string>
+    <string name="demo_workshop_place">المركز الثقافي التجريبي</string>
+    <string name="demo_meetup_title">لقاء منظمي الفعاليات</string>
+    <string name="demo_meetup_description">لقاء لتبادل الخبرات في تنظيم الفعاليات.</string>
+    <string name="demo_meetup_place">مركز المدينة التجريبي</string>
+    <string name="demo_library_title">مكتبة إعارة المعدات</string>
+    <string name="demo_library_description">تعرّف على المعدات المتاحة للإعارة ومعلومات قاعة الاجتماعات.</string>
+    <string name="demo_library_place">المكتبة التجريبية</string>
+    <string name="demo_meeting_room_title">قاعة الاجتماعات التجريبية</string>
+    <string name="demo_meeting_room_description">اطّلع على معلومات القاعة وطرق التواصل.</string>
+    <string name="demo_meeting_room_place">المركز الثقافي</string>
+</resources>
