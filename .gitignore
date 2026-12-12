@@ -14,3 +14,5 @@ operations/generated/
 *.jks
 *.keystore
 *.p12
+
+/ci-output/

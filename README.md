@@ -2,6 +2,9 @@
 
 A professional directory and event app. Never submit patient or clinical data.
 
+[Telegram edition and offline demo](docs/telegram.md) cover the invite-only
+Android pilot. [GitHub workflows](docs/git.md) cover manual CI and signed delivery.
+
 ## What is available now
 
 The Django backend core and account/role APIs are implemented. This includes signup,

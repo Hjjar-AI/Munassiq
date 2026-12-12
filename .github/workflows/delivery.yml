@@ -1,0 +1,145 @@
+name: 07 - Sign Telegram APK and prepare delivery
+'on':
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: telegramLive signs the live APK. telegramDemo signs the offline demo.
+        type: choice
+        options: [telegramLive, telegramDemo]
+        default: telegramDemo
+      publication:
+        description: artifact retains a download for one day. draft also creates an unpublished GitHub Release.
+        type: choice
+        options: [artifact, draft]
+        default: artifact
+      confirm:
+        description: Reserve a new version code and run the selected delivery
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-delivery
+  cancel-in-progress: false
+jobs:
+  reserve:
+    if: ${{ inputs.confirm && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Confirm signing readiness
+        env:
+          SIGNING_READY: ${{ inputs.edition == 'telegramLive' && vars.MUNASSIQ_TELEGRAM_SIGNING_READY || inputs.edition == 'telegramDemo' && vars.MUNASSIQ_DEMO_SIGNING_READY || 'false' }}
+        run: test "$SIGNING_READY" = true
+      - name: Reserve immutable version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          VERSION_FLOOR: ${{ vars.MUNASSIQ_ANDROID_VERSION_FLOOR }}
+        run: python3 -B .github/scripts/release-registry.py reserve
+  build:
+    needs: reserve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-android
+      - name: Build unsigned and record artifact identity
+        env:
+          EDITION: ${{ inputs.edition }}
+          VERSION_CODE: ${{ needs.reserve.outputs.code }}
+        run: |
+          set -euo pipefail
+          mkdir -p ci-output
+          case "$EDITION" in
+            telegramLive) task=assembleTelegramLiveRelease ;;
+            telegramDemo) task=assembleTelegramDemoRelease ;;
+            *) exit 2 ;;
+          esac
+          ./android/gradlew --project-dir android --no-daemon --console=plain ":app:$task" \
+            -Pmunassiq.unsigned=true "-Pmunassiq.versionCode=$VERSION_CODE" 2>&1 | tee ci-output/build.log
+          shopt -s nullglob
+          apks=(android/app/build/outputs/apk/"$EDITION"/release/*.apk)
+          test "${#apks[@]}" -eq 1
+          python3 -B .github/scripts/android-artifact.py unsigned "$EDITION" "${apks[0]}" ci-output/unsigned "$VERSION_CODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: unsigned-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ci-output/unsigned/
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: delivery-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-output/build.log
+          retention-days: 1
+          if-no-files-found: warn
+  sign:
+    needs: [reserve, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.edition == 'telegramLive' && 'telegram-signing' || 'telegram-demo-signing' }}
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager 'build-tools;35.0.0'
+      - name: Download this run and attempt only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name "unsigned-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output/unsigned
+      - name: Sign and compare against expected certificate
+        env:
+          EDITION: ${{ inputs.edition }}
+          VERSION_CODE: ${{ needs.reserve.outputs.code }}
+          MUNASSIQ_SIGN_KEYSTORE_BASE64: ${{ secrets.MUNASSIQ_SIGN_KEYSTORE_BASE64 }}
+          MUNASSIQ_SIGN_KEY_ALIAS: ${{ secrets.MUNASSIQ_SIGN_KEY_ALIAS }}
+          MUNASSIQ_SIGN_STORE_PASSWORD: ${{ secrets.MUNASSIQ_SIGN_STORE_PASSWORD }}
+          MUNASSIQ_SIGN_KEY_PASSWORD: ${{ secrets.MUNASSIQ_SIGN_KEY_PASSWORD }}
+          MUNASSIQ_SIGN_CERT_SHA256: ${{ vars.MUNASSIQ_SIGN_CERT_SHA256 }}
+        run: python3 -B .github/scripts/android-artifact.py sign "$EDITION" ci-output/unsigned ci-output/signed "$VERSION_CODE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: signed-${{ inputs.edition }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ci-output/signed/
+          retention-days: 1
+          if-no-files-found: error
+  draft:
+    if: ${{ inputs.publication == 'draft' }}
+    needs: [reserve, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || sdkmanager 'build-tools;35.0.0'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          EDITION: ${{ inputs.edition }}
+          VERSION_CODE: ${{ needs.reserve.outputs.code }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "signed-$EDITION-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output/signed
+          python3 -B .github/scripts/release-registry.py draft "$EDITION" "$VERSION_CODE" ci-output/signed

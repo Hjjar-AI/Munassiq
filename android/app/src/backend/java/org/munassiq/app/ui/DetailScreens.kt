@@ -30,12 +30,7 @@ import java.time.ZoneId
     }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{
-            Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)){
-                Column(Modifier.fillMaxWidth().padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    AppGlyph(if(kind=="event")"events" else "services",Modifier.size(28.dp))
-                    Text(payload.optString("title",payload.optString("name")),style=MaterialTheme.typography.headlineSmall)
-                }
-            }
+            CatalogDetailTitle(if (kind == "event") "events" else "services", payload.optString("title", payload.optString("name")))
             Text(payload.optString("description"),style=MaterialTheme.typography.bodyLarge)
             for(key in listOf("speaker_name","topic","address","contact_person","registration_contact"))payload.optString(key).takeIf{it.isNotBlank()}?.let{Text(label(key)+": "+it)}
             if(!payload.isNull("price"))Text(label("price")+": "+payload.optString("price"))

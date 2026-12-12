@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+gradlew text eol=lf
+# Preserve the existing Windows launcher blob and its CRLF bytes.
+android/gradlew.bat -text
+*.jar binary
+*.apk binary
+*.png binary
+*.webp binary
+*.pdf binary

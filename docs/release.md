@@ -1,5 +1,8 @@
 # Android release, signing and direct APK distribution
 
+This guide covers the Django-backed Android edition. See [GitHub delivery](git.md#signed-telegram-delivery)
+for the Telegram and offline demo APKs.
+
 The debug validation APK proves an earlier build compiled; it is not a signed
 production release. No release build, signing-key generation, APK publication or
 Android App Link verification has run. The user runs build/signing commands.
@@ -45,7 +48,7 @@ and refuses release with validation=true. No version was changed: the existing
 code=1/name=0.1.0 remains until you explicitly choose a version increase. Future
 updates need a higher version code and the same signing key.
 
-Expected successful output: android/app/build/outputs/apk/release/app-release.apk.
+Expected successful output: android/app/build/outputs/apk/backendLive/release/app-backend-live-release.apk.
 Do not advertise it until the build succeeds and installation/client checks pass.
 A debug validation install uses a different signing key: uninstall that development
 copy before the first release install. Subsequent real releases should update in place.
@@ -58,7 +61,7 @@ Then substitute the public SHA-256 fingerprint below:
 
 ```bash
 .venv/bin/python -B operations/scripts/publish_apk.py \
-  --apk android/app/build/outputs/apk/release/app-release.apk \
+  --apk android/app/build/outputs/apk/backendLive/release/app-backend-live-release.apk \
   --public-root /var/www/munassiq \
   --certificate-sha256 YOUR_PUBLIC_SIGNING_CERTIFICATE_SHA256
 ```

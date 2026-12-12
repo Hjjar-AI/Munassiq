@@ -7,10 +7,7 @@ import tempfile
 from urllib.request import Request, urlopen
 import zipfile
 
-PACKAGES = [
-    ('gradle-8.13-bin.zip', 'https://downloads.gradle.org/distributions/gradle-8.13-bin.zip',
-        'sha256', '20f1b1176237254a6fc204d8434196fa11a4cfb387567519c61556e8710aed78',
-        'gradle/distributions/gradle-8.13', 'bin/gradle', 'gradle.zip'),
+ANDROID_PACKAGES = [
     ('platform-35_r02.zip', 'https://dl.google.com/android/repository/platform-35_r02.zip',
         'sha1', '0bb560a90a7a2cbd0dd8348224d518b638fe7949',
         'Sdk/platforms/android-35', 'android.jar', 'platform35.zip'),
@@ -18,6 +15,20 @@ PACKAGES = [
         'sha1', '2cfaa0bbb2336e9ec18ed3ecea84fa2e2af607bc',
         'Sdk/build-tools/35.0.0', 'aapt2', 'buildtools35.zip'),
 ]
+
+
+def gradle_package():
+    import re
+    wrapper = Path(__file__).resolve().parents[2] / 'android/gradle/wrapper/gradle-wrapper.properties'
+    props = dict(line.split('=', 1) for line in wrapper.read_text().splitlines() if '=' in line)
+    url = props.get('distributionUrl', '').replace(r'\:', ':')
+    match = re.fullmatch(r'https://services\.gradle\.org/distributions/(gradle-8\.\d+(?:\.\d+)?)-bin\.zip', url)
+    checksum = props.get('distributionSha256Sum', '')
+    if not match or not re.fullmatch(r'[0-9a-f]{64}', checksum):
+        raise RuntimeError('Expected a checksum-pinned Gradle 8 binary wrapper distribution')
+    directory = match[1]
+    return (directory + '-bin.zip', url, 'sha256', checksum,
+            'gradle/distributions/' + directory, 'bin/gradle', 'gradle.zip')
 
 
 def matches(path, algorithm, expected):
@@ -51,7 +62,8 @@ def main():
     parser.add_argument('--root', type=Path, default=Path('/opt/android-shared'))
     parser.add_argument('--reuse-downloads', type=Path, help='Optional folder containing previous partial downloads')
     args = parser.parse_args()
-    for name, url, algorithm, expected, relative, marker, previous_name in PACKAGES:
+    gradle = gradle_package()
+    for name, url, algorithm, expected, relative, marker, previous_name in [gradle, *ANDROID_PACKAGES]:
         target = args.root/relative
         if target.exists():
             if not (target/marker).is_file():
@@ -92,18 +104,19 @@ def main():
     # No Gradle invocation: reuse the verified archive in the wrapper's URL-hashed cache.
     import getpass
     import os
-    archive = args.root / 'downloads/gradle/gradle-8.13-bin.zip'
-    if not matches(archive, 'sha256', PACKAGES[0][3]):
-        raise RuntimeError('Verified Gradle 8.13 archive required to prepare the wrapper cache; retained installations were not changed')
-    url = 'https://services.gradle.org/distributions/gradle-8.13-bin.zip'
+    archive_name, url, algorithm, checksum, directory, _, _ = gradle
+    archive = args.root / 'downloads/gradle' / archive_name
+    if not matches(archive, algorithm, checksum):
+        raise RuntimeError('Verified Gradle archive required to prepare the wrapper cache')
+    distribution = Path(directory).name
     number = int.from_bytes(hashlib.md5(url.encode()).digest(), 'big')
     key = ''
     while number:
         key = '0123456789abcdefghijklmnopqrstuvwxyz'[number % 36] + key
         number //= 36
     home = Path(os.environ.get('GRADLE_USER_HOME', str(args.root / 'gradle/user-homes' / getpass.getuser())))
-    cache = home / 'wrapper/dists/gradle-8.13-bin' / key
-    target = cache / 'gradle-8.13'
+    cache = home / 'wrapper/dists' / archive.stem / key
+    target = cache / distribution
     if not target.exists():
         cache.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive) as package:
@@ -114,9 +127,9 @@ def main():
                 package.extract(entry, cache)
                 if output.is_file():
                     output.chmod((entry.external_attr >> 16) & 0o777 or 0o644)
-    if not (target / 'lib/gradle-launcher-8.13.jar').is_file():
+    if not (target / 'bin/gradle').is_file():
         raise RuntimeError('Existing wrapper distribution is incomplete; no overwrite attempted')
-    (cache / 'gradle-8.13-bin.zip.ok').touch()
+    (cache / f'{archive_name}.ok').touch()
     print('Done. Existing versions, PATH, JAVA_HOME and SDK defaults were not changed.')
     print('No Gradle command, build, SDK license acceptance or packaging ran.')
 

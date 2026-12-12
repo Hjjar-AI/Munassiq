@@ -1,79 +1,92 @@
-# One repository for Munassiq
+# Git and GitHub workflows
 
-The project now uses one Git repository at the project root, containing backend/,
-android/, operations/ and docs/. backend/ is an ordinary folder, not a submodule.
+The Munassiq checkout currently tracks `origin/Final` in
+[Hjjar-AI/Munassiq](https://github.com/Hjjar-AI/Munassiq). Android, Django,
+operations, and docs live in one repository. Older consolidation records mention
+`master`. Keep those records as history and use `Final` for current changes.
+Use short-lived feature and fix branches for review, then merge into `Final`.
+Review staged changes before committing and keep runtime files and credentials
+in ignored storage.
 
-## Everyday commands
+## Source checks
 
-Run from the project root:
-
-```bash
-git status
-git diff --stat
-```
-
-These show pending files and a summary of changes. To record reviewed source work:
+Run these from the root:
 
 ```bash
-git add backend android operations docs README.md original.propmpt.md
-git commit -m "Describe the change"
+git diff --check
+python3 -B .github/scripts/check-repository.py
+python3 -B operations/scripts/check_android_source.py
+python3 -B .github/scripts/check-ci-policy.py
 ```
 
-The first command stages changes; the second creates a local checkpoint. Review
-what is staged with `git diff --cached --stat` first. Git does not include ignored
-.env, virtual environments, runtime databases, build output or recovery backups.
-Never force-add those files. Do not use separate backend commits or submodule
-commands. Backend and Android releases can still have independent version numbers.
+The policy checker requires PyYAML. Hosted CI installs the checksum-pinned wheel
+from `.github/requirements-ci.txt`. The source checker validates the wrapper
+pins and selected credential formats without printing matching values. To use
+the source-only Git hook in an individual checkout, run
+`git config --local core.hooksPath .githooks` after reviewing any existing hooks.
 
-## Remote and history
+## Manual Actions catalog
 
-The sole active remote is origin at https://github.com/Hjjar-AI/Munassiq.git.
-The current project branch remains master to match the existing repository.
-No GitHub repositories were deleted, renamed or archived. After conversion, the
-user separately authorized publication and master was pushed on 2026-10-16.
-The former backend remote URL is retained only in recovery/historical records.
-The old GitHub backend repository remains unchanged; archiving it is optional later.
-Before publication, origin was fetched and confirmed to be an ancestor of local
-master. The push was a normal fast-forward, with no force push.
+| Workflow | Output |
+| --- | --- |
+| 01 Repository | Source integrity, workflow policy and actionlint |
+| 02 Android | Compile, Telegram JVM checks, Android lint or debug APK previews |
+| 03 Offline demo | API 24 and 35 AOSP emulator results and screenshots |
+| 04 Dependencies | Resolved variant, KSP, and build-plugin Maven coordinates and OSV findings |
+| 05 History | Redacted finding count for repository history |
+| 06 Security | Android and Actions CodeQL where the repository has access |
+| 07 Delivery | Signed Telegram APK or demo, with optional GitHub draft |
+| 08 Release inspection | Unsigned Telegram release APKs and package checks |
+| 09 Maintenance | Preview or remove specified completed workflow runs |
+| 10 Tool updates | Review report for current Action, CI tool and Gradle 8 releases |
 
-Original backend commit hashes remain reachable through the consolidation merge's
-second parent. The redundant local archive branch was safely removed after its
-ancestry was verified; master is the only local and remote branch. Inspect older
-backend history using its preserved original commit:
+All dispatches are manual. Hosted builds use standard Ubuntu, Gradle 8.14.9, JDK 21,
+and Build Tools 35.0.0. PRs and pushes do not launch workflows. Android checks run
+against local validation or demo data. Django service, tests, and deployment are
+deferred. CodeQL on a private repository requires existing code-scanning access.
+Set `MUNASSIQ_CODEQL_READY=true` only after confirming that access.
 
-```bash
-git log 37f686f -- accounts/services.py
-git log -- backend/accounts/services.py
-```
+The wrapper, Maven artifacts, and emulator images use separate caches.
+Default-branch runs can save and other refs restore only. CI artifacts expire
+after one day. Download any evidence you need to keep while it is available.
+Maintenance previews by default and takes up to 20 explicit completed run IDs
+older than seven days. Removing a run removes its attached evidence. Releases
+and version reservations have independent lifecycles.
 
-The first reads pre-consolidation backend paths; the second reads changes under the
-new backend/ prefix. History was joined without rewriting either original history.
-An ordinary future push of master includes the merged backend ancestors too; no
-force push or separate backend branch is needed.
+## Signed Telegram delivery
 
-## Recovery snapshot
+Before dispatch, an owner configures the GitHub environments `telegram-signing`
+and `telegram-demo-signing`, restricted to the actual default branch. Each holds
+its own keystore and alias, with the original signer preserved if an edition has
+already shipped. Use the following environment configuration:
 
-Private ignored .repo-backups/20261016-monorepo contains:
+| Kind | Name |
+| --- | --- |
+| Secret | `MUNASSIQ_SIGN_KEYSTORE_BASE64` |
+| Secret | `MUNASSIQ_SIGN_KEY_ALIAS` |
+| Secret | `MUNASSIQ_SIGN_STORE_PASSWORD` |
+| Secret | `MUNASSIQ_SIGN_KEY_PASSWORD` |
+| Variable | `MUNASSIQ_SIGN_CERT_SHA256` |
 
-- root.bundle and backend.bundle: verified, complete Git histories/refs before conversion.
-- git-metadata.tar.gz: both original Git metadata directories.
-- working-files.tar.gz and file-sha256.json: tracked/nonignored current files and hashes.
-- repository-info.txt: original commits, status and remote configuration.
-- backend-git-directory/: original backend metadata retained after removing nesting.
+Set the corresponding repository variable `MUNASSIQ_TELEGRAM_SIGNING_READY` or
+`MUNASSIQ_DEMO_SIGNING_READY` to `true`. Set `MUNASSIQ_ANDROID_VERSION_FLOOR` to
+the greatest distributed version code, or `1` for a new pilot. Include any
+locally distributed APKs in that floor. Keep the signer and increase the version
+code to update an installed package.
 
-Ignored runtime files, databases, environments and credentials were left in place;
-they are not included in the working-file snapshot. This local snapshot is not an
-off-device operational backup. Restore into a separate directory first; never
-extract old Git metadata over newer work. Bundles can be cloned separately for
-investigation. Keep these recovery files private and outside published source.
+Workflow 07 reserves the next code with an `android-build-N` tag bound to the
+workflow commit. It packages an unsigned APK and hands that run's exact payload to
+an isolated signing job. The resulting bundle contains the signed APK, SHA-256,
+expected public signing-certificate fingerprint, and source receipt. A failed
+delivery still consumes its reserved code. Start a fresh dispatch for a new build.
+Inspect any existing draft or reservation if a request returned an uncertain result.
 
-The work account's existing Android-folder permissions were not expanded to root
-Git metadata. Use the repository owner's account for Git mutations, or a separate
-clone if work needs an independently writable Git checkout.
+Select `artifact` for a one-day signed download. Select `draft` to also create
+an unpublished GitHub Release and verify downloaded asset bytes. Review its
+identity and test update installation before making a draft public.
 
-## Branch workflow
-
-Keep master as the single permanent branch, tracking origin/master. For substantial
-changes, create a temporary feature/fix branch, merge reviewed work into master,
-and remove the temporary branch after merging. Do not use permanent backend and
-Android branches: those components are folders in the same product repository.
+Review the [proposed branch rules](../.github/repository-settings/default-branch.json)
+and [Android tag rules](../.github/repository-settings/android-tags.json) before an
+administrator applies them. Workflow files alone do not enable these settings or
+configure any signing secrets. Earlier Git history and recovery references remain
+documented in the [work log](work-log.md).

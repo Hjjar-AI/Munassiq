@@ -1,0 +1,13 @@
+{
+  "name": "Preserve Android reservations and release tags",
+  "target": "tag",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/tags/android-build-*", "refs/tags/android-telegram-code-*", "refs/tags/android-telegram-demo-code-*"],
+      "exclude": []
+    }
+  },
+  "rules": [{"type": "update"}, {"type": "deletion"}],
+  "bypass_actors": []
+}

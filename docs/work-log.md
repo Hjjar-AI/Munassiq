@@ -351,3 +351,19 @@
 [The shared Android guide](/opt/android-shared/AGENTS.md) and [current layout](/opt/android-shared/README.md) own workstation paths. All five projects select their pinned wrappers, common Gradle home, JDK 21 and registered future work directories; helpers retain portable CI defaults. Project-local `.gradle`/`.kotlin` caches and two stale old-account JDK configuration files were removed after retention/verification; `.idea`, current project build outputs, exports, credentials, signing and version counters remain unchanged. Aqaqeer's pinned 9.8.2 distribution was downloaded with authorization, verified against the official/project SHA-256 and prepared without invoking Gradle.
 
 The separately authorized retained-data consolidation verified 4,977 dependency files and four extracted distribution trees as byte-identical to their canonical active-cache copies, then removed redundant copies and regeneratable caches (97,856 readable files, 11,478,857,070 bytes). No artifacts were missing and no identity conflicts were found; binary resolver/cache metadata was never merged. Keystores, configuration and original verification/APK outputs are preserved privately under `maintenance/organization-20261114/retained-consolidation/preserved`. The current result/administrator receipt there records the remaining old-account daemon cleanup status. Public dependency hashes, wrapper/cache paths, distribution availability, document references and whitespace are checked separately from runtime. No Gradle/build/test/lint/device command accompanied this maintenance; compilation, IDE sync, cache reuse and runtime behavior remain unverified. Earlier stage inventories are historical; removed regeneratable caches are no longer available for byte-for-byte rollback.
+
+## 2026-12-12 — Telegram editions and manual GitHub workflows
+
+- Pinned Gradle 8.14.9 and checked the wrapper JAR against Gradle's published
+  checksum. Split Android source sets into backend live, Telegram live, and
+  offline demo. Added the catalog, admin rota, and guarded publication workflows
+  alongside the shared Compose presentation.
+- Added ten manual GitHub workflows covering source checks, Android verification,
+  emulator evidence, dependency and security scans, signed Telegram delivery,
+  release inspection, maintenance, and tool updates. GitHub settings and signing
+  environments still need owner configuration before hosted delivery.
+- Source validation covered Kotlin syntax, bilingual resources and per-variant
+  manifests, Python and shell syntax, workflow policy, and Git whitespace.
+  Version reservation and its branch guard were checked with isolated inputs.
+  Gradle compilation, Android tests, emulator checks, live Telegram, and hosted
+  workflows remain pending.

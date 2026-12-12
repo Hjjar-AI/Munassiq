@@ -1,0 +1,37 @@
+name: 08 - Inspect unsigned Telegram release APKs
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-inspection-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-android
+      - name: Build and verify both unsigned variants
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir -p ci-output
+          ./android/gradlew --project-dir android --no-daemon --console=plain \
+            :app:assembleTelegramLiveRelease :app:assembleTelegramDemoRelease -Pmunassiq.unsigned=true -Pmunassiq.versionCode=1 \
+            2>&1 | tee ci-output/release-build.log
+          for variant in telegramLive telegramDemo; do
+            apks=(android/app/build/outputs/apk/"$variant"/release/*.apk)
+            test "${#apks[@]}" -eq 1
+            python3 -B .github/scripts/android-artifact.py unsigned "${apks[0]}" ci-output/"$variant" "$variant" 1
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: unsigned-inspection-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ci-output/
+          retention-days: 1
+          if-no-files-found: warn

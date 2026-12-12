@@ -117,39 +117,37 @@ import java.time.format.DateTimeFormatter
                             Text(label("organizer_guide"));Row{Button(onClick={editor=NativeForms.content("event")}){Text(label("new_event"))};Button(onClick={editor=NativeForms.content("service")}){Text(label("new_service"))}}
                         }
                         items(rows(state.data),key={it.optLong("id")}){row->
-                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),elevation=CardDefaults.cardElevation(defaultElevation=1.dp)){
-                                Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                    val payload=row.optJSONObject("payload")
-                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-                                        AppGlyph(if(row.optString("kind")=="service")"services" else "events",Modifier.size(20.dp))
-                                        Text(label(if(row.optString("kind")=="service")"services" else if(row.has("occurrence_id"))"registration" else state.screen.title),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            CatalogCard {
+                                val payload=row.optJSONObject("payload")
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                                    AppGlyph(if(row.optString("kind")=="service")"services" else "events",Modifier.size(20.dp))
+                                    Text(label(if(row.optString("kind")=="service")"services" else if(row.has("occurrence_id"))"registration" else state.screen.title),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                var registrationTitle by remember(row.optLong("id")){mutableStateOf("")}
+                                LaunchedEffect(row.optLong("occurrence_id")){if(row.has("occurrence_id"))runCatching{registrationTitle=(model.repository.load("occurrences/${row.optLong("occurrence_id")}/").value as JSONObject).optJSONObject("payload")?.optString("title").orEmpty()}}
+                                Text(registrationTitle.ifBlank{payload?.optString("title",payload.optString("name"))?:row.optString("name",row.optString(if(context.resources.configuration.locales[0].language=="ar")"name_ar"else"name_en",label("registration")))},style=MaterialTheme.typography.titleMedium)
+                                when{
+                                    row.has("occurrence_id")->{
+                                        Text(label(row.optString("state")))
+                                        TextButton(onClick={model.open(Screen("occurrences/${row.getLong("occurrence_id")}/?time_zone=${Uri.encode(ZoneId.systemDefault().id)}","events","occurrence"))}){Text(label("open_details"))}
+                                        for(action in listOf("cancel","reconfirm")){val caption=label(if(action=="cancel")"cancel_registration" else "reconfirm");TextButton(onClick={confirm(caption){model.act("registrations/${row.getLong("id")}/$action/")}}){Text(caption)}}
                                     }
-                                    var registrationTitle by remember(row.optLong("id")){mutableStateOf("")}
-                                    LaunchedEffect(row.optLong("occurrence_id")){if(row.has("occurrence_id"))runCatching{registrationTitle=(model.repository.load("occurrences/${row.optLong("occurrence_id")}/").value as JSONObject).optJSONObject("payload")?.optString("title").orEmpty()}}
-                                    Text(registrationTitle.ifBlank{payload?.optString("title",payload.optString("name"))?:row.optString("name",row.optString(if(context.resources.configuration.locales[0].language=="ar")"name_ar"else"name_en",label("registration")))},style=MaterialTheme.typography.titleMedium)
-                                    when{
-                                        row.has("occurrence_id")->{
-                                            Text(label(row.optString("state")))
-                                            TextButton(onClick={model.open(Screen("occurrences/${row.getLong("occurrence_id")}/?time_zone=${Uri.encode(ZoneId.systemDefault().id)}","events","occurrence"))}){Text(label("open_details"))}
-                                            for(action in listOf("cancel","reconfirm")){val caption=label(if(action=="cancel")"cancel_registration" else "reconfirm");TextButton(onClick={confirm(caption){model.act("registrations/${row.getLong("id")}/$action/")}}){Text(caption)}}
+                                    payload!=null->{
+                                        if(row.has("status"))Surface(shape=RoundedCornerShape(10.dp),color=MaterialTheme.colorScheme.secondaryContainer){Text(label(row.optString("status")),Modifier.padding(horizontal=12.dp,vertical=5.dp),style=MaterialTheme.typography.labelMedium)}
+                                        row.optJSONObject("date_range")?.let{range->Text(formatTime(context,range.optString("start"))+" — "+formatTime(context,range.optString("end")))}
+                                        val kind=row.optString("kind","event")
+                                        TextButton(onClick={model.open(Screen("${kind}s/${row.getLong("id")}/?time_zone=${Uri.encode(ZoneId.systemDefault().id)}",if(kind=="event")"events" else "services","detail"))}){Text(label("open_details"))}
+                                        if(state.screen.title=="mine"){
+                                            row.optString("rejection_reason").takeIf{it.isNotBlank()}?.let{Text(it)}
+                                            TextButton(onClick={editor=NativeForms.content(kind,row.getLong("id"),payload)}){Text(label("edit"))}
                                         }
-                                        payload!=null->{
-                                            if(row.has("status"))Surface(shape=RoundedCornerShape(10.dp),color=MaterialTheme.colorScheme.secondaryContainer){Text(label(row.optString("status")),Modifier.padding(horizontal=12.dp,vertical=5.dp),style=MaterialTheme.typography.labelMedium)}
-                                            row.optJSONObject("date_range")?.let{range->Text(formatTime(context,range.optString("start"))+" — "+formatTime(context,range.optString("end")))}
-                                            val kind=row.optString("kind","event")
-                                            TextButton(onClick={model.open(Screen("${kind}s/${row.getLong("id")}/?time_zone=${Uri.encode(ZoneId.systemDefault().id)}",if(kind=="event")"events" else "services","detail"))}){Text(label("open_details"))}
-                                            if(state.screen.title=="mine"){
-                                                row.optString("rejection_reason").takeIf{it.isNotBlank()}?.let{Text(it)}
-                                                TextButton(onClick={editor=NativeForms.content(kind,row.getLong("id"),payload)}){Text(label("edit"))}
-                                            }
-                                        }
-                                        state.screen.title=="categories"->{
-                                            TextButton(onClick={model.open(Screen("events/?category=${row.getLong("id")}","events"))}){Text(label("events"))}
-                                            val following=label("follow");TextButton(onClick={model.act("me/follows/categories/${row.getLong("id")}/","PUT")}){Text(following)}
-                                            TextButton(onClick={model.act("me/follows/categories/${row.getLong("id")}/","DELETE")}){Text(label("unfollow"))}
-                                        }
-                                        state.screen.title=="requests"->{Text(label(row.optString("status")));Text(row.optString("decision_reason"))}
                                     }
+                                    state.screen.title=="categories"->{
+                                        TextButton(onClick={model.open(Screen("events/?category=${row.getLong("id")}","events"))}){Text(label("events"))}
+                                        val following=label("follow");TextButton(onClick={model.act("me/follows/categories/${row.getLong("id")}/","PUT")}){Text(following)}
+                                        TextButton(onClick={model.act("me/follows/categories/${row.getLong("id")}/","DELETE")}){Text(label("unfollow"))}
+                                    }
+                                    state.screen.title=="requests"->{Text(label(row.optString("status")));Text(row.optString("decision_reason"))}
                                 }
                             }
                         }
@@ -189,7 +187,7 @@ import java.time.format.DateTimeFormatter
     val context=LocalContext.current
     LaunchedEffect(kind){for(key in listOf("countries","categories","currencies"))runCatching{options[key]=rows(model.lookup("$key/")).map{it.getLong("id").toString() to it.optString(if(context.resources.configuration.locales[0].language=="ar")"name_ar" else "name_en")}}}
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedTextField(query,{query=it},label={Text(label("search"))},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),singleLine=true)
+        CatalogSearch(query) { query = it }
         TextButton(onClick={expanded=!expanded}){Text(label(if(expanded)"hide_filters" else "advanced_filters"))}
         if(expanded){
         Selection(label("country_id"),country,listOf("" to label("all"))+options["countries"].orEmpty()){country=it;city=""}

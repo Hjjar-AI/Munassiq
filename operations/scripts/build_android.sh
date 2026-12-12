@@ -9,28 +9,36 @@ if [[ ! -x "$android_gradle" || ! -f "$android_sdk/platforms/android-35/android.
   echo 'Required wrapper or SDK components are missing. Check the shared tool guide before installing.' >&2
   exit 1
 fi
-android_task=':app:assembleDebug'
-if [[ "${1:-}" == '--release' ]]; then
-  android_task=':app:assembleRelease'
+variant=BackendLive
+build_type=Debug
+validation=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --telegram) variant=TelegramLive ;;
+    --telegram-demo) variant=TelegramDemo ;;
+    --release) build_type=Release ;;
+    --validation) validation=true ;;
+    *) break ;;
+  esac
   shift
-fi
-if [[ "${1:-}" == '--validation' && "$android_task" == ':app:assembleRelease' ]]; then
-  echo 'Release requires real server configuration; --validation is debug-only.' >&2
+done
+android_task=":app:assemble${variant}${build_type}"
+if [[ $validation == true && ( $variant != BackendLive || $build_type == Release ) ]]; then
+  echo '--validation selects the backend debug app.' >&2
   exit 1
 fi
-if [[ "${1:-}" == '--validation' ]]; then
-  shift
-  validation_config="$(mktemp /tmp/munassiq-validation-XXXXXX.properties)"
-  trap 'rm -f "$validation_config"' EXIT
-  # Reserved documentation address; validation builds block API connections.
-  printf '%s\n' 'server.origin=https://192.0.2.1' > "$validation_config"
-  python3 -B "$project_dir/operations/scripts/prepare_android.py" --config "$validation_config" --validation
-else
-  if [[ ! -f "$project_dir/android/deployment.properties" ]]; then
+if [[ $variant == BackendLive ]]; then
+  if [[ $validation == true ]]; then
+    validation_config="$(mktemp /tmp/munassiq-validation-XXXXXX.properties)"
+    trap 'rm -f "$validation_config"' EXIT
+    printf '%s\n' 'server.origin=https://192.0.2.1' > "$validation_config"
+    python3 -B "$project_dir/operations/scripts/prepare_android.py" --config "$validation_config" --validation
+  elif [[ -f "$project_dir/android/deployment.properties" ]]; then
+    python3 -B "$project_dir/operations/scripts/prepare_android.py"
+  elif [[ $build_type == Release || ! -f "$project_dir/android/app/src/deployment/server.properties" ]]; then
     echo 'Configure android/deployment.properties, or explicitly use --validation for a non-connecting APK.' >&2
     exit 1
   fi
-  python3 -B "$project_dir/operations/scripts/prepare_android.py"
 fi
 # These environment values apply only to Gradle and its child processes.
 env ANDROID_HOME="$android_sdk" ANDROID_SDK_ROOT="$android_sdk" \

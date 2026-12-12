@@ -1,0 +1,52 @@
+name: 09 - Preview or remove selected CI evidence
+'on':
+  workflow_dispatch:
+    inputs:
+      run_ids:
+        description: One to twenty numeric IDs for completed runs older than seven days
+        type: string
+        required: true
+      delete:
+        description: False previews only. True removes the selected runs and attached artifacts.
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-maintenance
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: ${{ !inputs.delete && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_IDS: ${{ inputs.run_ids }}
+          DELETE: 'false'
+        run: python3 -B .github/scripts/workflow-maintenance.py
+  delete:
+    if: ${{ inputs.delete && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RUN_IDS: ${{ inputs.run_ids }}
+          DELETE: 'true'
+        run: python3 -B .github/scripts/workflow-maintenance.py

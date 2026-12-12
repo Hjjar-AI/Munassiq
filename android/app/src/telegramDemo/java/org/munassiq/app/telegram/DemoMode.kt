@@ -1,0 +1,151 @@
+package org.munassiq.app.telegram
+
+import android.content.Context
+import org.json.JSONObject
+import java.time.DayOfWeek
+import java.time.Instant
+import java.util.UUID
+
+internal fun createTelegramMode(context: Context): TelegramMode = DemoMode(context)
+
+private val sampleTime = Instant.parse("2026-01-05T05:00:00Z")
+private const val editorId = "demo-editor"
+private val sampleConnection = Connection("munassiq-demo", "", -1, "", ownerId)
+
+private class DemoMode(context: Context) : TelegramMode {
+    override val demo = true
+    private val preferences = context.getSharedPreferences("demo-controls", Context.MODE_PRIVATE)
+    private val workspace = WorkspaceFile(context.filesDir.resolve("demo-workspace"))
+    private val remote = WorkspaceFile(context.filesDir.resolve("demo-remote"))
+    private val transport = DemoTransport(remote)
+    override var session: CatalogSession
+        private set
+
+    init {
+        if (remote.read().published == null) seed()
+        session = CatalogSession(workspace, transport, now = ::clock)
+    }
+
+    private fun clock() = Instant.ofEpochSecond(preferences.getLong("clock", sampleTime.epochSecond))
+    private fun seed() {
+        val sample = Snapshot(project = sampleConnection.project, published = sampleTime,
+            editors = listOf(Editor(editorId, "Demo admin")),
+            rota = Rota(DayOfWeek.values().associateWith { listOf(Slot(ownerId, 0, 9), Slot(editorId, 9, 24)) }),
+            listings = listOf(
+                Listing("event-1", ListingKind.EVENT, "Community Design Workshop",
+                    "Bring a notebook for a workshop on planning community events.", "Demo Cultural Centre",
+                    sampleTime.plusSeconds(5 * 3600), sampleTime.plusSeconds(7 * 3600), "https://example.com"),
+                Listing("event-2", ListingKind.EVENT, "لقاء منظمي الفعاليات",
+                    "لقاء تجريبي لتبادل الخبرات في تنظيم الفعاليات.", "مركز المدينة التجريبي",
+                    sampleTime.plusSeconds(29 * 3600)),
+                Listing("service-1", ListingKind.SERVICE, "Community Equipment Library",
+                    "Browse sample equipment and meeting room information.", "Demo Library"),
+                Listing("service-2", ListingKind.SERVICE, "قاعة الاجتماعات التجريبية",
+                    "قاعة تجريبية لعرض معلومات المكان وطرق التواصل.", "المركز الثقافي")
+            ))
+        remote.write(Workspace(published = sample))
+        workspace.write(Workspace(sampleConnection, sample, sampleTime))
+        check(preferences.edit().remove("clock").commit())
+        transport.offline = false
+        transport.interrupt = false
+        transport.race = false
+    }
+
+    override suspend fun create(token: String, group: String) {
+        // A demo-only empty remote lets the same bootstrap path run end to end.
+        requireCatalog(session.state.connection == null, Problem.ACCESS)
+        val saved = remote.read()
+        remote.reset()
+        try {
+            session.bootstrap(sampleConnection)
+        } catch (error: Exception) {
+            if (remote.read().published == null && session.state.connection == null) remote.write(saved)
+            throw error
+        }
+    }
+
+    override suspend fun importInvite(bytes: ByteArray, password: String) {
+        val data = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
+        requireCatalog(data.getString("format") == "munassiq-demo-invite-1", Problem.INVALID)
+        session.join(sampleConnection.copy(actor = data.optional("actor")))
+    }
+
+    override suspend fun exportInvite(actor: String?, password: String): ByteArray {
+        session.invite(actor)
+        return json("format" to "munassiq-demo-invite-1", "actor" to actor).toString().encodeToByteArray()
+    }
+
+    override fun sampleInvite(admin: Boolean) =
+        json("format" to "munassiq-demo-invite-1", "actor" to if (admin) editorId else null)
+            .toString().encodeToByteArray()
+
+    override fun demoAction(action: DemoAction) {
+        when (action) {
+            DemoAction.ADVANCE -> {
+                val current = clock()
+                val rota = session.state.published?.rota
+                val time = rota?.active(current)?.until ?: rota?.next(current)?.from ?: current.plusSeconds(3600)
+                check(preferences.edit().putLong("clock", time.epochSecond).commit())
+            }
+            DemoAction.OFFLINE -> transport.offline = !transport.offline
+            DemoAction.RACE -> transport.race = true
+            DemoAction.INTERRUPT -> transport.interrupt = true
+            DemoAction.RESET -> {
+                seed()
+                session = CatalogSession(workspace, transport, now = ::clock)
+            }
+        }
+    }
+
+    override fun demoEnrollment() {
+        workspace.reset()
+        session = CatalogSession(workspace, transport, now = ::clock)
+    }
+}
+
+private class DemoTransport(private val remote: WorkspaceStore) : CatalogTransport {
+    var offline = false
+    var race = false
+    var interrupt = false
+    private val uploads = mutableMapOf<String, Snapshot>()
+
+    override suspend fun pointer(connection: Connection): Pointer? {
+        requireCatalog(!offline, Problem.CONNECTION)
+        val workspace = remote.read()
+        val current = workspace.published ?: return null
+        return Pointer(1, Document(current.id, current.id), workspace.attempt?.snapshot?.let { Document(it.id, it.id) })
+    }
+
+    override suspend fun download(connection: Connection, document: Document): Snapshot {
+        requireCatalog(!offline, Problem.CONNECTION)
+        val saved = remote.read()
+        return listOfNotNull(saved.published, saved.attempt?.snapshot).firstOrNull { it.id == document.id }
+            ?: throw CatalogFailure(Problem.EMPTY)
+    }
+
+    override suspend fun upload(connection: Connection, snapshot: Snapshot): Document {
+        requireCatalog(!offline, Problem.CONNECTION)
+        uploads.clear()
+        uploads[snapshot.id] = snapshot
+        if (race) {
+            race = false
+            remote.read().published?.let { current ->
+                val updated = current.copy(id = UUID.randomUUID().toString(), parent = current.id,
+                    sequence = current.sequence + 1, published = snapshot.published)
+                remote.write(Workspace(published = updated, attempt = Attempt(null, current, null)))
+            }
+        }
+        return Document(snapshot.id, snapshot.id)
+    }
+
+    override suspend fun commit(connection: Connection, base: Pointer?, document: Document) {
+        requireCatalog(pointer(connection) == base, Problem.CONFLICT)
+        val candidate = uploads.remove(document.id) ?: throw CatalogFailure(Problem.EMPTY)
+        val previous = remote.read().published
+        remote.write(Workspace(published = candidate, attempt = previous?.let { Attempt(null, it, null) }))
+        if (interrupt) {
+            interrupt = false
+            throw CatalogFailure(Problem.UNCERTAIN)
+        }
+    }
+}

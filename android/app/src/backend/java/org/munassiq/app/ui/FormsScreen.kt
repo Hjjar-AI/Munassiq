@@ -32,11 +32,7 @@ fun rows(value: Any?): List<JSONObject> {
     return (0 until array.length()).mapNotNull{array.optJSONObject(it)}
 }
 
-@Composable fun label(key: String): String {
-    val context=LocalContext.current
-    val resource=context.resources.getIdentifier(key,"string",context.packageName)
-    return if(resource!=0)context.getString(resource) else context.getString(org.munassiq.app.R.string.details)
-}
+
 
 @Composable fun Selection(caption: String,value: String,choices: List<Pair<String,String>>,onSelect:(String)->Unit) {
     var expanded by remember{mutableStateOf(false)}
@@ -127,7 +123,7 @@ fun rows(value: Any?): List<JSONObject> {
                         TextButton(onClick={values[field.key]=if(field.type=="images")"[]" else "";if(field.type=="credential")credential=null}){Text(label("remove"))}}
                 }
                 "text"->if(field.key in listOf("quiet_start","quiet_end"))TimeEntry(caption,values[field.key].orEmpty()){values[field.key]=it}
-                    else OutlinedTextField(values[field.key].orEmpty(),{values[field.key]=it},label={Text(caption)},modifier=Modifier.fillMaxWidth(),keyboardOptions=KeyboardOptions(keyboardType=when(field.key){"email"->KeyboardType.Email;"phone"->KeyboardType.Phone;else->KeyboardType.Text}))
+                    else CatalogField(caption, values[field.key].orEmpty(), { values[field.key] = it }, keyboard = KeyboardOptions(keyboardType = when (field.key) {"email" -> KeyboardType.Email; "phone" -> KeyboardType.Phone; else -> KeyboardType.Text}))
                 "hours"->HoursEditor(values[field.key].orEmpty()){values[field.key]=it}
                 else->OutlinedTextField(values[field.key].orEmpty(),{values[field.key]=it},label={Text(caption)},modifier=Modifier.fillMaxWidth(),
                     keyboardOptions=KeyboardOptions(keyboardType=when{field.type=="password"->KeyboardType.Password;field.type=="number"->KeyboardType.Decimal;field.key=="email"->KeyboardType.Email;field.key=="phone"->KeyboardType.Phone;else->KeyboardType.Text}),

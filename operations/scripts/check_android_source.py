@@ -1,35 +1,60 @@
-"""Lightweight text/resource checks only; not Kotlin/Gradle/build verification."""
+"""Check Android manifests, localized strings, and literal resource references."""
 import ast
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+SOURCES = ROOT / 'android/app/src'
+ANDROID = '{http://schemas.android.com/apk/res/android}'
+VARIANTS = {
+    'backendLive': ('main', 'backend', 'backendLive'),
+    'telegramLive': ('main', 'telegram', 'telegramLive'),
+    'telegramDemo': ('main', 'telegram', 'telegramDemo'),
+}
+
+
+def strings(root, language):
+    return {entry.attrib['name'] for path in (root / 'res' / language).glob('*.xml')
+            for entry in ET.parse(path).getroot().findall('string')}
 
 
 def main():
-    res = ROOT/'android/app/src/main/res'
-    for path in res.rglob('*.xml'):
-        ET.parse(path)
-    languages = [{node.attrib['name'] for node in ET.parse(res/directory/'strings.xml').getroot()}
-        for directory in ('values', 'values-en')]
-    if languages[0] != languages[1]:
-        raise SystemExit('Arabic/English string keys differ')
-    for path in (ROOT/'android/app/src/main/java').rglob('*.kt'):
-        for pair in re.findall(r'R\.string\.(\w+)|label\("(\w+)"\)', path.read_text()):
-            key = next(value for value in pair if value)
-            if key not in languages[0]:
-                raise SystemExit(f'Missing string {key} in {path.name}')
-    manifest = ET.parse(ROOT/'android/app/src/main/AndroidManifest.xml')
-    android = '{http://schemas.android.com/apk/res/android}'
-    permissions = {node.get(android+'name') for node in manifest.getroot().findall('uses-permission')}
-    if any('LOCATION' in name for name in permissions):
-        raise SystemExit('Unexpected location permission')
-    if manifest.getroot().find('application').get(android+'allowBackup') != 'false':
-        raise SystemExit('Account storage must be excluded from Android backup')
-    ast.parse((ROOT/'operations/scripts/prepare_android.py').read_text())
-    print(f'XML, matching {len(languages[0])} resource keys, literal references and manifest checks passed.')
-    print('Kotlin, dependency resolution, TLS, Room and device behavior remain unverified; no Gradle/build ran.')
+    for path in SOURCES.rglob('*.xml'):
+        if 'deployment' not in path.relative_to(SOURCES).parts:
+            ET.parse(path)
+    for variant, sets in VARIANTS.items():
+        arabic, english, permissions = set(), set(), set()
+        for source in sets:
+            path = SOURCES / source
+            ar, en = strings(path, 'values'), strings(path, 'values-en')
+            if ar != en:
+                raise SystemExit(f'{source}: Arabic and English string keys differ')
+            arabic.update(ar)
+            english.update(en)
+            manifest = path / 'AndroidManifest.xml'
+            if manifest.exists():
+                element = ET.parse(manifest).getroot()
+                permissions.update(item.get(ANDROID+'name') for item in element.findall('uses-permission'))
+                app = element.find('application')
+                for attribute in ('allowBackup', 'usesCleartextTraffic'):
+                    if (source == 'main' and app.get(ANDROID+attribute) != 'false' or
+                            app.get(ANDROID+attribute) not in (None, 'false')):
+                        raise SystemExit(f'{source}: application must disable {attribute}')
+        for source in sets:
+            for path in (SOURCES / source / 'java').rglob('*.kt'):
+                references = re.findall(r'R\.string\.(\w+)|label\("(\w+)"\)', path.read_text())
+                for pair in references:
+                    key = next(value for value in pair if value)
+                    if key not in arabic or key not in english:
+                        raise SystemExit(f'{variant}: missing string {key} in {path.name}')
+        if ('android.permission.INTERNET' in permissions) != (variant != 'telegramDemo'):
+            raise SystemExit(f'{variant}: incorrect Internet permission')
+        if any('LOCATION' in name for name in permissions):
+            raise SystemExit(f'{variant}: unexpected location permission')
+    ast.parse((ROOT / 'operations/scripts/prepare_android.py').read_text())
+    print('Android source XML, per-variant permissions and bilingual resources passed.')
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__':
+    main()

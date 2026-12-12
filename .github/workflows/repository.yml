@@ -1,0 +1,24 @@
+name: 01 - Check repository and workflows
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-source-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B .github/scripts/check-repository.py
+      - run: python3 -B operations/scripts/check_android_source.py
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/ci-python"
+          "$RUNNER_TEMP/ci-python/bin/pip" install --only-binary=:all: --require-hashes -r .github/requirements-ci.txt
+          "$RUNNER_TEMP/ci-python/bin/python" -B .github/scripts/check-ci-policy.py
+      - run: python3 -B .github/scripts/install-tool.py actionlint
+      - run: actionlint -color

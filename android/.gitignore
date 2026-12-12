@@ -7,3 +7,5 @@ app/src/deployment/
 app/google-services.json
 *.jks
 *.keystore
+
+app/src/backendLive/google-services.json

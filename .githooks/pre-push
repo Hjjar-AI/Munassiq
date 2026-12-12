@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+python3 -B .github/scripts/check-repository.py
+python3 -B operations/scripts/check_android_source.py

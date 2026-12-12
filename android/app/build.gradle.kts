@@ -1,4 +1,7 @@
 import java.util.Properties
+import com.google.gms.googleservices.GoogleServicesPlugin.GoogleServicesPluginConfig
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -6,22 +9,25 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
-if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
-val deployment = Properties().apply {
-    val config = rootProject.file("app/src/deployment/server.properties")
-    require(config.exists()) { "Run python3 operations/scripts/prepare_android.py first. See docs/android.md." }
-    config.inputStream().use(::load)
+if (file("src/backendLive/google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    extensions.configure<GoogleServicesPluginConfig> {
+        missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
+    }
 }
-// Signing secrets come only from the user's build process; never BuildConfig/source.
-val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-val signingValues = listOf("MUNASSIQ_KEYSTORE_FILE", "MUNASSIQ_STORE_PASSWORD", "MUNASSIQ_KEY_ALIAS", "MUNASSIQ_KEY_PASSWORD")
+val deploymentFile = file("src/deployment/server.properties")
+val deployment = Properties().apply {
+    if (deploymentFile.isFile) deploymentFile.inputStream().use(::load)
+}
+val backendValidation = deployment.getProperty("validation", "true") == "true"
+val signValues = listOf("MUNASSIQ_KEYSTORE_FILE", "MUNASSIQ_STORE_PASSWORD", "MUNASSIQ_KEY_ALIAS", "MUNASSIQ_KEY_PASSWORD")
     .map { providers.environmentVariable(it).orNull }
-if (releaseRequested) {
-    require(deployment.getProperty("validation", "false") != "true") { "Release requires real server configuration, not --validation." }
-    require(signingValues.all { !it.isNullOrBlank() }) { "Set all four MUNASSIQ signing environment variables. See docs/release.md." }
-    require(file(signingValues[0]!!).isFile) { "Configured release keystore is missing." }
+val unsigned = providers.gradleProperty("munassiq.unsigned").orNull == "true"
+val reservedCode = providers.gradleProperty("munassiq.versionCode").orNull?.let {
+    requireNotNull(it.toIntOrNull()?.takeIf { code -> code in 1..2100000000 }) { "Invalid Android version code" }
 }
 fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "org.munassiq.app"
     compileSdk = 35
@@ -29,39 +35,76 @@ android {
         applicationId = "org.munassiq.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
+        versionCode = reservedCode ?: 1
         versionName = "0.1.0"
-        manifestPlaceholders["serverHost"] = deployment.getProperty("server.host")
-        manifestPlaceholders["verifyAppLinks"] = deployment.getProperty("verify.links", "false")
-        buildConfigField("String", "SERVER_ORIGIN", quoted(deployment.getProperty("server.origin")))
-        buildConfigField("String", "MAP_TILES", quoted(deployment.getProperty("maps.tiles", "")))
-        buildConfigField("boolean", "IS_VALIDATION", deployment.getProperty("validation", "false"))
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    sourceSets["main"].res.srcDir("src/deployment/res")
+    flavorDimensions += listOf("edition", "mode")
+    productFlavors {
+        create("backend") { dimension = "edition" }
+        create("telegram") {
+            dimension = "edition"
+            applicationIdSuffix = ".telegram"
+        }
+        create("live") { dimension = "mode" }
+        create("demo") {
+            dimension = "mode"
+            applicationIdSuffix = ".demo"
+        }
+    }
+    sourceSets {
+        maybeCreate("backendLive").apply {
+            res.srcDir(if (deploymentFile.isFile) "src/deployment/res" else "src/validation/res")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlinOptions { jvmTarget = "17" }
-    if (releaseRequested) {
+    if (!unsigned && signValues.all { !it.isNullOrBlank() }) {
         signingConfigs {
-            create("release") {
-                storeFile = file(signingValues[0]!!)
-                storePassword = signingValues[1]
-                keyAlias = signingValues[2]
-                keyPassword = signingValues[3]
+            create("distribution") {
+                storeFile = file(signValues[0]!!)
+                storePassword = signValues[1]
+                keyAlias = signValues[2]
+                keyPassword = signValues[3]
             }
         }
+        buildTypes["release"].signingConfig = signingConfigs["distribution"]
     }
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            if (releaseRequested) signingConfig = signingConfigs.getByName("release")
+}
+
+androidComponents {
+    beforeVariants(selector().withFlavor("edition" to "backend").withFlavor("mode" to "demo")) {
+        it.enable = false
+    }
+    onVariants(selector().withFlavor("edition" to "backend").withFlavor("mode" to "live")) { variant ->
+        // The default debug configuration is safe on a fresh checkout.
+        variant.manifestPlaceholders.put("serverHost", deployment.getProperty("server.host", "192.0.2.1"))
+        variant.manifestPlaceholders.put("verifyAppLinks", deployment.getProperty("verify.links", "false"))
+        variant.buildConfigFields?.put("SERVER_ORIGIN", com.android.build.api.variant.BuildConfigField(
+            "String", quoted(deployment.getProperty("server.origin", "https://192.0.2.1")), null))
+        variant.buildConfigFields?.put("MAP_TILES", com.android.build.api.variant.BuildConfigField(
+            "String", quoted(deployment.getProperty("maps.tiles", "")), null))
+        variant.buildConfigFields?.put("IS_VALIDATION", com.android.build.api.variant.BuildConfigField(
+            "boolean", backendValidation, null))
+    }
+}
+tasks.configureEach {
+    if (name == "preBackendLiveReleaseBuild") {
+        doFirst { check(!backendValidation) { "Backend release requires real deployment configuration." } }
+    }
+    val releasePreBuild = name in listOf("preBackendLiveReleaseBuild", "preTelegramLiveReleaseBuild", "preTelegramDemoReleaseBuild")
+    if (releasePreBuild && !unsigned) {
+        doFirst {
+            check(signValues.all { !it.isNullOrBlank() }) { "Configure Android signing or explicitly request an unsigned candidate." }
         }
     }
 }
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.compose.ui:ui")
@@ -71,12 +114,17 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.room:room-runtime:2.7.1")
-    implementation("androidx.room:room-ktx:2.7.1")
-    ksp("androidx.room:room-compiler:2.7.1")
-    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1")
-    implementation(platform("com.google.firebase:firebase-bom:33.13.0"))
-    implementation("com.google.firebase:firebase-messaging")
+    add("backendLiveImplementation", "androidx.room:room-runtime:2.7.1")
+    add("backendLiveImplementation", "androidx.room:room-ktx:2.7.1")
+    add("kspBackendLive", "androidx.room:room-compiler:2.7.1")
+    add("backendLiveImplementation", "androidx.work:work-runtime-ktx:2.10.1")
+    add("backendLiveImplementation", platform("com.google.firebase:firebase-bom:33.13.0"))
+    add("backendLiveImplementation", "com.google.firebase:firebase-messaging")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation(platform("androidx.compose:compose-bom:2025.04.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
 }

@@ -217,23 +217,12 @@ computer. No production `.env`/secrets were created by the agent. Follow README
 setup before management commands. Runtime files are ignored by Git. Tests use
 `runtime/test.sqlite3`, not the live database. Never put real data there.
 
-## Git layout — one repository, no active submodules
+## Git layout
 
-Consolidated on 2026-10-16 at the user's request. backend/, android/, operations/
-and docs/ are ordinary tracked folders in the root repository. `backend/.git` and
-`.gitmodules` are no longer active. One root commit now records backend changes too.
-The sole active remote is origin=https://github.com/Hjjar-AI/Munassiq.git; the root
-branch remains master. User-authorized publication to origin/master succeeded on
-2026-10-16; private recovery snapshots were not published.
-
-The complete backend main history is preserved through the consolidation merge's
-second parent (original backend tip 37f686f). The redundant archive branch was
-safely removed; master is now the only local/remote branch. Original hashes are intact;
-pre-consolidation backend history uses paths relative to its former repository
-root. See docs/git.md for commands and recovery. Private ignored backups under
-.repo-backups/20261016-monorepo contain verified bundles, metadata, a working-file
-snapshot/checksums and the original backend Git directory. Do not publish backups.
-Historical work-log entries describing two repositories record the old arrangement.
+The active checkout tracks `origin/Final`. The October 2026 consolidation and
+publication to `master` are historical evidence. See [Git and GitHub](git.md)
+for current branch and manual workflow instructions. The Android flavors and
+their pending verification are described in [Telegram and demo](telegram.md).
 
 ## Suggested opening message for a new agent
 

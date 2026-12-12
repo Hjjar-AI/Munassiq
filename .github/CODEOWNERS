@@ -1,0 +1,12 @@
+/.github/ @Hjjar-AI
+/.githooks/ @Hjjar-AI
+/.gitignore @Hjjar-AI
+/.gitattributes @Hjjar-AI
+/SECURITY.md @Hjjar-AI
+/android/*gradle* @Hjjar-AI
+/android/gradle/ @Hjjar-AI
+/android/app/build.gradle.kts @Hjjar-AI
+/android/app/src/**/AndroidManifest.xml @Hjjar-AI
+/android/app/src/telegram*/ @Hjjar-AI
+/operations/scripts/build_android.sh @Hjjar-AI
+/operations/scripts/publish_apk.py @Hjjar-AI

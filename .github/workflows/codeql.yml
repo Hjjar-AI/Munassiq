@@ -1,0 +1,39 @@
+name: 06 - Analyze Android and Actions with CodeQL
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-codeql-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  scan:
+    if: ${{ github.event.repository.private == false || vars.MUNASSIQ_CODEQL_READY == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            build: manual
+          - language: actions
+            build: none
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: ${{ matrix.build == 'manual' }}
+        uses: ./.github/actions/setup-android
+      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build }}
+      - if: ${{ matrix.build == 'manual' }}
+        run: ./android/gradlew --project-dir android --no-daemon --no-build-cache --rerun-tasks :app:assembleBackendLiveDebug :app:assembleTelegramLiveDebug :app:assembleTelegramDemoDebug
+      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066
+        with:
+          category: /language:${{ matrix.language }}

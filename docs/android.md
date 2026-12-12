@@ -11,20 +11,12 @@ remains required work once the user supplies build output.
 
 ## Shared tool layout
 
-```text
-/opt/android-shared/
-├── android-studio/       Existing IDE and bundled runtime
-├── Sdk/                  Existing SDK-managed structure
-├── gradle/
-│   ├── distributions/    Retained standalone installations
-│   ├── user-homes/mhmmd/ Active wrapper/dependency/generated cache home
-│   └── projects/lects/8959ffbbc1387e3b/  Future working outputs
-├── downloads/gradle/     Archives and checksums
-├── downloads/android-sdk/
-└── .gradle/              Retained old mixed cache; generated data untouched
-```
-
-Lects now has a checksum-pinned Gradle 8.13 wrapper. The build helper prepares its deployment inputs and calls this wrapper; it does not select the retained standalone executable. Workstation shell/desktop configuration uses the common home and JDK 21. Other machines keep portable wrapper behavior. All old personal/shared/project generated data remains in place. SDK/Studio locations and ownership, exported APK copies and evidence are preserved. Joplin and container services are unrelated and untouched.
+The project wrapper pins Gradle 8.14.9 and its official distribution checksum.
+On the shared workstation it selects the existing shared Gradle home and JDK 21.
+Munassiq is absent from the current workstation project registry. Until it has a
+Munassiq registration, builds use this checkout's own project cache and output
+folder. Use the Android project directory in this checkout when reading paths.
+[Shared Android workstation](/opt/android-shared/README.md)
 
 ## Commands for your terminal (current workflow)
 
@@ -37,7 +29,7 @@ python3 -B operations/scripts/setup_android_tools.py
 Downloads/checks the pinned archives and installs alongside existing versions:
 `/opt/android-shared/Sdk/platforms/android-35`,
 `/opt/android-shared/Sdk/build-tools/35.0.0`, and
-`/opt/android-shared/gradle/distributions/gradle-8.13`. Download archives stay in
+`/opt/android-shared/gradle/distributions/gradle-8.14.9`. Download archives stay in
 `/opt/android-shared/downloads/gradle` and `downloads/android-sdk`, grouped by tool
 rather than project. Partial downloads resume when the provider supports it. Existing installations are preserved. It does not run a build,
 change PATH/Java/SDK defaults or accept licenses. The shared SDK already has an
@@ -57,7 +49,10 @@ blocked. A reserved, non-connecting address is used only to validate compilation
 `tee` displays and saves the output so you can share compiler errors. The build
 script selects the checksum-pinned wrapper and SDK paths for this process; shell and
 Android Studio defaults remain unchanged. A successful build should place the APK
-locally under `/opt/android-shared/gradle/projects/lects/8959ffbbc1387e3b/build/app/outputs/apk/debug/app-debug.apk` (ordinary `android/app/build/outputs/apk/debug/app-debug.apk` elsewhere). The user has reported a successful validation build. No build has been run by the agent.
+under `android/app/build/outputs/apk/backendLive/debug/` on an unmanaged
+checkout. If the correct checkout is registered, the shared workstation selects
+its registered output path. The earlier validation build predates this toolchain
+and source-set layout.
 
 When `android/deployment.properties` contains your actual HTTPS IP origin and
 public certificate, use the connecting build instead:
@@ -76,10 +71,9 @@ commands above have not been executed; syntax/source checks alone have passed.
 
 Minimum Android 7.0 (API 24) keeps declarative Network Security Config available
 and avoids a separate Android 6 trust implementation. Compile/target SDK 35,
-JDK 17, Gradle 8.13, AGP 8.11.1, Kotlin/Compose plugin 2.1.20, Compose BOM
-2025.04.01, Room 2.7.1 and matching KSP 2.1.20-1.0.32 are the initial candidate
-toolchain. These are pinned choices for a new project, not a verified dependency
-resolution result or a claim of latest versions. No existing app version was changed.
+Java 17 bytecode, Gradle 8.14.9, AGP 8.11.1, Kotlin/Compose compiler 2.2.21,
+Compose BOM 2025.04.01, Room 2.7.1 and KSP 2.2.21-2.0.4 are pinned in source.
+Build and dependency resolution under these pins remain to be verified.
 Initial package/version placeholders are `org.munassiq.app`, code 1, name 0.1.0;
 review package/signing identity before the first real distribution.
 
@@ -100,8 +94,10 @@ review package/signing identity before the first real distribution.
 - `res/values/`, `values-en/`: Arabic default and matching English strings.
   Display preferences include theme/language and Gregorian/Hijri formatting.
 
-Source paths above are relative to `android/app/src/main/java/org/munassiq/app/`
-except Android resources. Native moderator/admin tools are not implemented as
+Backend UI paths above are under `android/app/src/backend`. Django transport,
+cache, session storage, and Firebase are under `src/backendLive`. Shared resources
+and Compose catalog components are under `src/main`. See [Telegram](telegram.md)
+for the other editions. Native moderator/admin tools are not implemented as
 dedicated screens: Settings can open the existing browser dashboard. Organizer
 tools have native forms. Do not describe this as complete feature/device parity.
 
@@ -146,7 +142,8 @@ clearing the custom certificate setting, rerunning preparation and distributing
 the rebuilt app. Actual Android 7/IP trust must still be verified on a device.
 
 For FCM, register this Android package in Firebase and place its **Android client**
-`google-services.json` in `android/app/` (ignored). This is different from the
+`google-services.json` in `android/app/src/backendLive/` (ignored). If an older ignored copy exists in
+`android/app/`, move it to the new location yourself. This is different from the
 private server service-account JSON; never bundle that server key. Without Android
 client configuration the Firebase plugin is skipped and device sync exits safely.
 Configure the backend separately as described in notifications.md.
@@ -169,10 +166,11 @@ The full backend run passed 155 tests; that does not validate any Android code.
 
 ## First build — user runs it
 
-The agent has not run Android Studio sync, Gradle or a build. The wrapper JAR was copied from the verified existing Gradle 8.13 archive; no Gradle generation task or download ran. The setup/build scripts above remain the current workflow. The equivalent explicit invocation uses the pinned wrapper, with the shared SDK selected for that command:
+The 8.14.9 wrapper JAR was matched to Gradle's published checksum. Android
+Studio sync, Gradle and build verification remain pending for the new toolchain. The equivalent explicit invocation uses the pinned wrapper, with the shared SDK selected for that command:
 
 ```text
-ANDROID_HOME=/opt/android-shared/Sdk ANDROID_SDK_ROOT=/opt/android-shared/Sdk ./android/gradlew --project-dir android :app:assembleDebug
+ANDROID_HOME=/opt/android-shared/Sdk ANDROID_SDK_ROOT=/opt/android-shared/Sdk ./android/gradlew --project-dir android :app:assembleBackendLiveDebug
 ```
 
 This resolves libraries, runs KSP/Room generation, compiles Kotlin/resources and
@@ -225,25 +223,6 @@ Primary references used for source choices:
 [Room releases](https://developer.android.com/jetpack/androidx/releases/room),
 [Android trust configuration](https://developer.android.com/privacy-and-security/security-config),
 [FCM receive behavior](https://firebase.google.com/docs/cloud-messaging/android/receive-messages).
-
-## Building from the work account
-
-The user approved developer-group write access to this checkout's android folder,
-including deployment configuration. ACLs grant existing access and inheritance for
-new files; project root, backend and Git metadata were not changed. Both mhmmd and
-work already belong to developer. Avoid simultaneous builds of the same checkout.
-
-Run as work (not through sudo):
-
-```bash
-cd "/mnt/Common/IT Projects/Lects"
-GRADLE_USER_HOME="$HOME/.gradle" bash operations/scripts/build_android.sh --validation --console=plain 2>&1 | tee "$HOME/munassiq-android-build.log"
-```
-
-This selects work's personal dependency cache and saves its log in its own home;
-the build script selects the shared SDK and Gradle executable. work's private shell
-configuration was not inspected. ACL inspection passed; a build from work remains
-unverified until the user supplies its output.
 
 ## 2026-10-16 — native finishing implementation
 

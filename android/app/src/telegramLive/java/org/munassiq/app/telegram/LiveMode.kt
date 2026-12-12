@@ -1,0 +1,123 @@
+package org.munassiq.app.telegram
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import org.json.JSONObject
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.time.Instant
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.Mac
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+internal fun createTelegramMode(context: Context): TelegramMode = LiveMode(context)
+internal fun encodeSecret(value: ByteArray): String = Base64.encodeToString(value, Base64.NO_WRAP)
+internal fun decodeSecret(value: String): ByteArray = Base64.decode(value, Base64.NO_WRAP)
+
+internal object SealedCatalog {
+    private val random = SecureRandom()
+    fun randomBytes(size: Int) = ByteArray(size).also(random::nextBytes)
+
+    fun encrypt(key: SecretKey, associatedData: String, bytes: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        cipher.updateAAD(associatedData.encodeToByteArray())
+        return cipher.iv + cipher.doFinal(bytes)
+    }
+
+    fun decrypt(key: SecretKey, associatedData: String, bytes: ByteArray): ByteArray {
+        requireCatalog(bytes.size >= 28, Problem.INVALID)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, bytes, 0, 12))
+        cipher.updateAAD(associatedData.encodeToByteArray())
+        return cipher.doFinal(bytes, 12, bytes.size - 12)
+    }
+
+    fun snapshotKey(connection: Connection) = SecretKeySpec(decodeSecret(connection.key), "AES")
+
+    // PBKDF2-HMAC-SHA256 with one output block. Android 7 lacks the SHA256 PBKDF2 factory.
+    fun inviteKey(password: String, salt: ByteArray): SecretKey {
+        requireCatalog(password.length in 12..256 && salt.size == 16, Problem.INPUT)
+        val mac = Mac.getInstance("HmacSHA256")
+        val passwordBytes = password.encodeToByteArray()
+        try {
+            mac.init(SecretKeySpec(passwordBytes, "HmacSHA256"))
+            var block = mac.doFinal(salt + byteArrayOf(0, 0, 0, 1))
+            val output = block.copyOf()
+            repeat(599999) {
+                block = mac.doFinal(block)
+                for (index in output.indices) output[index] = (output[index].toInt() xor block[index].toInt()).toByte()
+            }
+            return SecretKeySpec(output, "AES").also { output.fill(0) }
+        } finally {
+            passwordBytes.fill(0)
+        }
+    }
+}
+
+private class LiveMode(context: Context) : TelegramMode {
+    override val demo = false
+    private val alias = "munassiq.telegram.workspace.v1"
+    private val workspaceFile = context.filesDir.resolve("catalog-workspace")
+    private val store = WorkspaceFile(workspaceFile,
+        seal = { SealedCatalog.encrypt(localKey(true), alias, it) },
+        open = { SealedCatalog.decrypt(localKey(false), alias, it) })
+    private val transport = TelegramTransport()
+    override val session = CatalogSession(store, transport, transport::writeTime) {
+        transport.estimatedTime() ?: Instant.now()
+    }
+
+    private fun localKey(create: Boolean): SecretKey {
+        val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val present = keystore.getKey(alias, null) as? SecretKey
+        if (present != null) return present
+        requireCatalog(create && !workspaceFile.exists(), Problem.INVALID)
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build())
+        }.generateKey()
+    }
+
+    override suspend fun create(token: String, group: String) {
+        val id = group.trim().toLongOrNull() ?: throw CatalogFailure(Problem.INPUT)
+        val connection = Connection(UUID.randomUUID().toString(), token.trim(), id,
+            encodeSecret(SealedCatalog.randomBytes(32)), ownerId)
+        TelegramTransport.validateConnection(connection)
+        session.bootstrap(connection)
+    }
+
+    override suspend fun importInvite(bytes: ByteArray, password: String) {
+        val envelope = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
+        requireCatalog(envelope.getString("format") == "munassiq-telegram-invite-1", Problem.INVALID)
+        val salt = decodeSecret(envelope.getString("salt"))
+        val data = SealedCatalog.decrypt(SealedCatalog.inviteKey(password, salt),
+            "munassiq-telegram-invite-1", decodeSecret(envelope.getString("data")))
+        try {
+            val connection = connection(JSONObject(data.decodeToString(throwOnInvalidSequence = true)))
+            TelegramTransport.validateConnection(connection)
+            session.join(connection)
+        } finally {
+            data.fill(0)
+        }
+    }
+
+    override suspend fun exportInvite(actor: String?, password: String): ByteArray {
+        val selected = session.invite(actor)
+        val salt = SealedCatalog.randomBytes(16)
+        val content = selected.encode().toString().encodeToByteArray()
+        try {
+            val sealed = SealedCatalog.encrypt(SealedCatalog.inviteKey(password, salt), "munassiq-telegram-invite-1", content)
+            return json("format" to "munassiq-telegram-invite-1", "salt" to encodeSecret(salt),
+                "data" to encodeSecret(sealed)).toString().encodeToByteArray()
+        } finally {
+            content.fill(0)
+        }
+    }
+}
