@@ -15,26 +15,55 @@ case_workflow=org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRe
 selected="$case_ui,$case_workflow"
 printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nCase %s\n' \
   "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" > "$out/source.txt"
+
+capture() {
+  timeout 10s adb -s "$serial" exec-out screencap -p > "$out/demo.png" || true
+  timeout 10s adb -s "$serial" logcat -d -t 500 > "$out/logcat.txt" || true
+}
+trap capture EXIT
+
 sha256sum "$apk" "$test_apk" > "$out/SHA256SUMS"
 python3 -B .github/scripts/android-artifact.py inspect telegramDemo "$apk" > "$out/apk.json"
-"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$out/signer.txt"
+
+run_setup_command() {
+  local attempt output status
+  for attempt in 1 2 3; do
+    printf 'API %s setup, attempt %s: %s\n' "$api" "$attempt" "$*" >&2
+    if output=$(timeout --kill-after=2s 10s "$@"); then
+      if [[ -n $output ]]; then
+        printf '%s\n' "$output"
+      fi
+      return 0
+    else
+      status=$?
+    fi
+    printf 'API %s setup command exited %s: %s\n' "$api" "$status" "$*" >&2
+    if (( attempt == 3 || ( status != 124 && status != 137 ) )); then
+      return "$status"
+    fi
+    sleep 2
+  done
+}
+run_setup_command "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" > "$out/signer.txt"
+
+radio_command() { run_setup_command adb -s "$serial" shell "$@"; }
 
 prepare_offline() {
   local wifi data airplane attempt settled=0
   if (( api >= 35 )); then
-    device shell cmd connectivity airplane-mode enable
+    radio_command cmd connectivity airplane-mode enable
   fi
-  device shell svc wifi disable
-  device shell svc data disable
+  radio_command svc wifi disable
+  radio_command svc data disable
   if (( api >= 35 )); then
     # The API 35 image can keep the mobile data preference on in airplane mode.
-    device shell settings put global mobile_data 0
+    radio_command settings put global mobile_data 0
   fi
 
   for attempt in {1..30}; do
-    wifi=$(device shell settings get global wifi_on | tr -d '\r')
-    data=$(device shell settings get global mobile_data | tr -d '\r')
-    airplane=$(device shell settings get global airplane_mode_on | tr -d '\r')
+    wifi=$(radio_command settings get global wifi_on | tr -d '\r')
+    data=$(radio_command settings get global mobile_data | tr -d '\r')
+    airplane=$(radio_command settings get global airplane_mode_on | tr -d '\r')
     printf 'Sample %s  wifi_on=%s  mobile_data=%s  airplane_mode_on=%s\n' \
       "$attempt" "$wifi" "$data" "$airplane" | tee -a "$out/network.txt"
     if [[ $wifi == 0 && $data == 0 && ( $api -lt 35 || $airplane == 1 ) ]]; then
@@ -54,11 +83,6 @@ prepare_offline
 device install "$apk"
 device install -t "$test_apk"
 device shell pm path "$package" > "$out/installation.txt"
-capture() {
-  device exec-out screencap -p > "$out/demo.png" || true
-  device logcat -d -t 500 > "$out/logcat.txt" || true
-}
-trap capture EXIT
 device shell am instrument -w -r -e class "$selected" "$package.test/androidx.test.runner.AndroidJUnitRunner" |
   tee "$out/instrumentation.txt"
 grep -q 'INSTRUMENTATION_STATUS: test=offlineCatalogAndHandoff' "$out/instrumentation.txt"
