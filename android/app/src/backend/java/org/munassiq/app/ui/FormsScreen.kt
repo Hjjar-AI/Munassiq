@@ -3,20 +3,21 @@ package org.munassiq.app.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,19 +33,28 @@ fun rows(value: Any?): List<JSONObject> {
     return (0 until array.length()).mapNotNull{array.optJSONObject(it)}
 }
 
-
-
+/** Dropdown field: caption above a rounded, outlined button-like box that opens a menu of choices. */
 @Composable fun Selection(caption: String,value: String,choices: List<Pair<String,String>>,onSelect:(String)->Unit) {
     var expanded by remember{mutableStateOf(false)}
-    Column {
-        Text(caption,style=MaterialTheme.typography.labelLarge)
-        OutlinedButton(onClick={expanded=true}){Text(choices.firstOrNull{it.first==value}?.second ?: if(value.isNotBlank()) value else label("choose"))}
-        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
-            choices.forEach{(key,title)->DropdownMenuItem(text={Text(title)},onClick={onSelect(key);expanded=false})}
+    val current=choices.firstOrNull{it.first==value}?.second ?: if(value.isNotBlank()) value else label("choose")
+    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+        Text(caption,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            Surface(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,
+                border=BorderStroke(1.dp,MaterialTheme.colorScheme.outline)) {
+                Row(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    Text(current,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
+                    AppGlyph("chevron_down",Modifier.size(18.dp),MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+                choices.forEach{(key,title)->DropdownMenuItem(text={Text(title)},onClick={onSelect(key);expanded=false})}
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun FormsScreen(model: AppViewModel,spec: FormSpec,done:()->Unit) {
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -93,51 +103,76 @@ fun rows(value: Any?): List<JSONObject> {
             finally{working=false}
         }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-        policy?.let{row->Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"terms_ar" else "terms_en"));Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"privacy_ar" else "privacy_en"))}
-        error?.let{Text(it,color=MaterialTheme.colorScheme.error,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
-        for(field in spec.fields){
-            val caption=label(field.key)
-            when(field.type){
-                "boolean"->Row{Checkbox(checked=values[field.key]=="true",onCheckedChange={values[field.key]=it.toString()});Text(caption)}
-                "choice"->Selection(caption,values[field.key].orEmpty(),field.choices.map{it to label(it)}){values[field.key]=it}
-                "countries","currencies"->Selection(caption,values[field.key].orEmpty(),(if(field.optional)listOf("" to label("none")) else emptyList())+choices[field.key].orEmpty()){values[field.key]=it;if(field.type=="countries")values["city_id"]=""}
-                "categories"->{
-                    Text(caption)
-                    val selected=runCatching{JSONArray(values[field.key].orEmpty())}.getOrDefault(JSONArray())
-                    val ids=(0 until selected.length()).map{selected.getString(it)}.toSet()
-                    choices[field.key].orEmpty().forEach{(id,title)->Row{Checkbox(id in ids,{checked->values[field.key]=JSONArray(if(checked)ids+id else ids-id).toString()});Text(title)}}
-                }
-                "cities"->ReferencePicker(model,caption,values[field.key].orEmpty(),"cities/"+(values["country_id"]?.takeIf{it.isNotBlank()}?.let{"?country=$it"}?:""),field.optional){values[field.key]=it}
-                "services"->ReferencePicker(model,caption,values[field.key].orEmpty(),"services/",field.optional){values[field.key]=it}
-                "date"->DateTimeEntry(caption,values[field.key].orEmpty(),values["time_zone"]?:ZoneId.systemDefault().id){values[field.key]=it}
-                "image","images","pdf","credential"->{
-                    Text(caption)
-                    val count=if(field.type=="images")runCatching{JSONArray(values[field.key].orEmpty()).length()}.getOrDefault(0) else if(field.type=="credential"&&credential!=null)1 else if(values[field.key].isNullOrBlank())0 else 1
-                    Text(count.toString()+" · "+label("attachments"))
-                    if(field.type in listOf("images","image")) {
-                        val photoIds=if(field.type=="images")runCatching{val array=JSONArray(values[field.key].orEmpty());(0 until array.length()).map{array.getLong(it)}}.getOrDefault(emptyList()) else listOfNotNull(values[field.key]?.toLongOrNull())
-                        PhotoGallery(model,photoIds){removed->values[field.key]=if(field.type=="images")JSONArray(photoIds.filter{it!=removed}).toString() else ""}
+    val optionalText=label("optional")
+    val missing=label("check_required")
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+            policy?.let{row->CatalogCard{Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"terms_ar" else "terms_en"),style=MaterialTheme.typography.bodyMedium);Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"privacy_ar" else "privacy_en"),style=MaterialTheme.typography.bodyMedium)}}
+            for(field in spec.fields){
+                val caption=label(field.key)+if(field.optional)" · $optionalText" else ""
+                when(field.type){
+                    "boolean"->Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+                        ToggleRow(caption,values[field.key]=="true"){values[field.key]=it.toString()}
                     }
-                    Row{OutlinedButton(enabled=!working&&(field.type!="images"||count<(if(spec.path.startsWith("events/"))3 else 5)),onClick={pendingUpload=field;filePicker.launch(if(field.type=="pdf")"application/pdf" else if(field.type=="credential")"*/*" else "image/*")}){Text(label("choose_file"))}
-                        TextButton(onClick={values[field.key]=if(field.type=="images")"[]" else "";if(field.type=="credential")credential=null}){Text(label("remove"))}}
+                    "choice"->if(field.choices.size<=3)Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        Text(caption,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        ChoiceChips(field.choices.map{it to label(it)},values[field.key].orEmpty()){values[field.key]=it}
+                    } else Selection(caption,values[field.key].orEmpty(),field.choices.map{it to label(it)}){values[field.key]=it}
+                    "countries","currencies"->Selection(caption,values[field.key].orEmpty(),(if(field.optional)listOf("" to label("none")) else emptyList())+choices[field.key].orEmpty()){values[field.key]=it;if(field.type=="countries")values["city_id"]=""}
+                    "categories"->{
+                        val selected=runCatching{JSONArray(values[field.key].orEmpty())}.getOrDefault(JSONArray())
+                        val ids=(0 until selected.length()).map{selected.getString(it)}.toSet()
+                        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Text(caption,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            MultiChoiceChips(choices[field.key].orEmpty(),ids){id,checked->values[field.key]=JSONArray(if(checked)ids+id else ids-id).toString()}
+                        }
+                    }
+                    "cities"->ReferencePicker(model,caption,values[field.key].orEmpty(),"cities/"+(values["country_id"]?.takeIf{it.isNotBlank()}?.let{"?country=$it"}?:""),field.optional){values[field.key]=it}
+                    "services"->ReferencePicker(model,caption,values[field.key].orEmpty(),"services/",field.optional){values[field.key]=it}
+                    "date"->DateTimeEntry(caption,values[field.key].orEmpty(),values["time_zone"]?:ZoneId.systemDefault().id){values[field.key]=it}
+                    "image","images","pdf","credential"->{
+                        val count=if(field.type=="images")runCatching{JSONArray(values[field.key].orEmpty()).length()}.getOrDefault(0) else if(field.type=="credential"&&credential!=null)1 else if(values[field.key].isNullOrBlank())0 else 1
+                        Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                                Text(caption,style=MaterialTheme.typography.labelLarge)
+                                Text(count.toString()+" · "+label("attachments"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                if(field.type in listOf("images","image")) {
+                                    val photoIds=if(field.type=="images")runCatching{val array=JSONArray(values[field.key].orEmpty());(0 until array.length()).map{array.getLong(it)}}.getOrDefault(emptyList()) else listOfNotNull(values[field.key]?.toLongOrNull())
+                                    PhotoGallery(model,photoIds){removed->values[field.key]=if(field.type=="images")JSONArray(photoIds.filter{it!=removed}).toString() else ""}
+                                }
+                                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                                    OutlinedButton(enabled=!working&&(field.type!="images"||count<(if(spec.path.startsWith("events/"))3 else 5)),onClick={pendingUpload=field;filePicker.launch(if(field.type=="pdf")"application/pdf" else if(field.type=="credential")"*/*" else "image/*")}){Text(label("choose_file"))}
+                                    TextButton(onClick={values[field.key]=if(field.type=="images")"[]" else "";if(field.type=="credential")credential=null}){Text(label("remove"))}
+                                }
+                            }
+                        }
+                    }
+                    "text"->if(field.key in listOf("quiet_start","quiet_end"))TimeEntry(caption,values[field.key].orEmpty()){values[field.key]=it}
+                        else CatalogField(caption, values[field.key].orEmpty(), { values[field.key] = it }, keyboard = KeyboardOptions(keyboardType = when (field.key) {"email" -> KeyboardType.Email; "phone" -> KeyboardType.Phone; else -> KeyboardType.Text}))
+                    "hours"->HoursEditor(values[field.key].orEmpty()){values[field.key]=it}
+                    else->OutlinedTextField(values[field.key].orEmpty(),{values[field.key]=it},label={Text(caption)},modifier=Modifier.fillMaxWidth(),
+                        keyboardOptions=KeyboardOptions(keyboardType=when{field.type=="password"->KeyboardType.Password;field.type=="number"->KeyboardType.Decimal;field.key=="email"->KeyboardType.Email;field.key=="phone"->KeyboardType.Phone;else->KeyboardType.Text}),
+                        visualTransformation=if(field.type=="password")PasswordVisualTransformation() else VisualTransformation.None,
+                        supportingText={if(field.type=="date")Text(label("date_hint"))},minLines=if(field.type=="long")3 else 1)
                 }
-                "text"->if(field.key in listOf("quiet_start","quiet_end"))TimeEntry(caption,values[field.key].orEmpty()){values[field.key]=it}
-                    else CatalogField(caption, values[field.key].orEmpty(), { values[field.key] = it }, keyboard = KeyboardOptions(keyboardType = when (field.key) {"email" -> KeyboardType.Email; "phone" -> KeyboardType.Phone; else -> KeyboardType.Text}))
-                "hours"->HoursEditor(values[field.key].orEmpty()){values[field.key]=it}
-                else->OutlinedTextField(values[field.key].orEmpty(),{values[field.key]=it},label={Text(caption)},modifier=Modifier.fillMaxWidth(),
-                    keyboardOptions=KeyboardOptions(keyboardType=when{field.type=="password"->KeyboardType.Password;field.type=="number"->KeyboardType.Decimal;field.key=="email"->KeyboardType.Email;field.key=="phone"->KeyboardType.Phone;else->KeyboardType.Text}),
-                    visualTransformation=if(field.type=="password")PasswordVisualTransformation() else VisualTransformation.None,
-                    supportingText={if(field.type=="date")Text(label("date_hint"))},minLines=if(field.type=="long")3 else 1)
+            }
+            if(spec.fields.any{it.key=="latitude"}){
+                Text(label("pick_place"),style=MaterialTheme.typography.titleSmall)
+                MapScreen(model,picker=true,initialLatitude=spec.initial.optDouble("latitude").takeIf{it.isFinite()},initialLongitude=spec.initial.optDouble("longitude").takeIf{it.isFinite()},onPick={lat,lon->values["latitude"]=lat.toString();values["longitude"]=lon.toString()})
             }
         }
-        if(spec.fields.any{it.key=="latitude"}){
-            Text(label("pick_place"))
-            MapScreen(model,picker=true,initialLatitude=spec.initial.optDouble("latitude").takeIf{it.isFinite()},initialLongitude=spec.initial.optDouble("longitude").takeIf{it.isFinite()},onPick={lat,lon->values["latitude"]=lat.toString();values["longitude"]=lon.toString()})
-        }
-        if(showDuplicate)Row{Checkbox(duplicateConfirm,{duplicateConfirm=it});Text(label("confirm_duplicate"))}
-        val missing=label("check_required")
-        Button(enabled=!working,onClick={scope.launch{
+        // Save area stays visible while the form scrolls, so validation messages are never off-screen.
+        Surface(tonalElevation=3.dp,shadowElevation=8.dp){
+            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                error?.let{message->
+                    Box(Modifier.heightIn(max=180.dp).verticalScroll(rememberScrollState())){
+                        InlineBanner(message,Tone.Error,live=true,onDismiss={error=null},dismissDescription=label("close"))
+                    }
+                }
+                if(showDuplicate)Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+                    ToggleRow(label("confirm_duplicate"),duplicateConfirm){duplicateConfirm=it}
+                }
+                ProgressButton(label("save"),modifier=Modifier.fillMaxWidth(),busy=working,onClick={scope.launch{
             working=true;error=null
             try{
                 val body=JSONObject()
@@ -182,7 +217,9 @@ fun rows(value: Any?): List<JSONObject> {
                 if(body.optString("language") in listOf("ar","en"))(context as? android.app.Activity)?.recreate()
             }catch(exception:Exception){error=localizedError(context,exception)}
             finally{working=false}
-        }}){Text(label("save"))}
+        }})
+            }
+        }
     }
 }
 
@@ -190,15 +227,21 @@ private suspend fun AppViewModel.lookupDuplicate(name:String)= (repository.api.r
 
 @Composable private fun HoursEditor(raw:String,onChange:(String)->Unit){
     val values=runCatching{JSONArray(raw)}.getOrDefault(JSONArray())
-    Text(label("hours"))
-    for(index in 0 until values.length()){
-        val row=values.getJSONObject(index)
-        Column {
-            Selection(label("day"),row.optInt("day").toString(),(0..6).map{it.toString() to label("weekday_$it")}){day->row.put("day",day.toInt());onChange(values.toString())}
-            TimeEntry(label("from"),row.optString("start")){row.put("start",normalizedInput(it));onChange(values.toString())}
-            TimeEntry(label("until"),row.optString("end")){row.put("end",normalizedInput(it));onChange(values.toString())}
-            TextButton(onClick={values.remove(index);onChange(values.toString())}){Text(label("remove"))}
+    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+        Text(label("hours"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        for(index in 0 until values.length()){
+            val row=values.getJSONObject(index)
+            Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Selection(label("day"),row.optInt("day").toString(),(0..6).map{it.toString() to label("weekday_$it")}){day->row.put("day",day.toInt());onChange(values.toString())}
+                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                        Box(Modifier.weight(1f)){TimeEntry(label("from"),row.optString("start")){row.put("start",normalizedInput(it));onChange(values.toString())}}
+                        Box(Modifier.weight(1f)){TimeEntry(label("until"),row.optString("end")){row.put("end",normalizedInput(it));onChange(values.toString())}}
+                    }
+                    TextButton(onClick={values.remove(index);onChange(values.toString())},colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)){Text(label("remove"))}
+                }
+            }
         }
+        OutlinedButton(onClick={values.put(JSONObject().put("day",0).put("start","09:00").put("end","17:00"));onChange(values.toString())}){Text(label("add_hours"))}
     }
-    OutlinedButton(onClick={values.put(JSONObject().put("day",0).put("start","09:00").put("end","17:00"));onChange(values.toString())}){Text(label("add_hours"))}
 }

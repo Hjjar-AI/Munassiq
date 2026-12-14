@@ -19,7 +19,7 @@ import java.time.ZoneId
 data class Screen(val path: String, val title: String, val kind: String = "list", val extra: JSONObject = JSONObject())
 data class UiState(val screen: Screen = Screen("events/?sort=date", "events"), val data: Any = JSONObject(),
     val busy: Boolean = false, val offline: Boolean = false, val error: String? = null, val message: String? = null,
-    val user: JSONObject? = null)
+    val user: JSONObject? = null, val depth: Int = 0)
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     val repository: Repository = (application as MunassiqApplication).repository
@@ -31,12 +31,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun open(screen: Screen) {
         history.add(mutable.value.screen)
         pending?.cancel()
-        mutable.value = mutable.value.copy(screen = screen, data = JSONObject(), error = null, message = null)
+        mutable.value = mutable.value.copy(screen = screen, data = JSONObject(), error = null, message = null, depth = history.size)
+        refresh()
+    }
+    /** Opens a top-level destination (bottom bar or chip): earlier screens are dropped so Back leaves the app from here. */
+    fun openTop(screen: Screen) {
+        history.clear()
+        pending?.cancel()
+        mutable.value = mutable.value.copy(screen = screen, data = JSONObject(), error = null, message = null, depth = 0)
         refresh()
     }
     fun back() {
-        if (history.isNotEmpty()) { mutable.value = mutable.value.copy(screen = history.removeAt(history.lastIndex)); refresh() }
+        if (history.isNotEmpty()) { mutable.value = mutable.value.copy(screen = history.removeAt(history.lastIndex), depth = history.size); refresh() }
     }
+    fun clearError() { mutable.value = mutable.value.copy(error = null) }
     fun refresh() {
         pending?.cancel()
         val screen = mutable.value.screen

@@ -24,6 +24,43 @@ sections. Existing forms/galleries inherit shared tokens. Arabic strings, start/
 layout, phone digit preferences and original feature/permission APIs are preserved.
 System sans-serif fallback renders Arabic; no font or dependency was downloaded.
 
+## Polish pass (component layer)
+
+Components.kt (shared `main` source set) adds reusable pieces: `Tone`, `StatusPill`,
+`InlineBanner`, `EmptyState`, `InfoLine`/`InfoRow`, `QuickAction`, `ProgressButton`,
+`GroupCard` + `ActionRow` + `RowDivider`, `ToggleRow` (whole-row switch),
+`ChoiceChips`/`MultiChoiceChips`, `Avatar`, `StatTile` and a shimmer `SkeletonCard`.
+DesignSystem.kt gained tertiary/warning colors, theme shapes, tighter Arabic-friendly
+line heights, about 25 more glyphs, RTL mirroring for directional glyphs (back,
+forward, backward, logout) and status/navigation bar icon contrast that follows the
+app's own light/dark choice. `CatalogCard` accepts an optional `onClick`;
+`CatalogDetailTitle` accepts an optional `extra` slot; `CatalogSearch` has a search
+icon and clear button. Signatures stay source-compatible with the Telegram editions.
+
+Backend edition behavior changes worth testing:
+- Header applies `statusBarsPadding()`; MainActivity calls `enableEdgeToEdge()`;
+  content uses `consumeWindowInsets` + `imePadding()`.
+- `UiState.depth` drives the header back arrow and `BackHandler`, so Back now exits
+  from a top-level destination. Bottom bar/chips call `openTop()`, which drops history.
+  The bottom bar and chips show only on top-level list/map screens.
+- Errors and the offline notice are dismissible/retryable banners; transient
+  messages use a Snackbar; lists show skeletons, then context-aware empty states.
+- Registration cards show Reconfirm only for `pending_reconfirm` and Cancel only while
+  not cancelled. Category cards toggle Follow/Unfollow from `me/follows/`; the
+  organizer card on detail does the same.
+- Detail screens group quick actions, information, links/files, photos, schedule and
+  report/duplicate. Settings is grouped rows with chip pickers and a switch for Hijri.
+- Forms keep the Save button and error banner pinned below the scrolling fields;
+  choices of three or fewer use chips, categories use multi-select chips, booleans use
+  switches, and date/time fields embed the picker icon.
+- The map pans by dragging, caches tiles per zoom (debounced), shows zoom buttons and
+  the OSM attribution over the canvas, and keeps coordinate entry and directional pan
+  buttons under a collapsible "Coordinates and navigation" section for accessibility.
+- New bilingual keys: optional, close, clear_search, get_started, no_results_hint,
+  empty_registrations, empty_mine, signin_to_view, guest_title, guest_hint,
+  show_password, hide_password, terms_title, privacy_title, *_section titles,
+  related_events, map_tools, selected_place. The Telegram screens were not redesigned.
+
 ## Verification limits
 
 XML, 313 matching bilingual resource keys, literal references, manifest and

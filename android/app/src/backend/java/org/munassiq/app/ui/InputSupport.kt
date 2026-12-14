@@ -3,14 +3,18 @@ package org.munassiq.app.ui
 import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -122,35 +126,37 @@ fun localizedError(context: Context, error: Exception): String {
 
 @Composable fun DateTimeEntry(caption: String, value: String, zone: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
-    Column {
-        OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            supportingText = { Text(label("date_hint")) })
-        OutlinedButton(onClick = {
-            val selectedZone = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
-            val normalized = normalizedInput(value).replace(' ', 'T')
-            val initial = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
-                .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrDefault(LocalDateTime.now(selectedZone)) }
-            android.app.DatePickerDialog(context, { _, year, month, day ->
-                android.app.TimePickerDialog(context, { _, hour, minute ->
-                    onChange(LocalDateTime.of(year, month + 1, day, hour, minute).toString())
-                }, initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-            }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
-        }) { Text(label("choose_date_time")) }
-    }
+    val pick = label("choose_date_time")
+    OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+        trailingIcon = {
+            IconButton(onClick = {
+                val selectedZone = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
+                val normalized = normalizedInput(value).replace(' ', 'T')
+                val initial = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
+                    .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrDefault(LocalDateTime.now(selectedZone)) }
+                android.app.DatePickerDialog(context, { _, year, month, day ->
+                    android.app.TimePickerDialog(context, { _, hour, minute ->
+                        onChange(LocalDateTime.of(year, month + 1, day, hour, minute).toString())
+                    }, initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+                }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+            }) { AppGlyph("events", Modifier.size(22.dp).semantics { contentDescription = pick }) }
+        },
+        supportingText = { Text(label("date_hint")) })
 }
 
 @Composable fun TimeEntry(caption: String, value: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
-    Column {
-        OutlinedTextField(value, onChange, label = { Text(caption) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-            supportingText = { Text(label("time_hint")) })
-        OutlinedButton(onClick = {
-            val time = runCatching { java.time.LocalTime.parse(normalizedInput(value)) }.getOrDefault(java.time.LocalTime.of(9, 0))
-            android.app.TimePickerDialog(context, { _, hour, minute ->
-                onChange(java.time.LocalTime.of(hour, minute).toString())
-            }, time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-        }) { Text(label("choose_time")) }
-    }
+    val pick = label("choose_time")
+    OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+        trailingIcon = {
+            IconButton(onClick = {
+                val time = runCatching { java.time.LocalTime.parse(normalizedInput(value)) }.getOrDefault(java.time.LocalTime.of(9, 0))
+                android.app.TimePickerDialog(context, { _, hour, minute ->
+                    onChange(java.time.LocalTime.of(hour, minute).toString())
+                }, time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+            }) { AppGlyph("clock", Modifier.size(22.dp).semantics { contentDescription = pick }) }
+        },
+        supportingText = { Text(label("time_hint")) })
 }

@@ -1,21 +1,37 @@
 package org.munassiq.app.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Shared native tokens inspired by the user's local Material You/One UI examples. */
 @Composable fun MunassiqTheme(dark: Boolean, content: @Composable () -> Unit) {
@@ -24,6 +40,8 @@ import androidx.compose.ui.unit.sp
         primaryContainer=Color(0xFF155142), onPrimaryContainer=Color(0xFFB7F1DF),
         secondary=Color(0xFFBACCC3), onSecondary=Color(0xFF263D34),
         secondaryContainer=Color(0xFF354D43), onSecondaryContainer=Color(0xFFD6E8DF),
+        tertiary=Color(0xFFFFB95D), onTertiary=Color(0xFF492900),
+        tertiaryContainer=Color(0xFF4F3300), onTertiaryContainer=Color(0xFFFFDDB8),
         background=Color(0xFF101512), onBackground=Color(0xFFE0E7E1),
         surface=Color(0xFF151C18), onSurface=Color(0xFFE0E7E1),
         surfaceContainerLowest=Color(0xFF0C110E),surfaceContainerLow=Color(0xFF19211B),
@@ -36,6 +54,8 @@ import androidx.compose.ui.unit.sp
         primaryContainer=Color(0xFFD5EDE1), onPrimaryContainer=Color(0xFF073C2D),
         secondary=Color(0xFF52665B), onSecondary=Color.White,
         secondaryContainer=Color(0xFFE0EADF), onSecondaryContainer=Color(0xFF263D31),
+        tertiary=Color(0xFF8A5100), onTertiary=Color.White,
+        tertiaryContainer=Color(0xFFFFE9CC), onTertiaryContainer=Color(0xFF2E1800),
         background=Color(0xFFF6F8F3), onBackground=Color(0xFF1B2821),
         surface=Color(0xFFFCFDF9), onSurface=Color(0xFF1B2821),
         surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F4ED),
@@ -44,61 +64,182 @@ import androidx.compose.ui.unit.sp
         surfaceVariant=Color(0xFFE9EFE7), onSurfaceVariant=Color(0xFF4A5D50),
         outline=Color(0xFF75857A), outlineVariant=Color(0xFFD1DBD0)
     )
+    // Keep system-bar icon contrast in step with the app's own theme choice (not only the device's).
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     val base=Typography()
+    val sans=FontFamily.SansSerif
     MaterialTheme(colorScheme=colors,
-        shapes=Shapes(small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),large=RoundedCornerShape(26.dp)),
+        shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),
+            large=RoundedCornerShape(26.dp),extraLarge=RoundedCornerShape(28.dp)),
         typography=base.copy(
-            headlineLarge=base.headlineLarge.copy(fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.Bold,lineHeight=44.sp),
-            headlineSmall=base.headlineSmall.copy(fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.Bold,lineHeight=36.sp),
-            titleMedium=base.titleMedium.copy(fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.SemiBold,lineHeight=28.sp),
-            bodyLarge=base.bodyLarge.copy(fontFamily=FontFamily.SansSerif,lineHeight=28.sp),
-            bodyMedium=base.bodyMedium.copy(fontFamily=FontFamily.SansSerif,lineHeight=25.sp)
+            headlineLarge=base.headlineLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=44.sp),
+            headlineMedium=base.headlineMedium.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=40.sp),
+            headlineSmall=base.headlineSmall.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=36.sp),
+            titleLarge=base.titleLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=32.sp),
+            titleMedium=base.titleMedium.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=28.sp),
+            titleSmall=base.titleSmall.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=24.sp),
+            bodyLarge=base.bodyLarge.copy(fontFamily=sans,lineHeight=28.sp),
+            bodyMedium=base.bodyMedium.copy(fontFamily=sans,lineHeight=25.sp),
+            bodySmall=base.bodySmall.copy(fontFamily=sans,lineHeight=20.sp),
+            labelLarge=base.labelLarge.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=22.sp),
+            labelMedium=base.labelMedium.copy(fontFamily=sans,fontWeight=FontWeight.Medium,lineHeight=20.sp),
+            labelSmall=base.labelSmall.copy(fontFamily=sans,lineHeight=18.sp)
         ),content=content)
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Glyphs that point along the reading direction and therefore mirror in right-to-left layouts. */
+private val directionalGlyphs = setOf("back", "forward", "backward", "logout")
+
 /** Decorative vector-like glyphs; neighboring text provides accessible labels. */
 @Composable fun AppGlyph(kind:String, modifier:Modifier=Modifier.size(24.dp), color:Color=MaterialTheme.colorScheme.primary) {
+    val mirrored = kind in directionalGlyphs && LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier) {
-        val unit=size.minDimension/24f
-        val stroke=Stroke(width=1.8f*unit)
-        fun point(x:Float,y:Float)=Offset(x*unit,y*unit)
-        fun line(x:Float,y:Float,x2:Float,y2:Float)=drawLine(color,point(x,y),point(x2,y2),1.8f*unit)
-        when(kind) {
-            "events" -> {
-                drawRoundRect(color,point(3f,5f),Size(18f*unit,16f*unit),CornerRadius(3f*unit),style=stroke)
-                line(3f,10f,21f,10f);line(8f,2f,8f,7f);line(16f,2f,16f,7f)
-                drawCircle(color,1.5f*unit,point(8f,15f));drawCircle(color,1.5f*unit,point(15f,15f))
+        if (mirrored) withTransform({ scale(scaleX = -1f, scaleY = 1f) }) { drawGlyph(kind, color) }
+        else drawGlyph(kind, color)
+    }
+}
+
+private fun DrawScope.drawGlyph(kind: String, color: Color) {
+    val unit = size.minDimension / 24f
+    val width = 1.8f * unit
+    val stroke = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    fun point(x: Float, y: Float) = Offset(x * unit, y * unit)
+    fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(color, point(x, y), point(x2, y2), width, StrokeCap.Round)
+    fun box(x: Float, y: Float, w: Float, h: Float, r: Float) =
+        drawRoundRect(color, point(x, y), Size(w * unit, h * unit), CornerRadius(r * unit), style = stroke)
+    fun ring(x: Float, y: Float, r: Float) = drawCircle(color, r * unit, point(x, y), style = stroke)
+    fun dot(x: Float, y: Float, r: Float = 1.3f) = drawCircle(color, r * unit, point(x, y))
+    when (kind) {
+        "events" -> {
+            box(3f, 5f, 18f, 16f, 3f)
+            line(3f, 10f, 21f, 10f); line(8f, 2f, 8f, 7f); line(16f, 2f, 16f, 7f)
+            dot(8f, 15f, 1.5f); dot(15f, 15f, 1.5f)
+        }
+        "services" -> {
+            box(4f, 4f, 16f, 17f, 2f)
+            line(9f, 10f, 15f, 10f); line(12f, 7f, 12f, 13f); line(10f, 21f, 10f, 17f); line(14f, 17f, 14f, 21f)
+        }
+        "map" -> {
+            ring(12f, 9f, 6f); ring(12f, 9f, 2f)
+            line(7f, 13f, 12f, 22f); line(17f, 13f, 12f, 22f)
+        }
+        "settings" -> {
+            for (y in listOf(6f, 12f, 18f)) line(3f, y, 21f, y)
+            dot(8f, 6f, 2.3f); dot(16f, 12f, 2.3f); dot(10f, 18f, 2.3f)
+        }
+        "back" -> { line(20f, 12f, 5f, 12f); line(11f, 6f, 5f, 12f); line(11f, 18f, 5f, 12f) }
+        "forward" -> { line(9f, 5f, 16f, 12f); line(16f, 12f, 9f, 19f) }
+        "backward" -> { line(15f, 5f, 8f, 12f); line(8f, 12f, 15f, 19f) }
+        "chevron_down" -> { line(6f, 9f, 12f, 15f); line(12f, 15f, 18f, 9f) }
+        "close" -> { line(6f, 6f, 18f, 18f); line(18f, 6f, 6f, 18f) }
+        "plus" -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
+        "minus" -> line(5f, 12f, 19f, 12f)
+        "check" -> { line(5f, 12.5f, 10f, 17.5f); line(10f, 17.5f, 19f, 7f) }
+        "search" -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20.5f, 20.5f) }
+        "clock" -> { ring(12f, 12f, 9f); line(12f, 7f, 12f, 12f); line(12f, 12f, 15.5f, 14f) }
+        "share" -> {
+            ring(18f, 5f, 2.5f); ring(6f, 12f, 2.5f); ring(18f, 19f, 2.5f)
+            line(8.2f, 10.8f, 15.8f, 6.2f); line(8.2f, 13.2f, 15.8f, 17.8f)
+        }
+        "copy" -> { box(8f, 8f, 12f, 12f, 2f); box(4f, 4f, 12f, 12f, 2f) }
+        "link" -> { box(2.5f, 9f, 11f, 6f, 3f); box(10.5f, 9f, 11f, 6f, 3f) }
+        "download" -> { line(12f, 4f, 12f, 15f); line(7f, 10f, 12f, 15f); line(17f, 10f, 12f, 15f); line(5f, 20f, 19f, 20f) }
+        "edit" -> {
+            line(4f, 20f, 8.5f, 19f); line(8.5f, 19f, 19.5f, 8f); line(19.5f, 8f, 16f, 4.5f)
+            line(16f, 4.5f, 5f, 15.5f); line(5f, 15.5f, 4f, 20f)
+        }
+        "info" -> { ring(12f, 12f, 9f); line(12f, 11f, 12f, 17f); dot(12f, 7.5f) }
+        "alert" -> {
+            line(12f, 3.5f, 21.5f, 20f); line(21.5f, 20f, 2.5f, 20f); line(2.5f, 20f, 12f, 3.5f)
+            line(12f, 9.5f, 12f, 14f); dot(12f, 17f)
+        }
+        "user" -> {
+            ring(12f, 8f, 4f)
+            drawArc(color, 180f, 180f, false, point(4f, 14f), Size(16f * unit, 16f * unit), style = stroke)
+        }
+        "filter" -> { line(4f, 7f, 20f, 7f); line(7f, 12f, 17f, 12f); line(10f, 17f, 14f, 17f) }
+        "bell" -> {
+            drawArc(color, 180f, 180f, false, point(6f, 5f), Size(12f * unit, 12f * unit), style = stroke)
+            line(6f, 11f, 6f, 17f); line(18f, 11f, 18f, 17f); line(4f, 17f, 20f, 17f); dot(12f, 20.5f)
+        }
+        "globe" -> {
+            ring(12f, 12f, 9f); line(3f, 12f, 21f, 12f)
+            drawOval(color, point(8f, 3f), Size(8f * unit, 18f * unit), style = stroke)
+        }
+        "theme" -> {
+            ring(12f, 12f, 4f)
+            for (i in 0 until 8) {
+                val angle = i * PI / 4
+                line(12f + (7f * cos(angle)).toFloat(), 12f + (7f * sin(angle)).toFloat(),
+                    12f + (10f * cos(angle)).toFloat(), 12f + (10f * sin(angle)).toFloat())
             }
-            "services" -> {
-                drawRoundRect(color,point(4f,4f),Size(16f*unit,17f*unit),CornerRadius(2f*unit),style=stroke)
-                line(9f,10f,15f,10f);line(12f,7f,12f,13f);line(10f,21f,10f,17f);line(14f,17f,14f,21f)
+        }
+        "logout" -> {
+            line(10f, 4f, 5f, 4f); line(5f, 4f, 5f, 20f); line(5f, 20f, 10f, 20f)
+            line(9f, 12f, 20f, 12f); line(16f, 8f, 20f, 12f); line(16f, 16f, 20f, 12f)
+        }
+        "trash" -> {
+            line(4f, 7f, 20f, 7f); box(6f, 7f, 12f, 14f, 2f)
+            line(10f, 11f, 10f, 17f); line(14f, 11f, 14f, 17f); line(9f, 4f, 15f, 4f)
+        }
+        "verified" -> { ring(12f, 12f, 9f); line(8f, 12.5f, 11f, 15.5f); line(11f, 15.5f, 16f, 9f) }
+        "photo" -> {
+            box(3f, 5f, 18f, 14f, 3f); dot(9f, 10f, 1.8f)
+            line(4f, 18f, 9.5f, 13.5f); line(9.5f, 13.5f, 13f, 17f); line(13f, 17f, 15.5f, 14.5f); line(15.5f, 14.5f, 20f, 18.5f)
+        }
+        "mail" -> { box(3f, 5f, 18f, 14f, 2f); line(3.5f, 6.5f, 12f, 13f); line(12f, 13f, 20.5f, 6.5f) }
+        "lock" -> {
+            box(5f, 11f, 14f, 10f, 2f)
+            drawArc(color, 180f, 180f, false, point(8f, 4f), Size(8f * unit, 14f * unit), style = stroke)
+            dot(12f, 16f, 1.4f)
+        }
+        "phone" -> { box(7f, 2f, 10f, 20f, 2.5f); line(10.5f, 18.5f, 13.5f, 18.5f) }
+        "star" -> {
+            val path = Path()
+            for (i in 0 until 10) {
+                val radius = if (i % 2 == 0) 9f else 4f
+                val angle = -PI / 2 + i * PI / 5
+                val x = (12f + (radius * cos(angle)).toFloat()) * unit
+                val y = (12.5f + (radius * sin(angle)).toFloat()) * unit
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            "map" -> {
-                drawCircle(color,6f*unit,point(12f,9f),style=stroke)
-                drawCircle(color,2f*unit,point(12f,9f),style=stroke)
-                line(7f,13f,12f,22f);line(17f,13f,12f,22f)
-            }
-            "settings" -> {
-                for(y in listOf(6f,12f,18f))line(3f,y,21f,y)
-                drawCircle(color,2.3f*unit,point(8f,6f));drawCircle(color,2.3f*unit,point(16f,12f));drawCircle(color,2.3f*unit,point(10f,18f))
-            }
-            else -> {
-                drawRoundRect(color,point(5f,3f),Size(14f*unit,19f*unit),CornerRadius(3f*unit),style=stroke)
-                line(9f,9f,15f,9f);line(9f,13f,15f,13f);line(9f,17f,13f,17f)
-            }
+            path.close()
+            drawPath(path, color, style = stroke)
+        }
+        else -> {
+            box(5f, 3f, 14f, 19f, 3f)
+            line(9f, 9f, 15f, 9f); line(9f, 13f, 15f, 13f); line(9f, 17f, 13f, 17f)
         }
     }
 }
 
 @Composable fun BrowseIntro(kind:String) {
-    Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(26.dp)) {
+    Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(28.dp)) {
         Row(Modifier.fillMaxWidth().padding(22.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
             Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.65f)) {
                 AppGlyph(kind,Modifier.padding(14.dp).size(30.dp))
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(label(if(kind=="events")"discover_events" else "discover_services"),style=MaterialTheme.typography.titleLarge)
-                Text(label(if(kind=="events")"events_intro" else "services_intro"),style=MaterialTheme.typography.bodyMedium)
+                Text(label(if(kind=="events")"discover_events" else "discover_services"),style=MaterialTheme.typography.titleLarge,
+                    color=MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(label(if(kind=="events")"events_intro" else "services_intro"),style=MaterialTheme.typography.bodyMedium,
+                    color=MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
     }

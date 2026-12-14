@@ -1,0 +1,273 @@
+package org.munassiq.app.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Semantic color families shared by pills and banners. */
+enum class Tone { Neutral, Info, Success, Warning, Error }
+
+@Composable fun toneContainer(tone: Tone): Color = when (tone) {
+    Tone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHigh
+    Tone.Info -> MaterialTheme.colorScheme.secondaryContainer
+    Tone.Success -> MaterialTheme.colorScheme.primaryContainer
+    Tone.Warning -> MaterialTheme.colorScheme.tertiaryContainer
+    Tone.Error -> MaterialTheme.colorScheme.errorContainer
+}
+
+@Composable fun toneContent(tone: Tone): Color = when (tone) {
+    Tone.Neutral -> MaterialTheme.colorScheme.onSurface
+    Tone.Info -> MaterialTheme.colorScheme.onSecondaryContainer
+    Tone.Success -> MaterialTheme.colorScheme.onPrimaryContainer
+    Tone.Warning -> MaterialTheme.colorScheme.onTertiaryContainer
+    Tone.Error -> MaterialTheme.colorScheme.onErrorContainer
+}
+
+/** Section title that screen readers announce as a heading. */
+@Composable fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier.padding(horizontal = 4.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+}
+
+/** Small rounded status/metadata label. */
+@Composable fun StatusPill(text: String, tone: Tone = Tone.Neutral, modifier: Modifier = Modifier, glyph: String? = null) {
+    val content = toneContent(tone)
+    Surface(modifier, shape = RoundedCornerShape(50), color = toneContainer(tone), contentColor = content) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (glyph != null) AppGlyph(glyph, Modifier.size(14.dp), content)
+            Text(text, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** Inline message with optional action and dismiss button, used for errors, offline state and notices. */
+@Composable fun InlineBanner(
+    text: String, tone: Tone, modifier: Modifier = Modifier, glyph: String? = null,
+    actionLabel: String? = null, onAction: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null, dismissDescription: String = "", live: Boolean = false
+) {
+    val content = toneContent(tone)
+    val announce = if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+    Surface(modifier.fillMaxWidth().then(announce), shape = RoundedCornerShape(18.dp), color = toneContainer(tone), contentColor = content) {
+        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AppGlyph(glyph ?: when (tone) {
+                Tone.Error, Tone.Warning -> "alert"
+                Tone.Success -> "check"
+                else -> "info"
+            }, Modifier.size(20.dp), content)
+            Text(text, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+            if (actionLabel != null && onAction != null) TextButton(onClick = onAction) { Text(actionLabel, color = content) }
+            if (onDismiss != null) IconButton(onClick = onDismiss) {
+                AppGlyph("close", Modifier.size(18.dp).semantics { contentDescription = dismissDescription }, content)
+            }
+        }
+    }
+}
+
+/** Friendly placeholder for lists without results. */
+@Composable fun EmptyState(
+    glyph: String, title: String, modifier: Modifier = Modifier, body: String? = null,
+    actionLabel: String? = null, onAction: (() -> Unit)? = null
+) {
+    Column(modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+            AppGlyph(glyph, Modifier.padding(20.dp).size(32.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        if (body != null) Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center)
+        if (actionLabel != null && onAction != null) FilledTonalButton(onClick = onAction) { Text(actionLabel) }
+    }
+}
+
+/** One line of metadata with a leading glyph. */
+@Composable fun InfoLine(glyph: String, text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppGlyph(glyph, Modifier.padding(top = 4.dp).size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Labelled value row for detail groups. */
+@Composable fun InfoRow(glyph: String, caption: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val tap = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+    Row(modifier.fillMaxWidth().then(tap).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            AppGlyph(glyph, Modifier.padding(8.dp).size(20.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+/** Compact tonal action used in a wrapping row of quick actions. */
+@Composable fun QuickAction(glyph: String, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        AppGlyph(glyph, Modifier.size(18.dp), LocalContentColor.current)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Full-width primary button that shows progress and ignores taps while busy. */
+@Composable fun ProgressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 52.dp), enabled = enabled && !busy) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Titled group of rows on a single rounded surface. */
+@Composable fun GroupCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title != null) Text(title, Modifier.padding(horizontal = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+            Column(content = content)
+        }
+    }
+}
+
+@Composable fun RowDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
+}
+
+/** Tappable row for a GroupCard: glyph, title, optional subtitle and a trailing chevron. */
+@Composable fun ActionRow(
+    glyph: String, title: String, modifier: Modifier = Modifier, subtitle: String? = null, destructive: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit
+) {
+    val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        AppGlyph(glyph, Modifier.size(22.dp), tint)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge,
+                color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (trailing != null) trailing()
+        else AppGlyph("forward", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Whole-row switch: the label and the switch share one touch target and one accessibility node. */
+@Composable fun ToggleRow(title: String, checked: Boolean, modifier: Modifier = Modifier, subtitle: String? = null, onChange: (Boolean) -> Unit) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+        .padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** Single choice from a short list; replaces dropdowns when there are only a few options. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun ChoiceChips(options: List<Pair<String, String>>, selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (key, title) ->
+            val isSelected = key == selected
+            val icon: (@Composable () -> Unit)? = if (isSelected) ({
+                AppGlyph("check", Modifier.size(16.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+            }) else null
+            FilterChip(selected = isSelected, onClick = { onSelect(key) }, label = { Text(title) }, leadingIcon = icon)
+        }
+    }
+}
+
+/** Multiple choice from a list of options. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun MultiChoiceChips(options: List<Pair<String, String>>, selected: Set<String>, modifier: Modifier = Modifier, onToggle: (String, Boolean) -> Unit) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (key, title) ->
+            val isSelected = key in selected
+            val icon: (@Composable () -> Unit)? = if (isSelected) ({
+                AppGlyph("check", Modifier.size(16.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+            }) else null
+            FilterChip(selected = isSelected, onClick = { onToggle(key, !isSelected) }, label = { Text(title) }, leadingIcon = icon)
+        }
+    }
+}
+
+@Composable fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 56.dp) {
+    val initial = name.trim().firstOrNull()?.toString()
+    Surface(modifier.size(size), shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+        Box(contentAlignment = Alignment.Center) {
+            if (initial == null) AppGlyph("user", Modifier.size(size / 2), MaterialTheme.colorScheme.onPrimary)
+            else Text(initial.uppercase(), style = MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable fun StatTile(value: String, caption: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable private fun shimmerBrush(): Brush {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val offset by transition.animateFloat(0f, 1200f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "shimmer-offset")
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
+    val highlight = MaterialTheme.colorScheme.surfaceContainerHighest
+    return Brush.linearGradient(listOf(base, highlight, base), start = Offset(offset - 400f, 0f), end = Offset(offset, 0f))
+}
+
+/** Loading placeholder shaped like a list card. */
+@Composable fun SkeletonCard(modifier: Modifier = Modifier) {
+    val brush = shimmerBrush()
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(96.dp).height(22.dp).clip(RoundedCornerShape(11.dp)).background(brush))
+            Box(Modifier.fillMaxWidth(.8f).height(20.dp).clip(RoundedCornerShape(8.dp)).background(brush))
+            Box(Modifier.fillMaxWidth(.5f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(brush))
+        }
+    }
+}

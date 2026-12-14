@@ -376,3 +376,20 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   The wordmark spans about 96% of the icon width. Checked manifest references,
   PNG dimensions, and side padding at each density.
   The launcher appearance on a device awaits a rebuilt APK.
+
+## Android UI polish pass (backend edition)
+
+- Reviewed the Compose UI and added a shared component layer (`Components.kt`),
+  extended the design system (glyphs, shapes, tertiary colors, system-bar contrast),
+  and rewrote AppScreen, Cards, DetailScreens, SettingsScreen, FormsScreen,
+  MapScreen and PhotoGallery on top of it; InputSupport date/time fields embed the
+  picker icon. Details are in `docs/android-design.md`.
+- Fixed layout/behavior issues: header under the status bar on edge-to-edge devices,
+  Back intercepted at the root destination, dark-theme status-bar icon contrast,
+  missing IME insets, always-on Reconfirm/Cancel registration actions.
+- Added 26 bilingual string keys. Checked bracket balance, key parity and
+  `label()`/`R.string` references with a script. Gradle was not run and nothing was
+  compiled or rendered: rebuild, then check light/dark, Arabic/English, large text,
+  keyboard/insets, Back behavior, map drag and form Save on a device.
+- Telegram edition screens were not redesigned; they inherit the new theme, cards,
+  search field and glyphs through the shared source set.
