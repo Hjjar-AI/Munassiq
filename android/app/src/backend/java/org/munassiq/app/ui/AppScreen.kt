@@ -160,6 +160,7 @@ private fun destination(key: String) = when (key) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun ListScreen(model:AppViewModel,state:UiState,banners:List<JSONObject>,edit:(FormSpec)->Unit,confirm:(String,()->Unit)->Unit){
     val title=state.screen.title
     val entries=rows(state.data)
