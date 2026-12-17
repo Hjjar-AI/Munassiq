@@ -514,4 +514,5 @@ private fun Problem.labelId() = when (this) {
     Problem.EMPTY -> R.string.tg_empty
     Problem.RATE_LIMIT -> R.string.tg_rate_limited
     Problem.STORAGE -> R.string.tg_storage
+    Problem.STORAGE_WRITE -> R.string.tg_storage_write
 }

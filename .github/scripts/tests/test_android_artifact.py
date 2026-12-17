@@ -1,7 +1,9 @@
 """Regression coverage for the APK metadata produced by Build Tools 35."""
+import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -17,7 +19,8 @@ class AndroidArtifactTest(unittest.TestCase):
             archive.writestr('AndroidManifest.xml', '')
         with patch.dict(os.environ, {'ANDROID_HOME': directory.name}):
             script = Path(__file__).resolve().parents[1] / 'android-artifact.py'
-            self.identity = runpy.run_path(str(script))['identity']
+            self.script = runpy.run_path(str(script))
+            self.identity = self.script['identity']
 
     def inspect(self, sdk_label='minSdkVersion', minimum=24, boolean='false'):
         badging = (
@@ -44,3 +47,48 @@ class AndroidArtifactTest(unittest.TestCase):
             self.inspect(minimum=25)
         with self.assertRaisesRegex(SystemExit, 'disable allowBackup'):
             self.inspect(boolean='true')
+
+    def test_preview_only_copies_apk_with_verified_signer(self):
+        preview = self.script['preview']
+        output = self.apk.parent / 'preview' / 'app-telegram-demo-debug.apk'
+        values = {'package': 'org.munassiq.app.telegram.demo'}
+        source = {'commit': 'a' * 40, 'run': '30', 'attempt': '1'}
+        fingerprint = 'b' * 64
+        overrides = {'identity': lambda *args: values, 'provenance': lambda: source}
+
+        with patch.dict(preview.__globals__, overrides), patch.dict(preview.__globals__, {
+            'run': lambda *args: ''
+        }):
+            with self.assertRaisesRegex(SystemExit, 'one verified signer'):
+                preview(self.apk, output, 'telegramDemo')
+            self.assertFalse(output.exists())
+
+        def verify(tool, command, *args):
+            self.assertEqual((tool, command), ('apksigner', 'verify'))
+            self.assertIn('24', args)
+            return f'Signer #1 certificate SHA-256 digest: {fingerprint}\n'
+
+        with patch.dict(preview.__globals__, dict(overrides, run=verify)):
+            preview(self.apk, output, 'telegramDemo')
+        self.assertEqual(output.read_bytes(), self.apk.read_bytes())
+        receipt = json.loads(output.with_suffix('.json').read_text())
+        self.assertEqual(receipt['certificate_sha256'], fingerprint)
+        self.assertEqual(receipt['commit'], source['commit'])
+        self.assertEqual(receipt['sha256'], self.script['digest'](output))
+
+    def test_unsigned_bundle_has_distinct_filename_and_stays_readable(self):
+        folder = self.apk.parent / 'unsigned'
+        code = 12
+        overrides = {
+            'identity': lambda *args: {'version_code': code},
+            'provenance': lambda: {'commit': 'a' * 40, 'run': '30', 'attempt': '1'},
+        }
+        unsigned = self.script['unsigned']
+        with patch.dict(unsigned.__globals__, overrides), patch.object(
+            subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)
+        ):
+            unsigned(self.apk, folder, 'telegramDemo', code)
+            apk, receipt = self.script['load_bundle'](folder, 'telegramDemo', code, signed=False)
+        self.assertEqual(apk.name, 'munassiq-unsigned.apk')
+        self.assertEqual(apk.read_bytes(), self.apk.read_bytes())
+        self.assertEqual((folder / 'SHA256SUMS').read_text(), f"{receipt['sha256']}  {apk.name}\n")

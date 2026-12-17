@@ -12,8 +12,10 @@ internal val catalogZone: ZoneOffset = ZoneOffset.ofHours(3)
 internal const val ownerId = "owner"
 
 internal enum class ListingKind { EVENT, SERVICE }
-internal enum class Problem { INPUT, TURN, CONFLICT, UNCERTAIN, CONNECTION, INVALID, ACCESS, EMPTY, RATE_LIMIT, STORAGE }
-internal class CatalogFailure(val problem: Problem) : Exception()
+internal enum class Problem {
+    INPUT, TURN, CONFLICT, UNCERTAIN, CONNECTION, INVALID, ACCESS, EMPTY, RATE_LIMIT, STORAGE, STORAGE_WRITE
+}
+internal class CatalogFailure(val problem: Problem, cause: Throwable? = null) : Exception(cause)
 internal fun requireCatalog(condition: Boolean, problem: Problem) {
     if (!condition) throw CatalogFailure(problem)
 }

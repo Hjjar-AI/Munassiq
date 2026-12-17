@@ -10,9 +10,14 @@ api=$(device shell getprop ro.build.version.sdk | tr -d '\r')
 package=org.munassiq.app.telegram.demo
 apk=android/app/build/outputs/apk/telegramDemo/debug/app-telegram-demo-debug.apk
 test_apk=android/app/build/outputs/apk/androidTest/telegramDemo/debug/app-telegram-demo-debug-androidTest.apk
-case_ui=org.munassiq.app.telegram.DemoDeviceTest#offlineCatalogAndHandoff
-case_workflow=org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
-selected="$case_ui,$case_workflow"
+cases=(
+  org.munassiq.app.telegram.DemoDeviceTest#offlineCatalogAndHandoff
+  org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
+  org.munassiq.app.telegram.WorkspaceFileTest#failedCommitPreservesDraftAfterRestart
+  org.munassiq.app.telegram.WorkspaceFileTest#legacyBackupTakesPrecedenceOverAnUnfinishedWrite
+)
+selected=$(IFS=,; printf '%s' "${cases[*]}")
+printf '%s\n' "${#cases[@]}" > "$out/expected-tests.txt"
 printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nCase %s\n' \
   "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" > "$out/source.txt"
 [[ "$api" == "$EXPECTED_API" ]]
@@ -112,14 +117,15 @@ device install -t "$test_apk"
 device shell pm path "$package" > "$out/installation.txt"
 device shell am instrument -w -r -e class "$selected" "$package.test/androidx.test.runner.AndroidJUnitRunner" |
   tee "$out/instrumentation.txt"
-grep -q 'INSTRUMENTATION_STATUS: test=offlineCatalogAndHandoff' "$out/instrumentation.txt"
-grep -q 'INSTRUMENTATION_STATUS: test=persistsReviewHandoffRestoreAndReset' "$out/instrumentation.txt"
+for case in "${cases[@]}"; do
+  grep -Fq "INSTRUMENTATION_STATUS: test=${case##*#}" "$out/instrumentation.txt"
+done
 grep -q 'INSTRUMENTATION_CODE: -1' "$out/instrumentation.txt"
-grep -q 'OK (2 tests)' "$out/instrumentation.txt"
+grep -Fq "OK (${#cases[@]} tests)" "$out/instrumentation.txt"
 if grep -Eq 'FAILURES|INSTRUMENTATION_STATUS_CODE: -[1234]' "$out/instrumentation.txt"; then
   exit 1
 fi
-test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$out/instrumentation.txt")" -eq 2
+test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$out/instrumentation.txt")" -eq "${#cases[@]}"
 device shell am start -W -n "$package/org.munassiq.app.telegram.TelegramActivity"
 package_process() {
   device shell ps | tr -d '\r' | awk -v package="$package" '$NF == package {print; found=1} END {exit !found}'

@@ -67,7 +67,7 @@ def provenance():
 
 def load_bundle(folder, variant, code, signed):
     manifest = json.loads((folder / 'receipt.json').read_text())
-    apk = folder / 'munassiq.apk'
+    apk = folder / ('munassiq.apk' if signed else 'munassiq-unsigned.apk')
     if any(manifest.get(key) != value for key, value in provenance().items()) or (
         manifest['sha256'] != digest(apk) or manifest['variant'] != variant or manifest['signed'] is not signed
     ):
@@ -85,14 +85,26 @@ def unsigned(path, folder, variant, code):
     if verified.returncode == 0:
         raise SystemExit('Build unexpectedly produced a signed APK')
     folder.mkdir(parents=True, exist_ok=False)
-    apk = folder / 'munassiq.apk'
+    apk = folder / 'munassiq-unsigned.apk'
     shutil.copyfile(path, apk)
-    write_receipt(folder, dict(values, **provenance(), variant=variant, signed=False, sha256=digest(apk)))
+    write_receipt(apk, dict(values, **provenance(), variant=variant, signed=False, sha256=digest(apk)))
 
 
-def write_receipt(folder, receipt):
-    (folder / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
-    (folder / 'SHA256SUMS').write_text(f"{receipt['sha256']}  munassiq.apk\n")
+def write_receipt(apk, receipt):
+    (apk.parent / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n')
+    (apk.parent / 'SHA256SUMS').write_text(f"{receipt['sha256']}  {apk.name}\n")
+
+
+def preview(path, output, variant):
+    values = identity(path, variant)
+    certificates = signer_fingerprints(path)
+    if len(certificates) != 1:
+        raise SystemExit('Preview APK must have one verified signer')
+    output.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(path, output)
+    receipt = dict(values, **provenance(), variant=variant, signed=True, sha256=digest(output),
+                   certificate_sha256=certificates[0])
+    output.with_suffix('.json').write_text(json.dumps(receipt, indent=2) + '\n')
 
 
 def sign(source, destination, variant, code):
@@ -114,14 +126,17 @@ def sign(source, destination, variant, code):
             '--out', output, candidate)
     check_signature(output, expected)
     identity(output, variant, True, code)
-    write_receipt(destination, dict(receipt, sha256=digest(output), signed=True, certificate_sha256=expected))
+    write_receipt(output, dict(receipt, sha256=digest(output), signed=True, certificate_sha256=expected))
+
+
+def signer_fingerprints(path):
+    return re.findall(r'^Signer #[0-9]+ certificate SHA-256 digest: ([0-9a-f]{64})$',
+        run('apksigner', 'verify', '--print-certs', '--min-sdk-version', '24', path), re.M)
 
 
 def check_signature(output, expected):
     run('zipalign', '-c', '-P', '16', '4', output)
-    certificates = re.findall(r'certificate SHA-256 digest: ([0-9a-f]{64})',
-        run('apksigner', 'verify', '--print-certs', '--min-sdk-version', '24', output))
-    if certificates != [expected]:
+    if signer_fingerprints(output) != [expected]:
         raise SystemExit('APK signer does not match the configured public fingerprint')
 
 
@@ -133,6 +148,8 @@ def main():
         raise SystemExit('Variant must be backendLive, telegramLive or telegramDemo')
     if command == 'inspect':
         print(json.dumps(identity(Path(args[0]), variant, len(args) == 2 and args[1] == 'release')))
+    elif command == 'preview':
+        preview(Path(args[0]), Path(args[1]), variant)
     elif command == 'unsigned':
         unsigned(Path(args[0]), Path(args[1]), variant, int(args[2]))
     elif command == 'sign':

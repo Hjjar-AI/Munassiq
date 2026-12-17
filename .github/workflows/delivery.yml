@@ -28,6 +28,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: read
     outputs:
       code: ${{ steps.version.outputs.code }}
     steps:

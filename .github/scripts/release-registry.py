@@ -1,13 +1,19 @@
-"""Reserve a numeric APK version or create a draft from verified signed assets."""
+"""Check release runs, reserve an APK version, and create a draft from verified assets."""
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
+from urllib.parse import urlencode
 
 PACKAGE_LIMIT = 2_100_000_000
 VARIANTS = {'telegramLive': 'telegram', 'telegramDemo': 'telegram-demo'}
+RELEASE_CHECKS = (
+    ('android.yml', 'Android review', 'Android review'),
+    ('dependencies.yml', 'Dependency scan', None),
+    ('release-inspection.yml', 'Release inspection', None),
+)
 
 
 def gh(*arguments, capture=False):
@@ -22,6 +28,36 @@ def guard():
         raise SystemExit('Missing exact checkout source')
 
 
+def require_release_checks():
+    repo = os.environ['GITHUB_REPOSITORY']
+    server = os.environ['GITHUB_SERVER_URL']
+    source = os.environ['GITHUB_SHA']
+    branch = os.environ['CI_DEFAULT_BRANCH']
+    query = urlencode({'head_sha': source, 'branch': branch, 'event': 'workflow_dispatch', 'per_page': 100})
+    summary = [f'### Release checks for `{source}`', '']
+    missing = []
+    for workflow, label, title in RELEASE_CHECKS:
+        lines = gh('api', '--paginate', f'repos/{repo}/actions/workflows/{workflow}/runs?{query}',
+                   '--jq', '.workflow_runs[]', capture=True)
+        runs = (json.loads(line) for line in lines.splitlines() if line)
+        matching = (run for run in runs if run['head_sha'] == source and run['head_branch'] == branch and
+                    run['event'] == 'workflow_dispatch' and (title is None or run['display_title'] == title))
+        latest = max(matching, key=lambda run: (run['created_at'], run['id']), default=None)
+        if latest is None:
+            missing.append(label)
+            summary.append(f'- [{label}]({server}/{repo}/actions/workflows/{workflow}) has no run for this commit.')
+            continue
+        outcome = latest['conclusion'] if latest['status'] == 'completed' else latest['status']
+        summary.append(f"- [{label}]({server}/{repo}/actions/runs/{latest['id']}) reported **{outcome}**.")
+        if outcome != 'success':
+            missing.append(label)
+    if path := os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(path, 'a', encoding='utf-8') as output:
+            print(*summary, '', sep='\n', file=output)
+    if missing:
+        raise SystemExit('Successful checks required for this commit: ' + ', '.join(missing))
+
+
 def reserve():
     guard()
     if os.environ['GITHUB_RUN_ATTEMPT'] != '1':
@@ -29,6 +65,7 @@ def reserve():
     floor = int(os.environ['VERSION_FLOOR'])
     if not 1 <= floor < PACKAGE_LIMIT:
         raise SystemExit('Invalid distributed APK version floor')
+    require_release_checks()
     repo = os.environ['GITHUB_REPOSITORY']
     lines = gh('api', '--paginate', f'repos/{repo}/tags?per_page=100', '--jq', '.[].name', capture=True)
     tag_pattern = re.compile(r'android-(?:build-|(?:telegram|telegram-demo)-code-)([0-9]+)')

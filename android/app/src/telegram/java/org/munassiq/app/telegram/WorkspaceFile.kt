@@ -1,6 +1,8 @@
 package org.munassiq.app.telegram
 
-import android.util.AtomicFile
+import android.system.ErrnoException
+import android.system.Os
+import kotlinx.coroutines.CancellationException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
@@ -8,37 +10,67 @@ import java.io.FileNotFoundException
 internal class WorkspaceFile(
     private val file: File,
     private val seal: (ByteArray) -> ByteArray = { it },
-    private val open: (ByteArray) -> ByteArray = { it }
+    private val open: (ByteArray) -> ByteArray = { it },
+    private val rename: (File, File) -> Unit = { source, destination -> Os.rename(source.path, destination.path) }
 ) : WorkspaceStore {
-    private val atomic = AtomicFile(file)
+    private val staged = File(file.path + ".new")
+    private val backup = File(file.path + ".bak")
 
-    override fun read(): Workspace {
+    override fun read(): Workspace = synchronized(fileLock) {
+        restoreLegacyBackup()
         val bytes = try {
-            atomic.openRead().readBounded(workspaceLimit)
+            file.inputStream().readBounded(workspaceLimit)
         } catch (_: FileNotFoundException) {
-            if (atomic.baseFile.exists()) throw CatalogFailure(Problem.INVALID)
-            return Workspace()
+            if (file.exists()) throw CatalogFailure(Problem.STORAGE)
+            return@synchronized Workspace()
         }
-        return workspace(JSONObject(open(bytes).decodeToString(throwOnInvalidSequence = true)))
+        workspace(JSONObject(open(bytes).decodeToString(throwOnInvalidSequence = true)))
     }
 
-    override fun write(value: Workspace) {
-        val bytes = seal(value.encode().toString().encodeToByteArray())
-        requireCatalog(bytes.size <= workspaceLimit, Problem.INVALID)
-        val output = atomic.startWrite()
+    override fun write(value: Workspace): Unit = synchronized(fileLock) {
+        restoreLegacyBackup()
         try {
-            output.write(bytes)
-            atomic.finishWrite(output)
-        } catch (error: Exception) {
-            atomic.failWrite(output)
+            val bytes = seal(value.encode().toString().encodeToByteArray())
+            requireCatalog(bytes.size <= workspaceLimit, Problem.STORAGE_WRITE)
+            staged.outputStream().use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+            // Renaming in the same directory replaces the workspace only after the new file is synced and closed.
+            rename(staged, file)
+        } catch (error: CancellationException) {
             throw error
+        } catch (error: CatalogFailure) {
+            throw error
+        } catch (error: Exception) {
+            throw CatalogFailure(Problem.STORAGE_WRITE, error)
+        } finally {
+            staged.delete()
         }
     }
 
-    override fun reset() {
-        atomic.delete()
-        val remaining = file.absoluteFile.parentFile?.list() ?: throw CatalogFailure(Problem.STORAGE)
-        val name = file.name
-        requireCatalog(remaining.none { it == name || it == "$name.bak" || it == "$name.new" }, Problem.STORAGE)
+    override fun reset(): Unit = synchronized(fileLock) {
+        val directory = file.absoluteFile.parentFile ?: throw CatalogFailure(Problem.STORAGE)
+        for (candidate in listOf(staged, backup, file)) {
+            if (!candidate.delete()) {
+                val remaining = directory.list() ?: throw CatalogFailure(Problem.STORAGE)
+                requireCatalog(candidate.name !in remaining, Problem.STORAGE)
+            }
+        }
+    }
+
+    private fun restoreLegacyBackup() {
+        // On older Android versions AtomicFile kept the last committed workspace in the .bak file.
+        if (backup.exists()) {
+            try {
+                rename(backup, file)
+            } catch (error: ErrnoException) {
+                throw CatalogFailure(Problem.STORAGE, error)
+            }
+        }
+    }
+
+    private companion object {
+        val fileLock = Any()
     }
 }

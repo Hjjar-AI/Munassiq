@@ -88,6 +88,7 @@
     <string name="tg_reset_local">Delete local data</string>
     <string name="tg_reset_question">Delete local drafts and disconnect this device? To reconnect, open an invite. The super admin needs the saved backup file and its password.</string>
     <string name="tg_storage">The data saved on this device could not be opened or deleted. You can try deleting it in Settings. To recover super-admin access, you need the saved backup and its password.</string>
+    <string name="tg_storage_write">Could not save your changes on this device. Check available storage and try again.</string>
     <string name="tg_owner_backup">Save super-admin backup</string>
     <string name="tg_owner_backup_hint">Keep this file and its password somewhere private. Saving the first backup publishes a catalog update. Update all catalog devices before saving it.</string>
     <string name="tg_reset_needs_backup">Save a super-admin backup during your turn before deleting local data.</string>

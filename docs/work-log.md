@@ -434,3 +434,24 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   build for both API levels on one runner and keeps per-API evidence. Source and
   workflow policy checks passed. Android builds, emulator runs, and hosted timing
   measurements are pending.
+
+## Telegram workspace save failures
+
+- Stage and sync workspace writes before replacing the committed file with a
+  checked atomic rename. The app reports an unsuccessful save in Arabic and
+  English and keeps the last committed workspace available on restart. Reads
+  still recover the legacy Android atomic-file backup.
+- Added emulator cases for a failed commit followed by a restart and retry, and
+  for legacy backup recovery with an unfinished write. Both cases are selected
+  on API 24 and API 35. Android execution is pending.
+
+## Android workflow delivery and evidence
+
+- Preview dispatches build the selected edition and upload APKs only after
+  signature verification. Receipts include checksums and signing fingerprints.
+  Inspection and unsigned delivery bundles now use an explicitly unsigned name.
+- Signing requires successful Android review, dependency scan and release
+  inspection runs for the exact default-branch commit before version reservation.
+  The delivery run summary links the matching checks.
+- Gradle summaries report duration and task-cache hits. The emulator summaries
+  show results, pass counts, image cache status and evidence links per API level.

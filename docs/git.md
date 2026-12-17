@@ -60,13 +60,21 @@ Gradle invocation. Verification jobs reuse cached Gradle task outputs where
 eligible. Signed delivery packages an unsigned APK with the build cache disabled,
 then passes it to the isolated signing job.
 
+For **preview**, choose `preview_edition`. It defaults to `telegramDemo`.
+Choose `telegramLive`, `backendLive`, or `all` for the other previews. The
+installable artifact contains APKs with verified debug signatures, their checksums,
+and receipts with certificate fingerprints. Open the artifact linked from the
+job summary, extract it, and install the selected debug APK. Workflow 08 uses the
+filename `munassiq-unsigned.apk` for inspection.
+
 The emulator workflow builds its demo and test APKs once, then runs API 24 and
 35 in sequence on the same runner. Each emulator uses two virtual CPUs and 2 GiB
 of guest RAM. If one API fails, the workflow still attempts the other and records
 their evidence separately. Gradle user-home state uses GitHub's cache and emulator
 images have separate cache entries by API. Default-branch runs can save and other
-refs restore only. CI artifacts expire after one day. Download any evidence you
-need to keep while it is available.
+refs restore only. Job summaries report the commit, Gradle duration and task-cache
+hits, and emulator pass counts and image cache results. CI artifacts expire after
+one day. Download any evidence you need to keep while it is available.
 Maintenance previews by default and takes up to 20 explicit completed run IDs
 older than seven days. Removing a run removes its attached evidence. Releases
 and version reservations have independent lifecycles.
@@ -92,11 +100,17 @@ the greatest distributed version code, or `1` for a new pilot. Include any
 locally distributed APKs in that floor. Keep the signer and increase the version
 code to update an installed package.
 
-Workflow 07 reserves the next code with an `android-build-N` tag bound to the
-workflow commit. It packages an unsigned APK and hands that run's exact payload to
+Before dispatching workflow 07, run **02 Android** with `selection=review`,
+**04 Dependencies**, and **08 Release inspection** on the exact default-branch
+commit you intend to sign. Workflow 07 checks the latest matching dispatch for
+each workflow and links its result in the job summary. It reserves no version
+code until all three have succeeded.
+
+Workflow 07 then reserves the next code with an `android-build-N` tag bound to
+that commit. It packages an unsigned APK and hands that run's exact payload to
 an isolated signing job. The resulting bundle contains the signed APK, SHA-256,
-expected public signing-certificate fingerprint, and source receipt. A failed
-delivery still consumes its reserved code. Start a fresh dispatch for a new build.
+expected public signing-certificate fingerprint, and source receipt. A failure
+after reservation consumes the code. Start a fresh dispatch for a new build.
 Inspect any existing draft or reservation if a request returned an uncertain result.
 
 Select `artifact` for a one-day signed download. Select `draft` to also create

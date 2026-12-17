@@ -1,4 +1,5 @@
 name: 02 - Verify and preview Android
+run-name: Android ${{ inputs.selection }}
 'on':
   workflow_dispatch:
     inputs:
@@ -7,6 +8,11 @@ name: 02 - Verify and preview Android
         type: choice
         options: [compile, jvm, review, lint, preview]
         default: compile
+      preview_edition:
+        description: Edition to build when selection is preview
+        type: choice
+        options: [telegramDemo, telegramLive, backendLive, all]
+        default: telegramDemo
 permissions:
   contents: read
 concurrency:
@@ -22,8 +28,10 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-android
       - name: Verify selected target
+        id: android
         env:
           SELECTION: ${{ inputs.selection }}
+          PREVIEW_EDITION: ${{ inputs.preview_edition }}
         run: |
           set -o pipefail
           mkdir -p ci-output
@@ -34,30 +42,60 @@ jobs:
             jvm) tasks=("${jvm[@]}") ;;
             review) tasks=("${compile[@]}" "${jvm[@]}") ;;
             lint) tasks=(lintBackendLiveDebug lintTelegramLiveDebug lintTelegramDemoDebug) ;;
-            preview) tasks=(assembleBackendLiveDebug assembleTelegramLiveDebug assembleTelegramDemoDebug) ;;
+            preview)
+              case "$PREVIEW_EDITION" in
+                all) variants=(backendLive telegramLive telegramDemo) ;;
+                backendLive|telegramLive|telegramDemo) variants=("$PREVIEW_EDITION") ;;
+                *) exit 2 ;;
+              esac
+              tasks=()
+              for variant in "${variants[@]}"; do
+                tasks+=("assemble${variant^}Debug")
+              done
+              echo "variants=${variants[*]}" >> "$GITHUB_OUTPUT"
+              ;;
             *) exit 2 ;;
           esac
           printf 'Source %s · run %s · attempt %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > ci-output/source.txt
           bash .github/scripts/run-android-gradle.sh --build-cache "${tasks[@]}" 2>&1 | tee ci-output/gradle.log
-      - name: Record preview packages and checksums
+      - name: Verify and package signed debug previews
         if: ${{ inputs.selection == 'preview' }}
+        env:
+          VARIANTS: ${{ steps.android.outputs.variants }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for variant in backendLive telegramLive telegramDemo; do
+          read -r -a variants <<< "$VARIANTS"
+          for variant in "${variants[@]}"; do
             apks=(android/app/build/outputs/apk/"$variant"/debug/*.apk)
             test "${#apks[@]}" -eq 1
-            python3 -B .github/scripts/android-artifact.py inspect "$variant" "${apks[0]}" > "ci-output/$variant.json"
-            sha256sum "${apks[0]}" >> ci-output/SHA256SUMS
+            python3 -B .github/scripts/android-artifact.py preview "$variant" "${apks[0]}" \
+              "ci-output/preview/${apks[0]##*/}"
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          (cd ci-output/preview && sha256sum -- *.apk > SHA256SUMS)
+      - name: Upload installable preview
+        id: preview
+        if: ${{ inputs.selection == 'preview' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-preview-${{ inputs.preview_edition }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-output/preview/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Link to the signed debug preview
+        if: ${{ steps.preview.outcome == 'success' }}
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.artifact-url }}
+        run: printf '[Download the verified debug preview](%s)\n' "$PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload build evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: ${{ always() }}
         with:
-          name: android-${{ inputs.selection }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: android-${{ inputs.selection }}-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ci-output/
+            ci-output/source.txt
+            ci-output/gradle.log
             android/app/build/test-results/
             android/app/build/reports/
-            android/app/build/outputs/apk/**/debug/*.apk
           retention-days: 1
           if-no-files-found: warn

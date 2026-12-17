@@ -18,6 +18,7 @@ runs:
         path: ${{ steps.sdk.outputs.path }}/system-images/android-${{ inputs.api }}/default/x86_64
         key: munassiq-system-image-v1-${{ runner.arch }}-${{ inputs.api }}-default
     - name: Boot and verify the demo
+      id: verify
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
         EXPECTED_API: ${{ inputs.api }}
@@ -39,6 +40,7 @@ runs:
         path: ${{ steps.sdk.outputs.path }}/system-images/android-${{ inputs.api }}/default/x86_64
         key: ${{ steps.image.outputs.cache-primary-key }}
     - name: Upload this API level's evidence
+      id: evidence
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       if: ${{ always() }}
       with:
@@ -46,3 +48,32 @@ runs:
         path: ci-output/emulator/api-${{ inputs.api }}/
         retention-days: 1
         if-no-files-found: warn
+    - name: Summarize this API level
+      if: ${{ always() }}
+      shell: bash
+      env:
+        API_LEVEL: ${{ inputs.api }}
+        RESULT: ${{ steps.verify.outcome }}
+        IMAGE_CACHE_HIT: ${{ steps.image.outputs.cache-hit }}
+        IMAGE_CACHE_RESULT: ${{ steps.image.outcome }}
+        EVIDENCE_URL: ${{ steps.evidence.outputs.artifact-url }}
+      run: |
+        out="ci-output/emulator/api-$API_LEVEL"
+        image_cache='unavailable'
+        if [[ "$IMAGE_CACHE_RESULT" == success ]]; then
+          image_cache='miss'
+          if [[ "$IMAGE_CACHE_HIT" == true ]]; then image_cache='hit'; fi
+        fi
+        {
+          printf '### Offline demo on API %s\n\n' "$API_LEVEL"
+          printf -- '- The emulator check reported **%s**.\n' "$RESULT"
+          printf -- '- The AOSP image cache reported **%s**.\n' "$image_cache"
+          if [[ -f "$out/instrumentation.txt" && -f "$out/expected-tests.txt" ]]; then
+            passed=$(awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {passed++} END {print passed+0}' "$out/instrumentation.txt")
+            printf -- '- Passed %s of %s instrumentation tests.\n' "$passed" "$(< "$out/expected-tests.txt")"
+          else
+            printf -- '- Instrumentation results unavailable.\n'
+          fi
+          if [[ -n "$EVIDENCE_URL" ]]; then printf -- '- [Download evidence](%s)\n' "$EVIDENCE_URL"; fi
+          printf '\n'
+        } >> "$GITHUB_STEP_SUMMARY"
