@@ -14,41 +14,14 @@ runs:
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
       with:
-        cache-provider: external
+        cache-provider: basic
+        cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
         validate-wrappers: true
-    - name: Restore Gradle distribution
-      id: wrapper
-      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
-      with:
-        path: ~/.gradle/wrapper/dists
-        key: munassiq-wrapper-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-    - name: Restore downloaded dependencies
-      id: deps
-      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
-      with:
-        path: ~/.gradle/caches/modules-2/files-2.1
-        key: munassiq-maven-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
-        restore-keys: munassiq-maven-v1-${{ runner.os }}-${{ runner.arch }}-
     - name: Verify or provision Android SDK packages
       shell: bash
       run: |
         test -f "$ANDROID_HOME/platforms/android-35/android.jar" && test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2" ||
           sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-    - name: Run checksum-pinned wrapper
+    - name: Size the Gradle process for the hosted runner
       shell: bash
-      run: ./android/gradlew --project-dir android --no-daemon --version
-    - name: Save Gradle distribution
-      if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.wrapper.outputs.cache-hit != 'true' }}
-      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
-      with:
-        path: ~/.gradle/wrapper/dists
-        key: ${{ steps.wrapper.outputs.cache-primary-key }}
-    - name: Resolve Android compile inputs
-      shell: bash
-      run: ./android/gradlew --project-dir android --no-daemon help
-    - name: Register cache save
-      if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
-      with:
-        path: ~/.gradle/caches/modules-2/files-2.1
-        key: ${{ steps.deps.outputs.cache-primary-key }}
+      run: bash .github/scripts/configure-android-runner.sh

@@ -6,7 +6,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 internal class WorkspaceFile(
-    file: File,
+    private val file: File,
     private val seal: (ByteArray) -> ByteArray = { it },
     private val open: (ByteArray) -> ByteArray = { it }
 ) : WorkspaceStore {
@@ -35,5 +35,10 @@ internal class WorkspaceFile(
         }
     }
 
-    override fun reset() = atomic.delete()
+    override fun reset() {
+        atomic.delete()
+        val remaining = file.absoluteFile.parentFile?.list() ?: throw CatalogFailure(Problem.STORAGE)
+        val name = file.name
+        requireCatalog(remaining.none { it == name || it == "$name.bak" || it == "$name.new" }, Problem.STORAGE)
+    }
 }

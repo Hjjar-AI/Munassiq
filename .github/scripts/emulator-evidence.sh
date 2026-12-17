@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-out=ci-output/emulator
+out=ci-output/emulator/api-${EXPECTED_API:?Expected Android API is required}
 mkdir -p "$out"
 mapfile -t serials < <(adb devices | awk '$2 == "device" {print $1}')
 [[ ${#serials[@]} == 1 && ${serials[0]} =~ ^emulator-[0-9]+$ ]]
@@ -15,6 +15,7 @@ case_workflow=org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRe
 selected="$case_ui,$case_workflow"
 printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nCase %s\n' \
   "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" > "$out/source.txt"
+[[ "$api" == "$EXPECTED_API" ]]
 
 capture() {
   timeout 10s adb -s "$serial" exec-out screencap -p > "$out/demo.png" || true
@@ -130,5 +131,5 @@ done
 test -s "$out/process.txt"
 sleep 2
 capture
-python3 -B -c 'from pathlib import Path; p=Path("ci-output/emulator/demo.png"); assert p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) and p.stat().st_size > 1000'
+python3 -B -c 'import sys; from pathlib import Path; p=Path(sys.argv[1]); assert p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) and p.stat().st_size > 1000' "$out/demo.png"
 trap - EXIT

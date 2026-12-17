@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +28,7 @@ class TelegramActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             TelegramScreen(model) { language ->
                 getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
@@ -57,17 +59,33 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     internal fun now() = if (::mode.isInitialized) mode.session.now() else Instant.now()
 
     init {
+        start()
+    }
+
+    private fun start(reset: Boolean = false) {
         viewModelScope.launch {
             try {
-                mode = withContext(Dispatchers.IO) { createTelegramMode(getApplication()) }
+                mode = withContext(Dispatchers.IO) {
+                    if (reset) resetTelegramLocalData(getApplication())
+                    createTelegramMode(getApplication())
+                }
                 view.value = TelegramView(mode.session.state, mode.demo, busy = false, ready = true)
                 if (mode.session.state.connection != null && !mode.demo) refreshOnResume()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
-                view.value = TelegramView(busy = false, error = Problem.INVALID)
+                view.value = view.value.copy(busy = false, ready = false, error = Problem.STORAGE)
             }
         }
+    }
+
+    // Works even when the saved workspace cannot be opened, which is when it is needed most.
+    internal fun resetLocalData() {
+        val before = view.value
+        if (before.busy) return
+        if (before.workspace.connection?.actor == ownerId && before.workspace.ownerRecovery?.saved != true) return
+        view.value = before.copy(busy = true, ready = false, error = null, simulated = null)
+        start(reset = true)
     }
 
     internal suspend fun mapPreview(pin: MapPin) = mode.mapPreview(pin)
@@ -108,10 +126,12 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun saveInvite(uri: Uri, actor: String?, password: String) = execute {
-        val bytes = exportInvite(actor, password)
+        val ownerBackup = actor == ownerId
+        val bytes = if (ownerBackup) exportOwnerBackup(password) else exportInvite(actor, password)
         val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
             ?: throw CatalogFailure(Problem.INVALID)
         output.use { it.write(bytes) }
+        if (ownerBackup) session.markOwnerBackupSaved()
     }
 
     internal fun simulate(action: DemoAction) = execute(after = { view.value = view.value.copy(simulated = action) }) {

@@ -10,6 +10,13 @@ import java.util.UUID
 
 internal fun createTelegramMode(context: Context): TelegramMode = DemoMode(context)
 
+// The demo reseeds itself when its remote file is missing.
+internal suspend fun resetTelegramLocalData(context: Context) {
+    WorkspaceFile(context.filesDir.resolve("demo-workspace")).reset()
+    WorkspaceFile(context.filesDir.resolve("demo-remote")).reset()
+    context.getSharedPreferences("demo-controls", Context.MODE_PRIVATE).edit().clear().commit()
+}
+
 private val sampleTime = Instant.parse("2026-01-05T05:00:00Z")
 private const val editorId = "demo-editor"
 private val sampleConnection = Connection("munassiq-demo", "", -1, "", ownerId)

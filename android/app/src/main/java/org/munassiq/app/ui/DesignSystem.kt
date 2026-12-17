@@ -229,16 +229,20 @@ private fun DrawScope.drawGlyph(kind: String, color: Color) {
     }
 }
 
-@Composable fun BrowseIntro(kind:String) {
+@Composable fun BrowseIntro(
+    kind:String,
+    title:String=label(if(kind=="events")"discover_events" else "discover_services"),
+    body:String=label(if(kind=="events")"events_intro" else "services_intro")
+) {
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(28.dp)) {
         Row(Modifier.fillMaxWidth().padding(22.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
             Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.65f)) {
                 AppGlyph(kind,Modifier.padding(14.dp).size(30.dp))
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(label(if(kind=="events")"discover_events" else "discover_services"),style=MaterialTheme.typography.titleLarge,
+                Text(title,style=MaterialTheme.typography.titleLarge,
                     color=MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(label(if(kind=="events")"events_intro" else "services_intro"),style=MaterialTheme.typography.bodyMedium,
+                Text(body,style=MaterialTheme.typography.bodyMedium,
                     color=MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }

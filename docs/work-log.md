@@ -393,3 +393,44 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   keyboard/insets, Back behavior, map drag and form Save on a device.
 - Telegram edition screens were not redesigned; they inherit the new theme, cards,
   search field and glyphs through the shared source set.
+
+## 2026-12-17 — Telegram edition review fixes
+
+- Reviewed the Telegram editions by reading the source; nothing was compiled or run.
+  `TelegramActivity` now calls `enableEdgeToEdge()` like the backend activity. The bot
+  token and invite password fields use a password keyboard. The catalog list no longer
+  recomposes every second: the clock ticks at turn handoffs (at most every 30 s) and
+  the visible listings are memoized.
+- Settings gained **Delete local data**, which also works when the saved workspace
+  cannot be opened (new `STORAGE` problem). The live edition removes the workspace
+  file first, then the Keystore key and the tile cache. Invite export warns that every
+  invite, reader invites included, carries the bot token.
+- Refreshing skips the snapshot download when the pinned snapshot id matches the
+  verified local copy. Documents now record their Telegram message id in the index
+  (older apps ignore it). After a verified publication the app deletes the file the
+  index no longer references, best effort.
+- Telegram screens use their own intro strings instead of the backend ones. The
+  backend-only strings in `main` were left in place: they add a few KB, and moving
+  them without a build risks breaking shared code.
+- Added tests: PBKDF2 known-answer and AES-GCM tamper checks (`SealedCatalogTest`),
+  and snapshot reuse and retirement cases in `CatalogSessionTest`. Telegram response
+  parsing, the tile cache and the live storage path remain untested. Gradle was not
+  run; the API 24 live check in `docs/telegram.md` is still pending.
+
+## Telegram recovery review and hosted Android reuse
+
+- Added password-protected super-admin backup and recovery. The first export
+  publishes a recovery verifier in snapshot schema 3. Existing catalogs remain
+  readable before this upgrade. A connected owner must save a backup before
+  deleting local data. Workspace deletion checks the base and atomic side files
+  before deleting the Keystore key.
+- Cache reuse now requires the verified Telegram file reference as well as the
+  snapshot ID. Older workspaces download once to establish that reference.
+  Removed automatic remote deletion because the pin and message deletion cannot
+  be checked together atomically. Extended session test cases for recovery and
+  a changed file with the same snapshot ID.
+- Shared Gradle startup, runner sizing, and cache across Android workflows, with
+  a combined compile and JVM review option. The emulator workflow reuses one
+  build for both API levels on one runner and keeps per-API evidence. Source and
+  workflow policy checks passed. Android builds, emulator runs, and hosted timing
+  measurements are pending.

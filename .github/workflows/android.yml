@@ -3,9 +3,9 @@ name: 02 - Verify and preview Android
   workflow_dispatch:
     inputs:
       selection:
-        description: Choose compilation, Telegram JVM checks, Android lint or installable debug previews
+        description: Choose compile, Telegram JVM tests, both for review, lint, or debug APK previews
         type: choice
-        options: [compile, jvm, lint, preview]
+        options: [compile, jvm, review, lint, preview]
         default: compile
 permissions:
   contents: read
@@ -27,15 +27,18 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p ci-output
+          compile=(compileBackendLiveDebugKotlin compileTelegramLiveDebugKotlin compileTelegramDemoDebugKotlin)
+          jvm=(testTelegramLiveDebugUnitTest testTelegramDemoDebugUnitTest)
           case "$SELECTION" in
-            compile) tasks=(compileBackendLiveDebugKotlin compileTelegramLiveDebugKotlin compileTelegramDemoDebugKotlin) ;;
-            jvm) tasks=(testTelegramLiveDebugUnitTest testTelegramDemoDebugUnitTest) ;;
+            compile) tasks=("${compile[@]}") ;;
+            jvm) tasks=("${jvm[@]}") ;;
+            review) tasks=("${compile[@]}" "${jvm[@]}") ;;
             lint) tasks=(lintBackendLiveDebug lintTelegramLiveDebug lintTelegramDemoDebug) ;;
             preview) tasks=(assembleBackendLiveDebug assembleTelegramLiveDebug assembleTelegramDemoDebug) ;;
             *) exit 2 ;;
           esac
           printf 'Source %s · run %s · attempt %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > ci-output/source.txt
-          ./android/gradlew --project-dir android --no-daemon --console=plain "${tasks[@]}" 2>&1 | tee ci-output/gradle.log
+          bash .github/scripts/run-android-gradle.sh --build-cache "${tasks[@]}" 2>&1 | tee ci-output/gradle.log
       - name: Record preview packages and checksums
         if: ${{ inputs.selection == 'preview' }}
         run: |

@@ -32,7 +32,7 @@
     <string name="tg_token">رمز البوت</string>
     <string name="tg_group">معرّف مجموعة تيليغرام</string>
     <string name="tg_invite_password">كلمة مرور الدعوة · ١٢ محرفاً على الأقل</string>
-    <string name="tg_join">فتح دعوة</string>
+    <string name="tg_join_or_recover">فتح دعوة أو نسخة احتياطية للمشرف العام</string>
     <string name="tg_demo_join_admin">انضمام بدعوة مدير تجريبية</string>
     <string name="tg_demo_join_reader">انضمام بدعوة قارئ تجريبية</string>
     <string name="tg_reader">قارئ</string>
@@ -84,4 +84,15 @@
     <string name="tg_map_longitude">خط طول دبوس الخريطة · اختياري</string>
     <string name="tg_map_coordinates_invalid">أدخل الإحداثيين بالدرجات العشرية أو اترك الحقلين فارغين. مجال خط العرض ±٨٥٫٠٥° وخط الطول ±١٨٠°.</string>
     <string name="tg_map_pin_at">دبوس الخريطة %1$s، %2$s</string>
+    <string name="tg_invite_warning">تنبيه: كل دعوة، حتى دعوة القارئ، تحمل رمز البوت. من يملكها يستطيع تعديل الدليل مباشرة عبر تيليغرام وتجاوز الجدول. لا ترسلها إلا لمن تثق به.</string>
+    <string name="tg_reset_local">حذف البيانات المحلية</string>
+    <string name="tg_reset_question">هل تريد حذف المسودات المحلية وفصل هذا الجهاز عن الدليل؟ لإعادة الاتصال، افتح دعوة. يحتاج المشرف العام إلى ملف النسخة الاحتياطية المحفوظة وكلمة مروره.</string>
+    <string name="tg_storage">تعذر فتح البيانات المحفوظة على هذا الجهاز أو حذفها. يمكنك محاولة حذفها من الإعدادات. لاستعادة صلاحيات المشرف العام، تحتاج إلى النسخة الاحتياطية المحفوظة وكلمة مرورها.</string>
+    <string name="tg_owner_backup">حفظ نسخة احتياطية للمشرف العام</string>
+    <string name="tg_owner_backup_hint">احفظ هذا الملف وكلمة مروره في مكان آمن. يؤدي حفظ النسخة الأولى إلى نشر تحديث للدليل. حدّث جميع الأجهزة المتصلة بالدليل قبل حفظها.</string>
+    <string name="tg_reset_needs_backup">احفظ نسخة احتياطية للمشرف العام خلال دورك قبل حذف البيانات المحلية.</string>
+    <string name="tg_events_title">فعاليات الدليل</string>
+    <string name="tg_events_intro">المواعيد والفعاليات التي ينشرها مديرو الدليل.</string>
+    <string name="tg_services_title">خدمات الدليل</string>
+    <string name="tg_services_intro">الأماكن والخدمات ووسائل التواصل التي ينشرها مديرو الدليل.</string>
 </resources>

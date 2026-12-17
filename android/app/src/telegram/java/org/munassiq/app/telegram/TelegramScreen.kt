@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -43,6 +44,9 @@ private const val setup = "setup"
 private const val access = "access"
 private const val demo = "demo"
 
+// A password-type keyboard keeps secrets out of suggestions and personalized learning.
+private val secretKeyboard = KeyboardOptions(keyboardType = KeyboardType.Password)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
@@ -51,11 +55,16 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
     val current = workspace.published
     val actor = workspace.connection?.actor
     var tick by remember { mutableStateOf(model.now()) }
+    // Recompose at turn handoffs instead of every second. Every write re-checks the turn against Telegram time.
     LaunchedEffect(view) {
         tick = model.now()
         if (!view.demo) {
+            val schedule = view.workspace.published?.rota
             while (true) {
-                delay(1000)
+                val now = model.now()
+                val handoff = schedule?.let { it.active(now)?.until ?: it.next(now)?.from }
+                val wait = handoff?.let { Duration.between(now, it).toMillis() + 100 } ?: 30_000L
+                delay(wait.coerceIn(1_000L, 30_000L))
                 tick = model.now()
             }
         }
@@ -119,7 +128,8 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                             onRota = { page = rota }, dark = dark, onDark = { selected ->
                                 dark = selected
                                 preferences.edit().putString("theme", selected).apply()
-                            }, onLanguageChange = onLanguageChange)
+                            }, onLanguageChange = onLanguageChange,
+                            onReset = { model.resetLocalData(); page = catalog })
                     }
                     !view.ready -> Unit
                     page == demo -> Pane {
@@ -198,11 +208,13 @@ private fun CatalogList(
     var query by rememberSaveable(kind) { mutableStateOf("") }
     val workspace = view.workspace
     val current = workspace.published
-    val shown = current?.listings.orEmpty().associateBy { it.id }.toMutableMap()
-    draft?.changes?.forEach { (id, value) -> if (value == null) shown.remove(id) else shown[id] = value }
-    val visible = shown.values.filter { value ->
-        value.kind == kind && listOf(value.title, value.description, value.location).any { it.contains(query.trim(), true) }
-    }.sortedWith(compareBy<Listing> { it.start }.thenBy { it.title.lowercase(Locale.ROOT) })
+    val visible = remember(current, draft, kind, query) {
+        val shown = current?.listings.orEmpty().associateBy { it.id }.toMutableMap()
+        draft?.changes?.forEach { (id, value) -> if (value == null) shown.remove(id) else shown[id] = value }
+        shown.values.filter { value ->
+            value.kind == kind && listOf(value.title, value.description, value.location).any { it.contains(query.trim(), true) }
+        }.sortedWith(compareBy<Listing> { it.start }.thenBy { it.title.lowercase(Locale.ROOT) })
+    }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -227,7 +239,9 @@ private fun CatalogList(
         }
         if (current != null) {
             item {
-                BrowseIntro(kind.catalogKey())
+                BrowseIntro(kind.catalogKey(),
+                    stringResource(if (kind == ListingKind.EVENT) R.string.tg_events_title else R.string.tg_services_title),
+                    stringResource(if (kind == ListingKind.EVENT) R.string.tg_events_intro else R.string.tg_services_intro))
                 CatalogSearch(query) { query = it }
                 if (canWrite) Button(onClick = onNew) {
                     Text(label(if (kind == ListingKind.EVENT) "new_event" else "new_service"))
@@ -348,16 +362,18 @@ private fun Enrollment(model: TelegramModel, view: TelegramView) {
         }
     } else {
         Text(stringResource(R.string.tg_setup_hint))
-        CatalogField(stringResource(R.string.tg_token), token, { token = it }, transformation = PasswordVisualTransformation())
+        CatalogField(stringResource(R.string.tg_token), token, { token = it }, keyboard = secretKeyboard,
+            transformation = PasswordVisualTransformation())
         CatalogField(stringResource(R.string.tg_group), group, { group = it })
         Button(enabled = !view.busy && token.isNotBlank() && group.isNotBlank(), onClick = {
             val submitted = token
             token = ""
             model.execute { create(submitted, group) }
         }) { Text(stringResource(R.string.tg_create)) }
-        CatalogField(stringResource(R.string.tg_invite_password), password, { password = it }, transformation = PasswordVisualTransformation())
-        OutlinedButton(enabled = !view.busy && password.length >= 12, onClick = { join.launch(arrayOf("application/json", "application/octet-stream")) }) {
-            Text(stringResource(R.string.tg_join))
+        CatalogField(stringResource(R.string.tg_invite_password), password, { password = it }, keyboard = secretKeyboard,
+            transformation = PasswordVisualTransformation())
+        OutlinedButton(enabled = !view.busy && password.length in 12..256, onClick = { join.launch(arrayOf("application/json", "application/octet-stream")) }) {
+            Text(stringResource(R.string.tg_join_or_recover))
         }
     }
 }
@@ -365,13 +381,14 @@ private fun Enrollment(model: TelegramModel, view: TelegramView) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccessPanel(model: TelegramModel, view: TelegramView, isOwner: Boolean, onRota: () -> Unit,
-                        dark: String, onDark: (String) -> Unit, onLanguageChange: (String) -> Unit) {
+                        dark: String, onDark: (String) -> Unit, onLanguageChange: (String) -> Unit, onReset: () -> Unit) {
     val current = view.workspace.published
     val actor = view.workspace.connection?.actor
     val language = LocalContext.current.resources.configuration.locales[0].language
     var password by remember { mutableStateOf("") }
     var inviteFor by rememberSaveable { mutableStateOf<String?>(null) }
     var restore by rememberSaveable { mutableStateOf(false) }
+    var reset by rememberSaveable { mutableStateOf(false) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) model.saveInvite(uri, inviteFor, password)
         password = ""
@@ -397,8 +414,17 @@ private fun AccessPanel(model: TelegramModel, view: TelegramView, isOwner: Boole
             Text(stringResource(R.string.tg_restore))
         }
         if (isOwner) {
-            if (!view.demo) CatalogField(stringResource(R.string.tg_invite_password), password, { password = it },
-                transformation = PasswordVisualTransformation())
+            if (!view.demo) {
+                // Every invite embeds the bot token, so even a reader invite can write to Telegram directly.
+                Text(stringResource(R.string.tg_invite_warning), color = MaterialTheme.colorScheme.error)
+                CatalogField(stringResource(R.string.tg_invite_password), password, { password = it },
+                    keyboard = secretKeyboard, transformation = PasswordVisualTransformation())
+                Text(stringResource(R.string.tg_owner_backup_hint))
+                OutlinedButton(enabled = password.length in 12..256, onClick = {
+                    inviteFor = ownerId
+                    export.launch("munassiq-owner-backup.json")
+                }) { Text(stringResource(R.string.tg_owner_backup)) }
+            }
             for ((id, name) in listOf(null to stringResource(R.string.tg_reader)) + current.editors.map { it.id to it.name }) {
                 TextButton(enabled = view.demo || password.length >= 12, onClick = {
                     inviteFor = id
@@ -407,6 +433,16 @@ private fun AccessPanel(model: TelegramModel, view: TelegramView, isOwner: Boole
             }
         }
     }
+    if (!view.demo) {
+        val needsBackup = actor == ownerId && view.workspace.ownerRecovery?.saved != true
+        if (needsBackup) Text(stringResource(R.string.tg_reset_needs_backup))
+        OutlinedButton(enabled = !view.busy && !needsBackup, onClick = { reset = true }) {
+            Text(stringResource(R.string.tg_reset_local))
+        }
+    }
+    if (reset) AlertDialog(onDismissRequest = { reset = false }, text = { Text(stringResource(R.string.tg_reset_question)) },
+        confirmButton = { TextButton(onClick = { reset = false; onReset() }) { Text(stringResource(R.string.tg_confirm)) } },
+        dismissButton = { TextButton(onClick = { reset = false }) { Text(label("back")) } })
     if (restore) AlertDialog(onDismissRequest = { restore = false }, text = { Text(stringResource(R.string.tg_restore_question)) },
         confirmButton = { TextButton(onClick = { restore = false; model.execute { session.restore() } }) { Text(stringResource(R.string.tg_confirm)) } },
         dismissButton = { TextButton(onClick = { restore = false }) { Text(label("back")) } })
@@ -444,8 +480,11 @@ internal fun Snapshot.editorName(actor: String?): String? = when (actor) {
 }
 
 @Composable
-private fun dateText(value: Instant): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-    .withLocale(LocalContext.current.resources.configuration.locales[0]).format(value.atZone(catalogZone))
+private fun dateText(value: Instant): String {
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale) }
+    return formatter.format(value.atZone(catalogZone))
+}
 
 private fun Instant?.localInput() = this?.atZone(catalogZone)?.toLocalDateTime()?.let {
     DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT).format(it)
@@ -474,4 +513,5 @@ private fun Problem.labelId() = when (this) {
     Problem.ACCESS -> R.string.tg_access
     Problem.EMPTY -> R.string.tg_empty
     Problem.RATE_LIMIT -> R.string.tg_rate_limited
+    Problem.STORAGE -> R.string.tg_storage
 }

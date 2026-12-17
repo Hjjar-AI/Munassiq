@@ -12,7 +12,7 @@ internal val catalogZone: ZoneOffset = ZoneOffset.ofHours(3)
 internal const val ownerId = "owner"
 
 internal enum class ListingKind { EVENT, SERVICE }
-internal enum class Problem { INPUT, TURN, CONFLICT, UNCERTAIN, CONNECTION, INVALID, ACCESS, EMPTY, RATE_LIMIT }
+internal enum class Problem { INPUT, TURN, CONFLICT, UNCERTAIN, CONNECTION, INVALID, ACCESS, EMPTY, RATE_LIMIT, STORAGE }
 internal class CatalogFailure(val problem: Problem) : Exception()
 internal fun requireCatalog(condition: Boolean, problem: Problem) {
     if (!condition) throw CatalogFailure(problem)
@@ -93,11 +93,13 @@ internal data class Snapshot(
     val published: Instant,
     val listings: List<Listing> = emptyList(),
     val editors: List<Editor> = emptyList(),
-    val rota: Rota
+    val rota: Rota,
+    val ownerRecoveryHash: String? = null
 ) {
     fun validate() {
         requireCatalog(project.length in 1..64 && id.length in 1..64 && sequence > 0 &&
             (parent == null) == (sequence == 1L), Problem.INVALID)
+        requireCatalog(ownerRecoveryHash == null || ownerRecoveryHash.matches(Regex("[0-9a-f]{64}")), Problem.INVALID)
         requireCatalog(listings.size <= 2000 && listings.distinctBy { it.id }.size == listings.size, Problem.INVALID)
         listings.forEach(Listing::validate)
         requireCatalog(editors.size <= 60 && editors.distinctBy { it.id }.size == editors.size &&
@@ -119,12 +121,15 @@ internal data class Pointer(val message: Long, val current: Document, val previo
 internal data class Published(val pointer: Pointer, val snapshot: Snapshot)
 internal data class Draft(val base: String, val changes: Map<String, Listing?>)
 internal data class Attempt(val base: String?, val snapshot: Snapshot, val actor: String?)
+internal data class OwnerRecovery(val secret: String, val saved: Boolean = false)
 internal data class Workspace(
     val connection: Connection? = null,
     val published: Snapshot? = null,
     val refreshed: Instant? = null,
     val drafts: Map<String, Draft> = emptyMap(),
-    val attempt: Attempt? = null
+    val attempt: Attempt? = null,
+    val publishedFile: String? = null,
+    val ownerRecovery: OwnerRecovery? = null
 )
 
 internal interface CatalogTransport {

@@ -49,21 +49,29 @@ internal fun rota(value: JSONObject): Rota {
 }
 
 internal fun Snapshot.encode() = json(
-    // Older writers must not silently strip pins during a full-catalog publication.
-    "schema" to if (listings.any { it.mapPin != null }) 2 else 1,
+    // Older writers reject snapshots that contain fields they cannot preserve.
+    "schema" to when {
+        ownerRecoveryHash != null -> 3
+        listings.any { it.mapPin != null } -> 2
+        else -> 1
+    },
     "project" to project, "id" to id, "parent" to parent, "sequence" to sequence,
     "published" to published.toString(), "listings" to JSONArray(listings.map(Listing::encode)),
     "editors" to JSONArray(editors.map(Editor::encode)), "rota" to rota.encode()
-)
+).apply {
+    ownerRecoveryHash?.let { put("owner_recovery", it) }
+}
 internal fun snapshot(value: JSONObject): Snapshot {
     val schema = value.getInt("schema")
-    requireCatalog(schema in 1..2, Problem.INVALID)
+    requireCatalog(schema in 1..3, Problem.INVALID)
     return Snapshot(
         value.getString("project"), value.getString("id"), value.optional("parent"), value.getLong("sequence"),
         Instant.parse(value.getString("published")), value.getJSONArray("listings").values(::listing),
-        value.getJSONArray("editors").values(::editor), rota(value.getJSONObject("rota"))
+        value.getJSONArray("editors").values(::editor), rota(value.getJSONObject("rota")),
+        value.optional("owner_recovery")
     ).also {
-        requireCatalog(schema == 2 || it.listings.none { listing -> listing.mapPin != null }, Problem.INVALID)
+        requireCatalog(schema >= 2 || it.listings.none { listing -> listing.mapPin != null }, Problem.INVALID)
+        requireCatalog((schema == 3) == (it.ownerRecoveryHash != null), Problem.INVALID)
         it.validate()
     }
 }
@@ -84,7 +92,9 @@ internal fun Workspace.encode(): JSONObject {
     }
     return json("schema" to 1, "connection" to connection?.encode(), "published" to published?.encode(),
         "refreshed" to refreshed?.toString(), "drafts" to JSONObject(draftEntries),
-        "attempt" to attempt?.let { json("base" to it.base, "snapshot" to it.snapshot.encode(), "actor" to it.actor) })
+        "attempt" to attempt?.let { json("base" to it.base, "snapshot" to it.snapshot.encode(), "actor" to it.actor) },
+        "published_file" to publishedFile,
+        "owner_recovery" to ownerRecovery?.let { json("secret" to it.secret, "saved" to it.saved) })
 }
 
 internal fun workspace(value: JSONObject): Workspace {
@@ -101,7 +111,9 @@ internal fun workspace(value: JSONObject): Workspace {
         },
         value.optJSONObject("attempt")?.let {
             Attempt(it.optional("base"), snapshot(it.getJSONObject("snapshot")), it.optional("actor"))
-        }
+        },
+        value.optional("published_file"),
+        value.optJSONObject("owner_recovery")?.let { OwnerRecovery(it.getString("secret"), it.getBoolean("saved")) }
     )
 }
 
@@ -123,6 +135,7 @@ internal interface TelegramMode {
     suspend fun create(token: String, group: String)
     suspend fun importInvite(bytes: ByteArray, password: String)
     suspend fun exportInvite(actor: String?, password: String): ByteArray
+    suspend fun exportOwnerBackup(password: String): ByteArray = throw CatalogFailure(Problem.ACCESS)
     suspend fun mapPreview(pin: MapPin): ImageBitmap? = null
     fun demoAction(action: DemoAction) = Unit
     fun demoEnrollment() = Unit

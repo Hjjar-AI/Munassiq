@@ -32,7 +32,7 @@
     <string name="tg_token">Bot token</string>
     <string name="tg_group">Telegram group ID</string>
     <string name="tg_invite_password">Invite password · at least 12 characters</string>
-    <string name="tg_join">Open invite</string>
+    <string name="tg_join_or_recover">Open invite or super-admin backup</string>
     <string name="tg_demo_join_admin">Join with sample admin invite</string>
     <string name="tg_demo_join_reader">Join with sample reader invite</string>
     <string name="tg_reader">Reader</string>
@@ -84,4 +84,15 @@
     <string name="tg_map_longitude">Map pin longitude · optional</string>
     <string name="tg_map_coordinates_invalid">Enter both map coordinates in decimal degrees, or leave both blank. Latitude must be within ±85.05° and longitude within ±180°.</string>
     <string name="tg_map_pin_at">Map pin %1$s, %2$s</string>
+    <string name="tg_invite_warning">Every invite, including a reader invite, carries the bot token. Anyone who holds one can change the catalog directly through Telegram and bypass the rota. Share invites only with people you trust.</string>
+    <string name="tg_reset_local">Delete local data</string>
+    <string name="tg_reset_question">Delete local drafts and disconnect this device? To reconnect, open an invite. The super admin needs the saved backup file and its password.</string>
+    <string name="tg_storage">The data saved on this device could not be opened or deleted. You can try deleting it in Settings. To recover super-admin access, you need the saved backup and its password.</string>
+    <string name="tg_owner_backup">Save super-admin backup</string>
+    <string name="tg_owner_backup_hint">Keep this file and its password somewhere private. Saving the first backup publishes a catalog update. Update all catalog devices before saving it.</string>
+    <string name="tg_reset_needs_backup">Save a super-admin backup during your turn before deleting local data.</string>
+    <string name="tg_events_title">Catalog events</string>
+    <string name="tg_events_intro">Dates and events published by the catalog admins.</string>
+    <string name="tg_services_title">Catalog services</string>
+    <string name="tg_services_intro">Places, services, and contact details published by the catalog admins.</string>
 </resources>

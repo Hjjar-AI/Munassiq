@@ -5,6 +5,7 @@ import yaml
 
 GITHUB = Path(__file__).resolve().parents[1]
 SHA = re.compile(r'[^@]+@[0-9a-f]{40}')
+NON_DEFAULT_BRANCH = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}"
 WRITE_JOBS = {
     ('delivery.yml', 'reserve'): {'contents': 'write'},
     ('delivery.yml', 'draft'): {'contents': 'write'},
@@ -52,6 +53,10 @@ def steps(path, values):
             require(step.get('with', {}).get('persist-credentials') is False, path, 'checkout persists credentials')
         if action.startswith('actions/cache/save@') or action.startswith('actions/cache@'):
             require('github.event.repository.default_branch' in step.get('if', ''), path, 'cache save lacks default-branch guard')
+        if action.startswith('gradle/actions/setup-gradle@'):
+            settings = step.get('with', {})
+            require(settings.get('cache-read-only') == NON_DEFAULT_BRANCH and not settings.get('cache-write-only'),
+                    path, 'Gradle cache save lacks default-branch guard')
         if action.startswith('actions/upload-artifact@'):
             require(step.get('with', {}).get('retention-days') == 1, path, 'unexpected retention')
 
@@ -75,7 +80,8 @@ def main():
             )]
             if path.name == 'delivery.yml' and name == 'sign':
                 require(bool(job.get('environment')) and len(with_signing_inputs) == 1, path, 'signing inputs must be isolated')
-                require(all('setup-android' not in step.get('uses', '') and 'gradlew' not in step.get('run', '')
+                require(all('setup-android' not in step.get('uses', '') and
+                            not any(command in step.get('run', '') for command in ('gradlew', 'run-android-gradle.sh'))
                             for step in configured_steps), path, 'signing job invokes Gradle')
             else:
                 require(not with_signing_inputs, path, 'signing inputs reached an unrelated job')

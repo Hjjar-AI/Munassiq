@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           mkdir -p ci-output
-          ./android/gradlew --project-dir android --no-daemon --console=plain \
+          bash .github/scripts/run-android-gradle.sh --build-cache \
             :app:assembleTelegramLiveRelease :app:assembleTelegramDemoRelease -Pmunassiq.unsigned=true -Pmunassiq.versionCode=1 \
             2>&1 | tee ci-output/release-build.log
           for variant in telegramLive telegramDemo; do

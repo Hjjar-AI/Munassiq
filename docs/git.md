@@ -30,7 +30,7 @@ the source-only Git hook in an individual checkout, run
 | Workflow | Output |
 | --- | --- |
 | 01 Repository | Source integrity, APK inspection regression tests, workflow policy and actionlint |
-| 02 Android | Compile, Telegram JVM checks, Android lint or debug APK previews |
+| 02 Android | Compile, Telegram JVM checks, both together (review), Android lint or debug APK previews |
 | 03 Offline demo | API 24 and 35 AOSP emulator results and screenshots |
 | 04 Dependencies | Resolved variant, KSP, and settings/project buildscript Maven coordinates and OSV findings |
 | 05 History | Redacted finding count for repository history |
@@ -52,9 +52,21 @@ other library minimums on the buildscript classpath, with a separate KSP-only
 Guava constraint. The inventory includes the settings classpath that supplies the
 D8/R8 override. Run workflow 04 on the new revision to verify the resolved graph.
 
-The wrapper, Maven artifacts, and emulator images use separate caches.
-Default-branch runs can save and other refs restore only. CI artifacts expire
-after one day. Download any evidence you need to keep while it is available.
+Android jobs share the same wrapper command and Gradle setup. The runner setup
+caps Gradle at two workers and a 3 GiB heap below 10 GiB of host RAM, or up to
+four workers and a 4 GiB heap on larger runners. Kotlin compilation uses that
+heap. The **review** selection runs compilation and Telegram JVM tests in one
+Gradle invocation. Verification jobs reuse cached Gradle task outputs where
+eligible. Signed delivery packages an unsigned APK with the build cache disabled,
+then passes it to the isolated signing job.
+
+The emulator workflow builds its demo and test APKs once, then runs API 24 and
+35 in sequence on the same runner. Each emulator uses two virtual CPUs and 2 GiB
+of guest RAM. If one API fails, the workflow still attempts the other and records
+their evidence separately. Gradle user-home state uses GitHub's cache and emulator
+images have separate cache entries by API. Default-branch runs can save and other
+refs restore only. CI artifacts expire after one day. Download any evidence you
+need to keep while it is available.
 Maintenance previews by default and takes up to 20 explicit completed run IDs
 older than seven days. Removing a run removes its attached evidence. Releases
 and version reservations have independent lifecycles.

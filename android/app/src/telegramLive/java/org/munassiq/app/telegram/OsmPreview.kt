@@ -50,11 +50,18 @@ private data class CachedTile(
 )
 
 internal class OsmPreview(private val cache: File) {
-    private val lock = Mutex()
+    companion object {
+        private val cacheLock = Mutex()
+
+        suspend fun clearCache(directory: File) = cacheLock.withLock {
+            requireCatalog(directory.deleteRecursively(), Problem.STORAGE)
+        }
+    }
+
     private var retryAt = 0L
 
     suspend fun render(pin: MapPin): ImageBitmap = withContext(Dispatchers.IO) {
-        lock.withLock {
+        cacheLock.withLock {
             if (!cache.isDirectory && !cache.mkdirs()) throw IOException("Map tile cache unavailable")
             val worldSize = tilesPerSide * tileSize
             val radians = pin.latitude * PI / 180

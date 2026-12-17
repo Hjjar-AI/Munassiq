@@ -65,6 +65,53 @@ class CatalogSessionTest {
         assertEquals(3L, fixture.remote.sequence)
     }
 
+    @Test
+    fun unchangedPointerReusesTheVerifiedSnapshot() = runBlocking {
+        val fixture = Fixture()
+        fixture.session.refresh()
+        assertEquals(1, fixture.transport.downloads)
+        val resumed = CatalogSession(fixture.store, fixture.transport) { fixture.time }
+        resumed.refresh()
+        assertEquals(1, fixture.transport.downloads)
+        fixture.transport.compete()
+        resumed.refresh()
+        resumed.refresh()
+        assertEquals(2, fixture.transport.downloads)
+        assertEquals("other", resumed.state.published?.id)
+    }
+
+    @Test
+    fun changedFileWithSameSnapshotIdMustBeDownloaded() = runBlocking {
+        val fixture = Fixture()
+        fixture.session.refresh()
+        fixture.transport.replacementFile = "broken"
+        fixture.reject(Problem.INVALID) { fixture.session.refresh() }
+        assertEquals(2, fixture.transport.downloads)
+        assertEquals("initial", fixture.session.state.publishedFile)
+    }
+
+    @Test
+    fun onlyAValidOwnerBackupRestoresOwnerAccess() = runBlocking {
+        val fixture = Fixture()
+        val (owner, recovery) = fixture.session.ownerBackup { "generated-recovery-secret" }
+        assertEquals(2L, fixture.remote.sequence)
+        assertFalse(fixture.session.state.ownerRecovery!!.saved)
+        fixture.session.markOwnerBackupSaved()
+        assertTrue(fixture.session.state.ownerRecovery!!.saved)
+        val reexported = fixture.session.ownerBackup { error("Do not replace an existing recovery secret") }
+        assertEquals(recovery, reexported.second)
+        assertEquals(2L, fixture.remote.sequence)
+
+        val restored = CatalogSession(Memory(Workspace()), fixture.transport) { fixture.time }
+        fixture.reject(Problem.ACCESS) { restored.join(owner) }
+        fixture.reject(Problem.ACCESS) { restored.restoreOwner(owner, "wrong secret") }
+        assertNull(restored.state.connection)
+        restored.restoreOwner(owner, recovery)
+        assertEquals(owner, restored.state.connection)
+        restored.restore()
+        assertEquals(fixture.session.state.published?.ownerRecoveryHash, fixture.remote.ownerRecoveryHash)
+    }
+
     private class Fixture {
         var time = ZonedDateTime.of(2026, 1, 5, 8, 0, 0, 0, catalogZone).toInstant()
         val turnEnd = time.plusSeconds(3600)
@@ -91,14 +138,19 @@ class CatalogSessionTest {
             private lateinit var candidate: Snapshot
             var afterUpload: () -> Unit = {}
             var interrupt = false
+            var downloads = 0
+            var replacementFile: String? = null
             fun compete() {
                 previous = remote
                 remote = remote.copy(id = "other", parent = remote.id, sequence = 2)
             }
             override suspend fun pointer(connection: Connection) =
-                Pointer(1, Document(remote.id, remote.id), previous?.let { Document(it.id, it.id) })
-            override suspend fun download(connection: Connection, document: Document) =
-                listOfNotNull(remote, previous).single { it.id == document.id }
+                Pointer(1, Document(remote.id, replacementFile ?: remote.id), previous?.let { Document(it.id, it.id) })
+            override suspend fun download(connection: Connection, document: Document): Snapshot {
+                downloads++
+                requireCatalog(document.file == document.id, Problem.INVALID)
+                return listOfNotNull(remote, previous).single { it.id == document.id }
+            }
             override suspend fun upload(connection: Connection, snapshot: Snapshot): Document {
                 candidate = snapshot
                 afterUpload()

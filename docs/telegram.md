@@ -30,8 +30,16 @@ provide transport and storage adapters. A later backend demo can use the
    reserves every day for the super admin. Change upcoming turns first so the
    current turn can finish. Publish the rota.
 4. Export individual reader or admin invites after the rota is confirmed. Send
-   the protected invite and its password privately. Invite files carry the bot
-   token and snapshot key, so distribute them only among trusted participants.
+   the protected invite and its password privately. Every invite, including a
+   reader invite, carries the bot token and snapshot key. Anyone who holds one can
+   change the catalog directly through Telegram and bypass the rota, because turns
+   and roles are enforced by the app and not by Telegram. Distribute invites only
+   among trusted participants.
+5. During the super admin's turn, use **Settings → Save super-admin backup**.
+   Enter a password and keep the exported file and password somewhere you can
+   access after losing the device. It preserves access to the existing catalog.
+   Update all Telegram installations before saving the first backup. It publishes
+   a new snapshot schema with a verifier for the recovery credential.
 
 A recurring rota uses Damascus time, fixed at UTC+03 so older Android timezone
 data cannot apply a different offset. Each day's dated override replaces that
@@ -43,7 +51,10 @@ recurring turn and uses it to update access and schedule future slots.
 
 - Readers browse the last verified snapshot offline. Refresh is manual or when
   returning to the live app. The catalog shows publication and refresh times.
-- Admins edit and save local drafts during their turn. Publishing reviews those
+- Admins edit and save local drafts during their turn. Editing, exporting an
+  invite, and restoring first confirm the current version with Telegram, so they
+  need a connection. When the pinned snapshot ID and Telegram file reference
+  match the verified local copy, the app reuses it. Publishing reviews those
   edits against the current pinned version. The live app uses Telegram's HTTPS
   response time to check the turn and briefly closes publishing before handoff.
 - A changed Telegram version leaves the draft available for review. Review the
@@ -54,6 +65,17 @@ recurring turn and uses it to update access and schedule future slots.
 - The app verifies the pinned index and encrypted snapshots. A second writer can
   still race a Telegram edit. Keep one active device per admin invitation and
   avoid changing the pin through Telegram during normal publication.
+- Each publication uploads a new encrypted file to the group. Older uploads
+  stay in the group. If cleaning up manually, pause publishing, verify the latest
+  pin, and keep both files it references. Telegram limits bot deletion to
+  messages sent less than 48 hours ago.
+- If the data saved on a device cannot be opened, for example after the Android
+  Keystore key is lost, **Settings → Delete local data** removes that device's
+  drafts and catalog link. The app confirms the workspace files are gone before
+  removing the Keystore key. A connected super admin must save an owner backup
+  before using this action. Use **Open invite or super-admin backup** to reconnect.
+  Readers and admins use an invite. The super admin needs the backup file and
+  its password. A lost owner workspace with no backup has no in-app owner recovery.
 
 The demo opens with sample events, services, and two editing turns. **Demo
 controls** switches roles, advances time, simulates connection loss, inserts a
@@ -86,3 +108,8 @@ enabled, edit and publish a demo listing, switch to a reader, refresh, and resto
 Relaunch and verify the demo retains changes, then reset it. Use a disposable
 Telegram group and two admin devices plus a reader for a real handoff, overlapping
 drafts, an expiring turn, uncertain publication recovery, and offline browsing.
+Also run the live APK on an API 24 emulator or device to exercise Keystore storage,
+TLS to Telegram and OpenStreetMap, and **Delete local data**. In the disposable
+group, save a super-admin backup, delete local data, and recover the same role
+with the backup. Verify that invites still recover their original roles and that
+the current and previous snapshots both remain reachable after publication.

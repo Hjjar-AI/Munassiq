@@ -17,6 +17,19 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 internal fun createTelegramMode(context: Context): TelegramMode = LiveMode(context)
+
+private const val workspaceName = "catalog-workspace"
+private const val tileDirectory = "osm-listing-tiles-v1"
+private const val localKeyAlias = "munassiq.telegram.workspace.v1"
+private const val inviteFormat = "munassiq-telegram-invite-1"
+private const val ownerBackupFormat = "munassiq-telegram-owner-backup-1"
+
+// Confirm workspace removal before deleting the key needed to read it.
+internal suspend fun resetTelegramLocalData(context: Context) {
+    OsmPreview.clearCache(context.cacheDir.resolve(tileDirectory))
+    WorkspaceFile(context.filesDir.resolve(workspaceName)).reset()
+    KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(localKeyAlias)
+}
 internal fun encodeSecret(value: ByteArray): String = Base64.encodeToString(value, Base64.NO_WRAP)
 internal fun decodeSecret(value: String): ByteArray = Base64.decode(value, Base64.NO_WRAP)
 
@@ -63,12 +76,12 @@ internal object SealedCatalog {
 
 private class LiveMode(context: Context) : TelegramMode {
     override val demo = false
-    private val alias = "munassiq.telegram.workspace.v1"
-    private val workspaceFile = context.filesDir.resolve("catalog-workspace")
+    private val alias = localKeyAlias
+    private val workspaceFile = context.filesDir.resolve(workspaceName)
     private val store = WorkspaceFile(workspaceFile,
         seal = { SealedCatalog.encrypt(localKey(true), alias, it) },
         open = { SealedCatalog.decrypt(localKey(false), alias, it) })
-    private val maps = OsmPreview(context.cacheDir.resolve("osm-listing-tiles-v1"))
+    private val maps = OsmPreview(context.cacheDir.resolve(tileDirectory))
 
     private val transport = TelegramTransport()
     override val session = CatalogSession(store, transport, transport::writeTime) {
@@ -99,26 +112,45 @@ private class LiveMode(context: Context) : TelegramMode {
 
     override suspend fun importInvite(bytes: ByteArray, password: String) {
         val envelope = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
-        requireCatalog(envelope.getString("format") == "munassiq-telegram-invite-1", Problem.INVALID)
+        val format = envelope.getString("format")
+        requireCatalog(format == inviteFormat || format == ownerBackupFormat, Problem.INVALID)
         val salt = decodeSecret(envelope.getString("salt"))
         val data = SealedCatalog.decrypt(SealedCatalog.inviteKey(password, salt),
-            "munassiq-telegram-invite-1", decodeSecret(envelope.getString("data")))
+            format, decodeSecret(envelope.getString("data")))
         try {
-            val connection = connection(JSONObject(data.decodeToString(throwOnInvalidSequence = true)))
-            TelegramTransport.validateConnection(connection)
-            session.join(connection)
+            val payload = JSONObject(data.decodeToString(throwOnInvalidSequence = true))
+            val selected = connection(if (format == inviteFormat) payload else payload.getJSONObject("connection"))
+            TelegramTransport.validateConnection(selected)
+            if (format == inviteFormat) {
+                session.join(selected)
+            } else {
+                val secret = payload.getString("recovery")
+                requireCatalog(decodeSecret(secret).size == 32, Problem.INVALID)
+                session.restoreOwner(selected, secret)
+            }
         } finally {
             data.fill(0)
         }
     }
 
     override suspend fun exportInvite(actor: String?, password: String): ByteArray {
-        val selected = session.invite(actor)
+        return sealExport(inviteFormat, password) { session.invite(actor).encode() }
+    }
+
+    override suspend fun exportOwnerBackup(password: String): ByteArray {
+        return sealExport(ownerBackupFormat, password) {
+            val (selected, recovery) = session.ownerBackup { encodeSecret(SealedCatalog.randomBytes(32)) }
+            json("connection" to selected.encode(), "recovery" to recovery)
+        }
+    }
+
+    private suspend fun sealExport(format: String, password: String, payload: suspend () -> JSONObject): ByteArray {
         val salt = SealedCatalog.randomBytes(16)
-        val content = selected.encode().toString().encodeToByteArray()
+        val key = SealedCatalog.inviteKey(password, salt)
+        val content = payload().toString().encodeToByteArray()
         try {
-            val sealed = SealedCatalog.encrypt(SealedCatalog.inviteKey(password, salt), "munassiq-telegram-invite-1", content)
-            return json("format" to "munassiq-telegram-invite-1", "salt" to encodeSecret(salt),
+            val sealed = SealedCatalog.encrypt(key, format, content)
+            return json("format" to format, "salt" to encodeSecret(salt),
                 "data" to encodeSecret(sealed)).toString().encodeToByteArray()
         } finally {
             content.fill(0)

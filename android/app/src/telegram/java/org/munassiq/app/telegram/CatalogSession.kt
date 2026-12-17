@@ -2,6 +2,7 @@ package org.munassiq.app.telegram
 
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
 
@@ -26,7 +27,11 @@ internal class CatalogSession(
 
     private suspend fun read(connection: Connection): Published? {
         val pointer = transport.pointer(connection) ?: return null
-        val snapshot = transport.download(connection, pointer.current)
+        val local = state.published?.takeIf {
+            it.id == pointer.current.id && state.publishedFile == pointer.current.file &&
+                state.connection?.copy(actor = null) == connection.copy(actor = null)
+        }
+        val snapshot = local ?: transport.download(connection, pointer.current)
         snapshot.validate()
         requireCatalog(snapshot.id == pointer.current.id && snapshot.project == connection.project &&
             snapshot.parent == pointer.previous?.id, Problem.INVALID)
@@ -34,22 +39,26 @@ internal class CatalogSession(
         return Published(pointer, snapshot)
     }
 
-    private fun accept(remote: Snapshot) {
+    private fun accept(published: Published) {
+        val remote = published.snapshot
         val prior = state.published
         requireCatalog(prior == null || remote.id == prior.id ||
             remote.sequence == prior.sequence && remote.sequence > 1 && remote.parent == prior.parent ||
             remote.sequence > prior.sequence && (remote.sequence > prior.sequence + 1 || remote.parent == prior.id),
             Problem.CONFLICT)
+        val priorRecovery = prior?.ownerRecoveryHash
+        requireCatalog(priorRecovery == null || priorRecovery == remote.ownerRecoveryHash, Problem.CONFLICT)
         val attempt = state.attempt
         // Only a verified read-back of this very candidate acknowledges its draft.
         val applied = attempt?.snapshot?.id == remote.id
         val drafts = if (applied && attempt?.actor != null) state.drafts - attempt.actor else state.drafts
-        save(state.copy(published = remote, refreshed = now(), drafts = drafts, attempt = if (applied) null else attempt))
+        save(state.copy(published = remote, publishedFile = published.pointer.current.file, refreshed = now(),
+            drafts = drafts, attempt = if (applied) null else attempt))
     }
 
     private suspend fun refreshFromRemote(): Published {
         val remote = read(connection()) ?: throw CatalogFailure(Problem.EMPTY)
-        accept(remote.snapshot)
+        accept(remote)
         return remote
     }
 
@@ -66,7 +75,7 @@ internal class CatalogSession(
     suspend fun releaseAttempt(): Unit = lock.withLock {
         val attempt = state.attempt ?: return@withLock
         val remote = read(connection())
-        if (remote != null) accept(remote.snapshot)
+        if (remote != null) accept(remote)
         if (state.attempt != null) {
             requireCatalog(remote != null || attempt.base == null, Problem.EMPTY)
             if (remote == null) {
@@ -75,7 +84,7 @@ internal class CatalogSession(
                 transport.commit(connection(), null, document)
                 val confirmed = read(connection()) ?: throw CatalogFailure(Problem.UNCERTAIN)
                 requireCatalog(confirmed.snapshot.id == attempt.snapshot.id, Problem.UNCERTAIN)
-                accept(confirmed.snapshot)
+                accept(confirmed)
             } else {
                 save(state.copy(attempt = null))
             }
@@ -86,7 +95,19 @@ internal class CatalogSession(
         requireCatalog(state.connection == null, Problem.ACCESS)
         val remote = read(next) ?: throw CatalogFailure(Problem.EMPTY)
         requireCatalog(next.actor == null || next.actor != ownerId && remote.snapshot.editors.any { it.id == next.actor }, Problem.ACCESS)
-        save(Workspace(connection = next, published = remote.snapshot, refreshed = now()))
+        connect(next, remote)
+    }
+
+    suspend fun restoreOwner(next: Connection, secret: String): Unit = lock.withLock {
+        requireCatalog(state.connection == null && next.actor == ownerId, Problem.ACCESS)
+        val remote = read(next) ?: throw CatalogFailure(Problem.EMPTY)
+        requireCatalog(remote.snapshot.ownerRecoveryHash == recoveryHash(secret), Problem.ACCESS)
+        connect(next, remote, OwnerRecovery(secret, saved = true))
+    }
+
+    private fun connect(next: Connection, remote: Published, ownerRecovery: OwnerRecovery? = null) {
+        save(Workspace(connection = next, published = remote.snapshot, refreshed = now(),
+            publishedFile = remote.pointer.current.file, ownerRecovery = ownerRecovery))
     }
 
     suspend fun bootstrap(next: Connection): Unit = lock.withLock {
@@ -99,7 +120,7 @@ internal class CatalogSession(
         transport.commit(next, null, document)
         val confirmed = read(next) ?: throw CatalogFailure(Problem.UNCERTAIN)
         requireCatalog(confirmed.snapshot.id == candidate.id, Problem.UNCERTAIN)
-        accept(confirmed.snapshot)
+        accept(confirmed)
     }
 
     private fun requireTurn(snapshot: Snapshot, ownerOnly: Boolean = false): Turn {
@@ -166,6 +187,30 @@ internal class CatalogSession(
         connection().copy(actor = actor)
     }
 
+    suspend fun ownerBackup(newSecret: () -> String): Pair<Connection, String> = lock.withLock {
+        val remote = refreshFromRemote()
+        requireTurn(remote.snapshot, ownerOnly = true)
+        val recovery = state.ownerRecovery ?: OwnerRecovery(newSecret()).also {
+            requireCatalog(remote.snapshot.ownerRecoveryHash == null, Problem.ACCESS)
+            save(state.copy(ownerRecovery = it))
+        }
+        val hash = recoveryHash(recovery.secret)
+        if (remote.snapshot.ownerRecoveryHash == null) {
+            publish(remote, remote.snapshot.copy(ownerRecoveryHash = hash), ownerOnly = true)
+        } else {
+            requireCatalog(remote.snapshot.ownerRecoveryHash == hash, Problem.ACCESS)
+        }
+        connection() to recovery.secret
+    }
+
+    suspend fun markOwnerBackupSaved(): Unit = lock.withLock {
+        val recovery = state.ownerRecovery ?: throw CatalogFailure(Problem.ACCESS)
+        save(state.copy(ownerRecovery = recovery.copy(saved = true)))
+    }
+
+    private fun recoveryHash(secret: String) = MessageDigest.getInstance("SHA-256")
+        .digest(secret.encodeToByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
     private suspend fun publish(
         remote: Published,
         content: Snapshot,
@@ -191,7 +236,7 @@ internal class CatalogSession(
         transport.commit(connection(), remote.pointer, document)
         val actual = read(connection()) ?: throw CatalogFailure(Problem.UNCERTAIN)
         requireCatalog(actual.snapshot.id == candidate.id, Problem.UNCERTAIN)
-        accept(actual.snapshot)
+        accept(actual)
     }
 
     suspend fun demoActor(actor: String?): Unit = lock.withLock {
