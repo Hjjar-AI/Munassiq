@@ -1,509 +1,352 @@
 package org.munassiq.app.telegram
 
+import android.app.UiModeManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
 
-private const val catalog = "catalog"
-private const val details = "details"
-private const val edit = "edit"
-private const val review = "review"
-private const val rota = "rota"
-private const val setup = "setup"
-private const val access = "access"
-private const val demo = "demo"
+internal const val telegramReleases = "https://github.com/Hjjar-AI/Munassiq/releases"
+private enum class TelegramPage { CATALOG, DETAILS, EDIT, REVIEW, ROTA, SETTINGS, CREATE, DEMO }
+internal data class TelegramPrompt(val text: String, val action: String, val destructive: Boolean = false, val run: () -> Unit)
 
-// A password-type keyboard keeps secrets out of suggestions and personalized learning.
-private val secretKeyboard = KeyboardOptions(keyboardType = KeyboardType.Password)
-
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
     val view by model.state.collectAsStateWithLifecycle()
     val workspace = view.workspace
     val current = workspace.published
     val actor = workspace.connection?.actor
-    var tick by remember { mutableStateOf(model.now()) }
-    // Recompose at turn handoffs instead of every second. Every write re-checks the turn against Telegram time.
-    LaunchedEffect(view) {
-        tick = model.now()
-        if (!view.demo) {
-            val schedule = view.workspace.published?.rota
-            while (true) {
-                val now = model.now()
-                val handoff = schedule?.let { it.active(now)?.until ?: it.next(now)?.from }
-                val wait = handoff?.let { Duration.between(now, it).toMillis() + 100 } ?: 30_000L
-                delay(wait.coerceIn(1_000L, 30_000L))
-                tick = model.now()
-            }
-        }
-    }
-    val turn = current?.rota?.active(tick)
-    val canWrite = actor != null && turn?.editor == actor && workspace.attempt == null && !view.busy
-    val draft = workspace.drafts[actor]
-    var page by rememberSaveable { mutableStateOf(catalog) }
-    var kind by rememberSaveable { mutableStateOf(ListingKind.EVENT.name) }
-    var selection by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmation by remember { mutableStateOf<Pair<Int, () -> Unit>?>(null) }
-    val listing = selection?.let { id ->
-        if (draft?.changes?.containsKey(id) == true) draft.changes[id] else current?.listings?.firstOrNull { it.id == id }
-    }
+    val owner = actor == ownerId
+    val editor = owner || current?.editors?.any { it.id == actor } == true
+    val needsBackup = owner && !view.demo && current != null && workspace.ownerRecovery?.verified != true
+    val draft = workspace.drafts[actor]?.takeIf { editor }
     val context = LocalContext.current
-    val preferences = remember { context.getSharedPreferences("display", 0) }
-    var dark by rememberSaveable { mutableStateOf(preferences.getString("theme", "system") ?: "system") }
-    val external: (String) -> Unit = { link ->
-        if (!view.demo) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+    val display = remember(context) { context.getSharedPreferences("display", 0) }
+    val preferences = remember(context) { TelegramPreferences(context) }
+    var dark by rememberSaveable { mutableStateOf(display.getString("theme", "system") ?: "system") }
+    var preferenceVersion by remember { mutableIntStateOf(0) }
+    val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
+    var stack by rememberSaveable { mutableStateOf(arrayListOf(TelegramPage.CATALOG.name)) }
+    val page = TelegramPage.valueOf(stack.last())
+    SecureTelegramScreen(view.ready && !view.demo && (
+        page == TelegramPage.CREATE || page == TelegramPage.SETTINGS && owner ||
+            page == TelegramPage.CATALOG && workspace.connection == null))
+    var kind by rememberSaveable { mutableStateOf(ListingKind.EVENT.name) }
+    val selectedKind = ListingKind.valueOf(kind)
+    var selection by rememberSaveable { mutableStateOf<String?>(null) }
+    var duplicate by rememberSaveable { mutableStateOf(false) }
+    var editorDirty by rememberSaveable { mutableStateOf(false) }
+    var prompt by remember { mutableStateOf<TelegramPrompt?>(null) }
+    var privacy by rememberSaveable { mutableStateOf(!preferences.privacySeen) }
+    var tick by remember { mutableStateOf(model.now()) }
+    var trusted by remember { mutableStateOf(model.trustedTime()) }
+    val listing = selection?.let { id ->
+        if (draft?.changes?.containsKey(id) == true) draft.changes[id]
+        else current?.listings?.firstOrNull { it.id == id }
     }
-
-    BackHandler(page != catalog) { page = if (page == edit && selection != null) details else catalog }
-
-    MunassiqTheme(dark == "dark" || dark == "system" && isSystemInDarkTheme()) {
-        Scaffold(
-            topBar = {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 7.dp)) {
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                        FlowRow {
-                            if (page != catalog) TextButton(onClick = { page = catalog }) { Text(label("back")) }
-                            if (workspace.connection != null) TextButton(enabled = !view.busy,
-                                onClick = { model.execute { session.refresh() } }) { Text(stringResource(R.string.tg_refresh)) }
-                            if (view.demo && page != demo)
-                                TextButton(onClick = { page = demo }) { Text(stringResource(R.string.tg_demo_controls)) }
-                            if (page != access)
-                                TextButton(onClick = { page = access }) { Text(stringResource(R.string.settings)) }
-                        }
-                    }
-                }
-            },
-            bottomBar = {
-                if (page == catalog && current != null) NavigationBar {
-                    for (tab in ListingKind.entries) {
-                        val key = tab.catalogKey()
-                        NavigationBarItem(selected = kind == tab.name, onClick = { kind = tab.name },
-                            icon = { AppGlyph(key) }, label = { Text(label(key)) })
-                    }
-                }
-            }
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                view.error?.let { error ->
-                    Text(stringResource(error.labelId()), Modifier.padding(12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                        color = MaterialTheme.colorScheme.error)
-                }
-                when {
-                    page == access -> Pane {
-                        AccessPanel(model, view, canWrite && actor == ownerId,
-                            onRota = { page = rota }, dark = dark, onDark = { selected ->
-                                dark = selected
-                                preferences.edit().putString("theme", selected).apply()
-                            }, onLanguageChange = onLanguageChange,
-                            onReset = { model.resetLocalData(); page = catalog })
-                    }
-                    !view.ready -> Unit
-                    page == demo -> Pane {
-                        DemoPanel(model, view, onEnrollment = {
-                            model.execute(after = { page = setup }) { demoEnrollment() }
-                        })
-                    }
-                    workspace.connection == null -> Pane { Enrollment(model, view) }
-                    page == rota && current != null -> Pane {
-                        RotaEditor(current, canWrite && actor == ownerId) { expected, editors, schedule ->
-                            model.execute(after = { page = access }) { session.publishRota(expected, editors, schedule) }
-                        }
-                    }
-                    page == review && draft != null && current != null -> Pane {
-                        ReviewDraft(draft, current, canWrite, onPublish = {
-                            confirmation = R.string.tg_publish_question to {
-                                model.execute(after = { page = catalog }) { session.publishDraft() }
+    LaunchedEffect(view) {
+        do {
+            tick = model.now()
+            trusted = model.trustedTime()
+            if (view.demo) break
+            val handoff = current?.rota?.let { it.active(tick)?.until ?: it.next(tick)?.from }
+            val wait = handoff?.let { Duration.between(tick, it).toMillis() + 100 } ?: 10_000L
+            delay(wait.coerceIn(1000L, 10_000L))
+        } while (true)
+    }
+    val turn = trusted?.let { current?.rota?.active(it) }
+    val allowPublication = editor && actor == turn?.editor && workspace.attempt == null && workspace.move == null
+    val allowDraft = editor && workspace.attempt == null && workspace.move == null
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    fun feedback(message: Int) { scope.launch { snackbar.showSnackbar(context.getString(message)) } }
+    fun launch(intent: Intent, fallback: Intent? = null) {
+        if (runCatching { context.startActivity(intent) }.isFailure &&
+            (fallback == null || runCatching { context.startActivity(fallback) }.isFailure)) feedback(R.string.no_handler)
+    }
+    fun open(url: String) {
+        val uri = Uri.parse(url)
+        launch(Intent(if (uri.scheme == "tel") Intent.ACTION_DIAL else Intent.ACTION_VIEW, uri))
+    }
+    fun copy(value: String) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.app_name), value))
+        feedback(R.string.tg_copied)
+    }
+    fun push(target: TelegramPage) {
+        if (page != target) stack = ArrayList(stack + target.name)
+    }
+    fun home() { stack = arrayListOf(TelegramPage.CATALOG.name); editorDirty = false }
+    fun back() {
+        if (page == TelegramPage.ROTA) model.rotaDraft = null
+        if (page == TelegramPage.EDIT) editorDirty = false
+        if (page == TelegramPage.CREATE) model.enrollmentToken = ""
+        if (page == TelegramPage.SETTINGS) { model.clearExportPassword(); model.verificationPassword = "" }
+        if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
+    }
+    fun ask(message: Int, action: Int, destructive: Boolean = false, run: () -> Unit) {
+        prompt = TelegramPrompt(context.getString(message), context.getString(action), destructive, run)
+    }
+    fun requestBack() {
+        if (page == TelegramPage.EDIT && editorDirty || page == TelegramPage.ROTA && model.rotaDraft?.dirty == true)
+            ask(R.string.tg_leave_changes, R.string.tg_discard, true, ::back)
+        else back()
+    }
+    fun changePreference() {
+        preferenceVersion++
+        model.preferencesChanged()
+    }
+    fun share(message: String) = launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, message), context.getString(R.string.share)))
+    fun startNew() { selection = null; duplicate = false; editorDirty = false; push(TelegramPage.EDIT) }
+    fun startEdit(value: Listing, copyListing: Boolean) {
+        selection = value.id; kind = value.kind.name; duplicate = copyListing; editorDirty = false
+        push(TelegramPage.EDIT)
+    }
+    BackHandler(stack.size > 1) { requestBack() }
+    LaunchedEffect(page, listing?.id) { if (page == TelegramPage.DETAILS && listing == null) home() }
+    LaunchedEffect(model.inviteUri, workspace.connection?.project) {
+        if (model.inviteUri != null && workspace.connection != null) {
+            val result = snackbar.showSnackbar(context.getString(R.string.tg_already_connected), context.getString(R.string.settings))
+            model.inviteUri = null
+            if (result == SnackbarResult.ActionPerformed) stack = arrayListOf(TelegramPage.CATALOG.name, TelegramPage.SETTINGS.name)
+        }
+    }
+    val arabic = context.resources.configuration.locales[0].language == "ar"
+    val arabicFont = remember { FontFamily(Font(R.font.noto_sans_arabic_regular), Font(R.font.noto_sans_arabic_bold, FontWeight.Bold)) }
+    CompositionLocalProvider(LocalTelegramHijri provides appearance.second) {
+        MunassiqTheme(dark == "dark" || dark == "system" && isSystemInDarkTheme(), dynamic = appearance.first,
+            font = if (arabic) arabicFont else FontFamily.SansSerif, compactEnglish = !arabic) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(stringResource(when (page) {
+                            TelegramPage.CATALOG -> R.string.app_name
+                            TelegramPage.DETAILS -> if (selectedKind == ListingKind.EVENT) R.string.tg_event_details else R.string.tg_service_details
+                            TelegramPage.EDIT -> if (listing != null && !duplicate) R.string.edit else selectedKind.newLabel()
+                            TelegramPage.REVIEW -> R.string.tg_draft_section
+                            TelegramPage.ROTA -> R.string.tg_rota
+                            TelegramPage.SETTINGS -> R.string.settings
+                            TelegramPage.CREATE -> R.string.tg_create
+                            TelegramPage.DEMO -> R.string.tg_demo_controls
+                        }), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        navigationIcon = { if (stack.size > 1) GlyphAction("back", R.string.back, onClick = ::requestBack) },
+                        actions = {
+                            if (view.demo && page == TelegramPage.CATALOG) {
+                                TextButton(onClick = { push(TelegramPage.DEMO) }) { Text(stringResource(R.string.tg_demo_badge)) }
                             }
-                        }, onResolve = { reapply ->
-                            model.execute(after = { if (!reapply) page = catalog }) { session.reviewDraft(reapply) }
+                            if (page != TelegramPage.CREATE && page != TelegramPage.DEMO && workspace.connection != null)
+                                GlyphAction("refresh", R.string.tg_refresh, !view.busy) { model.refresh() }
+                            if (page == TelegramPage.CATALOG)
+                                GlyphAction("settings", R.string.settings) { push(TelegramPage.SETTINGS) }
                         })
+                },
+                bottomBar = {
+                    if (page == TelegramPage.CATALOG && current != null) NavigationBar {
+                        for (tab in ListingKind.entries) NavigationBarItem(selected = selectedKind == tab,
+                            onClick = { kind = tab.name }, icon = { AppGlyph(tab.glyph()) },
+                            label = { Text(stringResource(tab.label())) })
                     }
-                    page == edit && current != null -> Pane {
-                        ListingEditor(listing, ListingKind.valueOf(kind), canWrite, onSave = { value ->
-                            model.execute(after = { page = catalog }) { session.edit(value.id, value) }
-                        })
+                },
+                floatingActionButton = {
+                    if (page == TelegramPage.CATALOG && current != null && editor) {
+                        ExtendedFloatingActionButton(onClick = { if (allowDraft && !view.busy) startNew() },
+                            modifier = Modifier.semantics { if (!allowDraft || view.busy) disabled() },
+                            icon = { AppGlyph("plus") }, text = { Text(stringResource(selectedKind.newLabel())) })
                     }
-                    page == details && listing != null -> Pane {
-                        CatalogDetailTitle(listing.kind.catalogKey(), listing.title)
-                        ListingInformation(listing)
-                        listing.mapPin?.let { pin -> ListingMap(pin, view.demo, model::mapPreview, external) }
-                        if (listing.contact.isNotBlank()) {
-                            Text(listing.contact)
-                            if (!view.demo) OutlinedButton(onClick = { external(listing.contact) }) {
-                                Text(stringResource(R.string.tg_contact))
-                            }
+                },
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (page == TelegramPage.CATALOG && needsBackup) InlineBanner(
+                        stringResource(R.string.tg_backup_reminder), Tone.Warning,
+                        Modifier.widthIn(max = 640.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+                        actionLabel = stringResource(R.string.tg_verify_backup),
+                        onAction = { push(TelegramPage.SETTINGS) }, live = true)
+                    val offline = view.error == Problem.CONNECTION && current != null
+                    val pending = workspace.attempt != null || workspace.move != null
+                    val showPending = pending && page != TelegramPage.CATALOG
+                    if (showPending) InlineBanner(stringResource(R.string.tg_uncertain), Tone.Warning,
+                        Modifier.widthIn(max = 640.dp).padding(horizontal = 12.dp),
+                        actionLabel = stringResource(R.string.tg_verify).takeUnless { view.busy },
+                        onAction = { model.execute(after = ::home) { session.releaseAttempt() } }, live = true)
+                    val error = view.error
+                    if (error != null && error != Problem.UNCERTAIN && !(offline && page == TelegramPage.CATALOG)) {
+                        val action = when (error) {
+                            Problem.OUTDATED -> stringResource(R.string.tg_github_update)
+                            Problem.CONNECTION, Problem.TLS, Problem.RATE_LIMIT -> stringResource(R.string.retry)
+                            else -> null
                         }
-                        if (canWrite) {
-                            Button(onClick = { kind = listing.kind.name; page = edit }) { Text(label("edit")) }
-                            OutlinedButton(onClick = {
-                                confirmation = R.string.tg_remove_question to {
-                                    model.execute(after = { page = catalog }) { session.edit(listing.id, null) }
+                        InlineBanner(stringResource(error.labelId()), if (error == Problem.RATE_LIMIT || error == Problem.OUTDATED) Tone.Warning else Tone.Error,
+                            Modifier.widthIn(max = 640.dp).padding(12.dp), actionLabel = action?.takeUnless { view.busy },
+                            onAction = { if (error == Problem.OUTDATED) open(telegramReleases) else model.refresh() },
+                            onDismiss = if (view.ready) model::dismissError else null,
+                            dismissDescription = stringResource(R.string.close), live = true)
+                    }
+                    Crossfade(page, label = "telegram-page") { destination ->
+                        when (destination) {
+                            TelegramPage.CATALOG -> when {
+                                !view.ready && view.busy -> TelegramPane { repeat(3) { SkeletonCard() } }
+                                !view.ready -> TelegramPane { EmptyState("alert", stringResource(R.string.tg_storage)) }
+                                workspace.connection == null && !pending -> TelegramPane {
+                                    TelegramEnrollment(model, view, onCreate = { push(TelegramPage.CREATE) })
                                 }
-                            }) { Text(stringResource(R.string.tg_remove)) }
+                                else -> TelegramCatalogList(view, selectedKind, turn, tick, trusted != null, draft,
+                                    preferences.archiveDelay, preferences.archiveVisible, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
+                                    preferenceVersion = preferenceVersion, onRefresh = { model.refresh() },
+                                    onDetails = { selection = it; push(TelegramPage.DETAILS) },
+                                    onReview = { push(TelegramPage.REVIEW) },
+                                    onVerify = { model.execute { session.releaseAttempt() } }, onAbandon = {
+                                        ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
+                                    })
+                            }
+                            TelegramPage.SETTINGS -> TelegramPane {
+                                TelegramAccess(model, view, owner, allowPublication, dark, preferences, preferenceVersion,
+                                    onPreference = ::changePreference, onLanguage = onLanguageChange,
+                                    onTheme = { selected ->
+                                        dark = selected; display.edit().putString("theme", selected).apply()
+                                        if (Build.VERSION.SDK_INT >= 31) context.getSystemService(UiModeManager::class.java)
+                                            .setApplicationNightMode(when (selected) {
+                                                "light" -> UiModeManager.MODE_NIGHT_NO
+                                                "dark" -> UiModeManager.MODE_NIGHT_YES
+                                                else -> UiModeManager.MODE_NIGHT_AUTO
+                                            })
+                                    }, onRota = {
+                                        if (current != null) model.rotaDraft = RotaDraft(current.id, current.editors,
+                                            workspace.importedRota ?: current.rota, dirty = workspace.importedRota != null)
+                                        push(TelegramPage.ROTA)
+                                    }, onMove = { push(TelegramPage.CREATE) }, onReset = { model.resetLocalData(); home() },
+                                    ask = { prompt = it }, copy = ::copy, open = ::open, launch = { launch(it) })
+                            }
+                            TelegramPage.CREATE -> TelegramPane {
+                                TelegramCreate(model, view, importing = workspace.connection != null, onSuccess = ::home)
+                            }
+                            TelegramPage.DETAILS -> if (listing != null) TelegramPane {
+                                ListingDetail(listing, current?.categories.orEmpty(), view, tick,
+                                    unpublished = draft?.changes?.containsKey(listing.id) == true,
+                                    canEdit = allowDraft, preferences = preferences, preferenceVersion = preferenceVersion,
+                                    onPreference = ::changePreference, onBookmark = { model.execute { session.bookmark(listing.id) } },
+                                    onEdit = { startEdit(listing, false) }, onDuplicate = { startEdit(listing, true) },
+                                    onRemove = { ask(R.string.tg_remove_question, R.string.tg_remove, true) {
+                                        model.execute(after = ::home) { session.edit(listing.id, null) }
+                                    } }, load = model::mapPreview, open = ::open, launch = ::launch, copy = ::copy, share = ::share)
+                            }
+                            TelegramPage.EDIT -> if (current != null) TelegramListingEditor(listing, selectedKind, duplicate,
+                                categories = current.categories, busy = view.busy, canSave = allowDraft, map = model::mapPreview,
+                                demo = view.demo, onDirty = { if (page == TelegramPage.EDIT) editorDirty = it }, onSave = { value ->
+                                    model.execute(after = {
+                                        home()
+                                        scope.launch {
+                                            if (snackbar.showSnackbar(context.getString(R.string.tg_draft_saved),
+                                                    context.getString(R.string.tg_draft_section)) == SnackbarResult.ActionPerformed) {
+                                                stack = arrayListOf(TelegramPage.CATALOG.name, TelegramPage.REVIEW.name)
+                                            }
+                                        }
+                                    }) { session.edit(value.id, value) }
+                                })
+                            TelegramPage.REVIEW -> if (draft != null && current != null) TelegramPane {
+                                TelegramDraftReview(draft, current, allowPublication, !view.busy, onPublish = { message ->
+                                    prompt = TelegramPrompt(message, context.getString(R.string.tg_publish)) {
+                                        model.execute(after = { home(); feedback(R.string.tg_published_success) }) { session.publishDraft() }
+                                    }
+                                }, onResolve = { reapply ->
+                                    if (reapply) model.execute { session.reviewDraft(true) }
+                                    else ask(R.string.tg_discard_question, R.string.tg_discard, true) {
+                                        model.execute(after = ::home) { session.reviewDraft(false) }
+                                    }
+                                })
+                            }
+                            TelegramPage.ROTA -> if (current != null) TelegramPane {
+                                RotaEditor(model, current, tick, owner && allowPublication && !view.busy &&
+                                    (workspace.importedRota == null || workspace.ownerRecovery?.verified == true),
+                                    ask = { prompt = it }, onSave = { expected, admins, schedule ->
+                                        model.execute(after = { back(); feedback(R.string.tg_published_success) }) {
+                                            session.publishRota(expected, admins, schedule)
+                                        }
+                                    })
+                            }
+                            TelegramPage.DEMO -> TelegramPane {
+                                TelegramDemoPanel(model, view, { push(TelegramPage.CREATE) }, ::feedback)
+                            }
                         }
                     }
-                    else -> CatalogList(
-                        view, ListingKind.valueOf(kind), turn, tick, canWrite, draft,
-                        onNew = { selection = null; page = edit }, onDetails = { selection = it; page = details },
-                        onReview = { page = review },
-                        onVerify = { model.execute { session.releaseAttempt() } }
-                    )
                 }
             }
-        }
-        confirmation?.let { (message, action) ->
-            AlertDialog(onDismissRequest = { confirmation = null }, text = { Text(stringResource(message)) },
-                confirmButton = {
-                    TextButton(onClick = { confirmation = null; action() }) { Text(stringResource(R.string.tg_confirm)) }
-                }, dismissButton = { TextButton(onClick = { confirmation = null }) { Text(label("back")) } })
+            if (privacy && !view.demo && view.ready) {
+                AlertDialog(onDismissRequest = { preferences.privacySeen = true; privacy = false },
+                    title = { Text(stringResource(R.string.tg_privacy)) }, text = { Text(stringResource(R.string.tg_privacy_text)) },
+                    confirmButton = { TextButton(onClick = { preferences.privacySeen = true; privacy = false }) { Text(stringResource(R.string.close)) } })
+            }
+            prompt?.let { dialog ->
+                AlertDialog(onDismissRequest = { prompt = null }, text = { Text(dialog.text) }, confirmButton = {
+                    TextButton(onClick = { prompt = null; dialog.run() }) {
+                        Text(dialog.action, color = if (dialog.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
+                }, dismissButton = { TextButton(onClick = { prompt = null }) { Text(stringResource(R.string.tg_cancel)) } })
+            }
         }
     }
 }
 
 @Composable
-private fun Pane(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-}
-
-@Composable
-private fun CatalogList(
-    view: TelegramView, kind: ListingKind, turn: Turn?, now: Instant, canWrite: Boolean, draft: Draft?,
-    onNew: () -> Unit, onDetails: (String) -> Unit, onReview: () -> Unit, onVerify: () -> Unit
-) {
-    var query by rememberSaveable(kind) { mutableStateOf("") }
-    val workspace = view.workspace
-    val current = workspace.published
-    val visible = remember(current, draft, kind, query) {
-        val shown = current?.listings.orEmpty().associateBy { it.id }.toMutableMap()
-        draft?.changes?.forEach { (id, value) -> if (value == null) shown.remove(id) else shown[id] = value }
-        shown.values.filter { value ->
-            value.kind == kind && listOf(value.title, value.description, value.location).any { it.contains(query.trim(), true) }
-        }.sortedWith(compareBy<Listing> { it.start }.thenBy { it.title.lowercase(Locale.ROOT) })
-    }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            workspace.refreshed?.let { Text(stringResource(R.string.tg_last_refresh, dateText(it))) }
-            current?.published?.let { Text(stringResource(R.string.tg_published_at, dateText(it))) }
-            if (view.error == Problem.CONNECTION && current != null) Text(label("offline"))
-            if (view.workspace.connection?.actor != null) {
-                val name = current?.editorName(turn?.editor)
-                Text(if (name == null || turn == null) stringResource(R.string.tg_no_turn)
-                    else stringResource(R.string.tg_active_turn, name, dateText(turn.until)))
-                current?.rota?.next(now)?.let { next ->
-                    Text(stringResource(R.string.tg_next_turn, current.editorName(next.editor).orEmpty(), dateText(next.from)))
-                }
-            }
-            if (workspace.attempt != null) {
-                Text(stringResource(R.string.tg_uncertain))
-                TextButton(enabled = !view.busy, onClick = onVerify) { Text(stringResource(R.string.tg_verify)) }
-            }
-            draft?.let {
-                TextButton(onClick = onReview) { Text(stringResource(R.string.tg_review_draft, it.changes.size)) }
-            }
-        }
-        if (current != null) {
-            item {
-                BrowseIntro(kind.catalogKey(),
-                    stringResource(if (kind == ListingKind.EVENT) R.string.tg_events_title else R.string.tg_services_title),
-                    stringResource(if (kind == ListingKind.EVENT) R.string.tg_events_intro else R.string.tg_services_intro))
-                CatalogSearch(query) { query = it }
-                if (canWrite) Button(onClick = onNew) {
-                    Text(label(if (kind == ListingKind.EVENT) "new_event" else "new_service"))
-                }
-            }
-            items(visible, key = { it.id }) { listing ->
-                CatalogCard {
-                    Text(listing.title, style = MaterialTheme.typography.titleMedium)
-                    if (listing.location.isNotBlank()) Text(listing.location)
-                    listing.start?.let { Text(dateText(it)) }
-                    if (draft?.changes?.containsKey(listing.id) == true) Text(stringResource(R.string.tg_unpublished))
-                    TextButton(onClick = { onDetails(listing.id) }) { Text(label("open_details")) }
-                }
-            }
-            if (visible.isEmpty()) item { Text(label("empty")) }
-        }
+internal fun TelegramPane(content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 640.dp).fillMaxHeight().fillMaxWidth().imePadding()
+            .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
 @Composable
-private fun ListingInformation(listing: Listing) {
-    if (listing.description.isNotBlank()) Text(listing.description)
-    if (listing.location.isNotBlank()) Text(listing.location)
-    listing.start?.let { Text(dateText(it)) }
-    listing.end?.let { Text(dateText(it)) }
-}
-
-@Composable
-private fun ListingEditor(listing: Listing?, kind: ListingKind, canWrite: Boolean, onSave: (Listing) -> Unit) {
-    val newId = rememberSaveable { java.util.UUID.randomUUID().toString() }
-    val original = remember(listing, kind, newId) { listing ?: Listing(id = newId, kind = kind) }
-    var title by rememberSaveable(original.id) { mutableStateOf(original.title) }
-    var description by rememberSaveable(original.id) { mutableStateOf(original.description) }
-    var place by rememberSaveable(original.id) { mutableStateOf(original.location) }
-    var latitude by rememberSaveable(original.id) { mutableStateOf(original.mapPin?.latitudeText.orEmpty()) }
-    var longitude by rememberSaveable(original.id) { mutableStateOf(original.mapPin?.longitudeText.orEmpty()) }
-    var invalidPin by rememberSaveable { mutableStateOf(false) }
-    var start by rememberSaveable(original.id) { mutableStateOf(original.start.localInput()) }
-    var end by rememberSaveable(original.id) { mutableStateOf(original.end.localInput()) }
-    var contact by rememberSaveable(original.id) { mutableStateOf(original.contact) }
-    var invalid by rememberSaveable { mutableStateOf(false) }
-    CatalogField(label("title"), title, { title = it })
-    CatalogField(label("description"), description, { description = it }, singleLine = false)
-    CatalogField(stringResource(R.string.tg_place), place, { place = it })
-    CatalogField(stringResource(R.string.tg_map_latitude), latitude, { latitude = it },
-        keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-    CatalogField(stringResource(R.string.tg_map_longitude), longitude, { longitude = it },
-        keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-    if (invalidPin) Text(stringResource(R.string.tg_map_coordinates_invalid), color = MaterialTheme.colorScheme.error)
-    CatalogField(stringResource(R.string.tg_date_start), start, { start = it })
-    CatalogField(stringResource(R.string.tg_date_end), end, { end = it })
-    CatalogField(stringResource(R.string.tg_contact_hint), contact, { contact = it }, keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri))
-    if (invalid) Text(stringResource(R.string.tg_form_invalid), color = MaterialTheme.colorScheme.error)
-    Button(enabled = canWrite, onClick = {
-        val pin = runCatching { MapPin.fromInput(latitude, longitude) }
-        invalidPin = pin.isFailure
-        invalid = false
-        if (!invalidPin) {
-            val candidate = runCatching {
-                original.copy(title = title.trim(), description = description.trim(), location = place.trim(),
-                    start = inputInstant(start), end = inputInstant(end), contact = contact.trim(),
-                    mapPin = pin.getOrThrow()).also(Listing::validate)
-            }.getOrNull()
-            invalid = candidate == null
-            if (candidate != null) onSave(candidate)
-        }
-    }) { Text(stringResource(R.string.tg_save_draft)) }
-}
-
-@Composable
-private fun ReviewDraft(draft: Draft, snapshot: Snapshot, canWrite: Boolean, onPublish: () -> Unit, onResolve: (Boolean) -> Unit) {
-    Text(stringResource(R.string.tg_review_draft, draft.changes.size), style = MaterialTheme.typography.titleLarge)
-    val stale = draft.base != snapshot.id
-    if (stale) Text(stringResource(R.string.tg_conflict))
-    for ((id, local) in draft.changes) {
-        val remote = snapshot.listings.firstOrNull { it.id == id }
-        CatalogCard {
-            if (stale && remote != null) {
-                Text(stringResource(R.string.tg_current_version), style = MaterialTheme.typography.labelLarge)
-                Text(remote.title)
-                ListingInformation(remote)
-                remote.mapPin?.let { Text(stringResource(R.string.tg_map_pin_at, it.latitudeText, it.longitudeText)) }
-                if (remote.contact.isNotBlank()) Text(remote.contact)
-            }
-            Text(local?.title ?: remote?.title ?: id)
-            if (local == null) Text(stringResource(R.string.tg_remove))
-            else {
-                ListingInformation(local)
-                local.mapPin?.let { Text(stringResource(R.string.tg_map_pin_at, it.latitudeText, it.longitudeText)) }
-                if (local.contact.isNotBlank()) Text(local.contact)
-            }
-        }
-    }
-    if (stale) OutlinedButton(enabled = canWrite, onClick = { onResolve(true) }) { Text(stringResource(R.string.tg_reapply)) }
-    else Button(enabled = canWrite, onClick = onPublish) { Text(stringResource(R.string.tg_publish)) }
-    TextButton(enabled = canWrite, onClick = { onResolve(false) }) { Text(stringResource(R.string.tg_discard)) }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Enrollment(model: TelegramModel, view: TelegramView) {
-    var token by remember { mutableStateOf("") }
-    var group by rememberSaveable { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    val join = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            model.openInvite(uri, password)
-            password = ""
-        }
-    }
-    Text(stringResource(R.string.tg_setup), style = MaterialTheme.typography.titleLarge)
-    if (view.demo) {
-        Button(enabled = !view.busy, onClick = { model.execute { create("", "") } }) { Text(stringResource(R.string.tg_create)) }
-        for (admin in listOf(false, true)) {
-            OutlinedButton(enabled = !view.busy, onClick = { model.execute { importInvite(sampleInvite(admin), "") } }) {
-                Text(stringResource(if (admin) R.string.tg_demo_join_admin else R.string.tg_demo_join_reader))
-            }
-        }
-    } else {
-        Text(stringResource(R.string.tg_setup_hint))
-        CatalogField(stringResource(R.string.tg_token), token, { token = it }, keyboard = secretKeyboard,
-            transformation = PasswordVisualTransformation())
-        CatalogField(stringResource(R.string.tg_group), group, { group = it })
-        Button(enabled = !view.busy && token.isNotBlank() && group.isNotBlank(), onClick = {
-            val submitted = token
-            token = ""
-            model.execute { create(submitted, group) }
-        }) { Text(stringResource(R.string.tg_create)) }
-        CatalogField(stringResource(R.string.tg_invite_password), password, { password = it }, keyboard = secretKeyboard,
-            transformation = PasswordVisualTransformation())
-        OutlinedButton(enabled = !view.busy && password.length in 12..256, onClick = { join.launch(arrayOf("application/json", "application/octet-stream")) }) {
-            Text(stringResource(R.string.tg_join_or_recover))
-        }
+internal fun GlyphAction(glyph: String, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
+    val description = stringResource(label)
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+        AppGlyph(glyph, color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AccessPanel(model: TelegramModel, view: TelegramView, isOwner: Boolean, onRota: () -> Unit,
-                        dark: String, onDark: (String) -> Unit, onLanguageChange: (String) -> Unit, onReset: () -> Unit) {
-    val current = view.workspace.published
-    val actor = view.workspace.connection?.actor
-    val language = LocalContext.current.resources.configuration.locales[0].language
-    var password by remember { mutableStateOf("") }
-    var inviteFor by rememberSaveable { mutableStateOf<String?>(null) }
-    var restore by rememberSaveable { mutableStateOf(false) }
-    var reset by rememberSaveable { mutableStateOf(false) }
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) model.saveInvite(uri, inviteFor, password)
-        password = ""
-    }
-    Text(stringResource(R.string.language), style = MaterialTheme.typography.titleMedium)
-    FlowRow {
-        for ((key, name) in listOf("ar" to "العربية", "en" to "English")) {
-            FilterChip(selected = language == key, onClick = { if (language != key) onLanguageChange(key) },
-                label = { Text(name) }, modifier = Modifier.padding(end = 4.dp))
-        }
-    }
-    FlowRow {
-        for ((key, resource) in listOf("system" to R.string.tg_system, "light" to R.string.tg_light, "dark" to R.string.tg_dark)) {
-            FilterChip(dark == key, { onDark(key) }, label = { Text(stringResource(resource)) }, modifier = Modifier.padding(end = 4.dp))
-        }
-    }
-    if (view.workspace.connection != null) {
-        Text(current?.editorName(actor) ?: stringResource(R.string.tg_reader))
-    }
-    if (actor == ownerId && current != null) {
-        Button(enabled = isOwner, onClick = onRota) { Text(stringResource(R.string.tg_rota)) }
-        OutlinedButton(enabled = isOwner && current.parent != null, onClick = { restore = true }) {
-            Text(stringResource(R.string.tg_restore))
-        }
-        if (isOwner) {
-            if (!view.demo) {
-                // Every invite embeds the bot token, so even a reader invite can write to Telegram directly.
-                Text(stringResource(R.string.tg_invite_warning), color = MaterialTheme.colorScheme.error)
-                CatalogField(stringResource(R.string.tg_invite_password), password, { password = it },
-                    keyboard = secretKeyboard, transformation = PasswordVisualTransformation())
-                Text(stringResource(R.string.tg_owner_backup_hint))
-                OutlinedButton(enabled = password.length in 12..256, onClick = {
-                    inviteFor = ownerId
-                    export.launch("munassiq-owner-backup.json")
-                }) { Text(stringResource(R.string.tg_owner_backup)) }
-            }
-            for ((id, name) in listOf(null to stringResource(R.string.tg_reader)) + current.editors.map { it.id to it.name }) {
-                TextButton(enabled = view.demo || password.length >= 12, onClick = {
-                    inviteFor = id
-                    export.launch(if (view.demo) "munassiq-demo-invite.json" else "munassiq-invite.json")
-                }) { Text(stringResource(R.string.tg_invite_for, name)) }
-            }
-        }
-    }
-    if (!view.demo) {
-        val needsBackup = actor == ownerId && view.workspace.ownerRecovery?.saved != true
-        if (needsBackup) Text(stringResource(R.string.tg_reset_needs_backup))
-        OutlinedButton(enabled = !view.busy && !needsBackup, onClick = { reset = true }) {
-            Text(stringResource(R.string.tg_reset_local))
-        }
-    }
-    if (reset) AlertDialog(onDismissRequest = { reset = false }, text = { Text(stringResource(R.string.tg_reset_question)) },
-        confirmButton = { TextButton(onClick = { reset = false; onReset() }) { Text(stringResource(R.string.tg_confirm)) } },
-        dismissButton = { TextButton(onClick = { reset = false }) { Text(label("back")) } })
-    if (restore) AlertDialog(onDismissRequest = { restore = false }, text = { Text(stringResource(R.string.tg_restore_question)) },
-        confirmButton = { TextButton(onClick = { restore = false; model.execute { session.restore() } }) { Text(stringResource(R.string.tg_confirm)) } },
-        dismissButton = { TextButton(onClick = { restore = false }) { Text(label("back")) } })
-}
-
-@Composable
-private fun DemoPanel(model: TelegramModel, view: TelegramView, onEnrollment: () -> Unit) {
-    Text(stringResource(R.string.tg_demo_controls), style = MaterialTheme.typography.titleLarge)
-    val workspace = view.workspace
-    val current = workspace.published
-    Text(dateText(model.now()))
-    if (workspace.connection != null) {
-        for ((id, name) in listOf(null to stringResource(R.string.tg_reader), ownerId to stringResource(R.string.tg_owner)) +
-            current?.editors.orEmpty().map { it.id to it.name }) {
-            FilterChip(workspace.connection.actor == id, { model.execute { session.demoActor(id) } }, enabled = !view.busy,
-                label = { Text(name) })
-        }
-    }
-    for ((action, title) in listOf(
-        DemoAction.ADVANCE to R.string.tg_demo_advance, DemoAction.OFFLINE to R.string.tg_demo_offline,
-        DemoAction.RACE to R.string.tg_demo_race, DemoAction.INTERRUPT to R.string.tg_demo_interrupt,
-        DemoAction.RESET to R.string.tg_demo_reset
-    )) {
-        OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
-        if (view.simulated == action) Text(stringResource(R.string.tg_demo_applied))
-    }
-    OutlinedButton(enabled = !view.busy, onClick = onEnrollment) { Text(stringResource(R.string.tg_demo_enroll)) }
-}
+internal val LocalTelegramHijri = compositionLocalOf { false }
+internal fun ListingKind.glyph() = if (this == ListingKind.EVENT) "events" else "services"
+internal fun ListingKind.label() = if (this == ListingKind.EVENT) R.string.events else R.string.services
+internal fun ListingKind.newLabel() = if (this == ListingKind.EVENT) R.string.new_event else R.string.new_service
 
 @Composable
 internal fun Snapshot.editorName(actor: String?): String? = when (actor) {
-    null -> null
     ownerId -> stringResource(R.string.tg_owner)
+    null -> null
     else -> editors.firstOrNull { it.id == actor }?.name
 }
 
-@Composable
-private fun dateText(value: Instant): String {
-    val locale = LocalContext.current.resources.configuration.locales[0]
-    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM).withLocale(locale) }
-    return formatter.format(value.atZone(catalogZone))
-}
-
-private fun Instant?.localInput() = this?.atZone(catalogZone)?.toLocalDateTime()?.let {
-    DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT).format(it)
-}.orEmpty()
-
-private fun inputInstant(value: String): Instant? {
-    if (value.isBlank()) return null
-    val normalized = value.trim().map { character ->
-        val digit = Character.digit(character, 10)
-        if (digit >= 0) ('0'.code + digit).toChar() else character
-    }.joinToString("").replace(' ', 'T')
-    val parsed = LocalDateTime.parse(normalized)
-    val offsets = catalogZone.rules.getValidOffsets(parsed)
-    requireCatalog(offsets.size == 1, Problem.INPUT)
-    return parsed.toInstant(offsets.single())
-}
-
-private fun ListingKind.catalogKey() = if (this == ListingKind.EVENT) "events" else "services"
-private fun Problem.labelId() = when (this) {
+internal fun Problem.labelId() = when (this) {
     Problem.INPUT -> R.string.tg_form_invalid
     Problem.TURN -> R.string.tg_turn_required
     Problem.CONFLICT -> R.string.tg_conflict
@@ -515,4 +358,15 @@ private fun Problem.labelId() = when (this) {
     Problem.RATE_LIMIT -> R.string.tg_rate_limited
     Problem.STORAGE -> R.string.tg_storage
     Problem.STORAGE_WRITE -> R.string.tg_storage_write
+    Problem.OUTDATED -> R.string.tg_outdated
+    Problem.FILE -> R.string.tg_file_error
+    Problem.PASSWORD -> R.string.tg_password_error
+    Problem.TLS -> R.string.tg_tls_error
+    Problem.TOKEN -> R.string.tg_token_error
+    Problem.GROUP -> R.string.tg_group_error
+    Problem.MIGRATED -> R.string.tg_migrated
+    Problem.SUPERGROUP -> R.string.tg_supergroup
+    Problem.PUBLIC_GROUP -> R.string.tg_public_group
+    Problem.PIN_PERMISSION -> R.string.tg_pin_right
+    Problem.FOREIGN_PIN -> R.string.tg_foreign_pin
 }

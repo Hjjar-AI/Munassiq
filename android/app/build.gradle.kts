@@ -80,6 +80,9 @@ androidComponents {
     beforeVariants(selector().withFlavor("edition" to "backend").withFlavor("mode" to "demo")) {
         it.enable = false
     }
+    onVariants(selector().withFlavor("edition" to "telegram").withFlavor("mode" to "live").withBuildType("debug")) { variant ->
+        variant.applicationId.set("org.munassiq.app.telegram.preview")
+    }
     onVariants(selector().withFlavor("edition" to "backend").withFlavor("mode" to "live")) { variant ->
         // The default debug configuration is safe on a fresh checkout.
         variant.manifestPlaceholders.put("serverHost", deployment.getProperty("server.host", "192.0.2.1"))
@@ -124,10 +127,14 @@ dependencies {
         }
     }
     add("backendLiveImplementation", "androidx.work:work-runtime-ktx:2.10.1")
+    add("telegramLiveImplementation", "androidx.work:work-runtime-ktx:2.10.1")
+    add("telegramImplementation", "androidx.compose.animation:animation")
+    add("telegramImplementation", "androidx.core:core-splashscreen:1.0.1")
     add("backendLiveImplementation", platform("com.google.firebase:firebase-bom:33.13.0"))
     add("backendLiveImplementation", "com.google.firebase:firebase-messaging")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
+    add("testTelegramImplementation", "org.json:json:20250517")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2025.04.01"))

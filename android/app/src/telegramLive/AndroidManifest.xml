@@ -1,11 +1,28 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
-        <activity android:name=".telegram.TelegramActivity" android:exported="true">
+        <activity android:name=".telegram.TelegramActivity" android:exported="true"
+            android:launchMode="singleTop" android:theme="@style/TelegramStartup">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/vnd.munassiq.invite" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:pathPattern=".*\\.mnsq" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
         </activity>
+        <provider android:name=".telegram.TelegramInviteProvider" android:authorities="${applicationId}.invites"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/telegram_invite_paths" />
+        </provider>
     </application>
 </manifest>

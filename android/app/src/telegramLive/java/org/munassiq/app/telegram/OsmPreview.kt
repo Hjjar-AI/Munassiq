@@ -3,8 +3,6 @@ package org.munassiq.app.telegram
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.os.SystemClock
 import android.util.AtomicFile
 import androidx.compose.ui.graphics.ImageBitmap
@@ -20,17 +18,12 @@ import java.io.File
 import java.io.IOException
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.ln
-import kotlin.math.tan
 
 private const val tileSize = 256
-private const val zoom = 16
+private const val zoom = mapZoom
 private const val tilesPerSide = 1 shl zoom
-private const val previewWidth = 384
-private const val previewHeight = 192
+private const val previewWidth = mapPreviewWidth
+private const val previewHeight = mapPreviewHeight
 private const val maxTileBytes = 512 * 1024
 private const val cacheLimit = 32L * 1024 * 1024
 private const val defaultLifetime = 7L * 24 * 60 * 60 * 1000
@@ -49,7 +42,10 @@ private data class CachedTile(
     val freshUntil: Long
 )
 
-internal class OsmPreview(private val cache: File) {
+internal class OsmPreview(
+    private val cache: File,
+    private val connect: (String) -> HttpsURLConnection = { URL(it).openConnection() as HttpsURLConnection }
+) {
     companion object {
         private val cacheLock = Mutex()
 
@@ -63,12 +59,7 @@ internal class OsmPreview(private val cache: File) {
     suspend fun render(pin: MapPin): ImageBitmap = withContext(Dispatchers.IO) {
         cacheLock.withLock {
             if (!cache.isDirectory && !cache.mkdirs()) throw IOException("Map tile cache unavailable")
-            val worldSize = tilesPerSide * tileSize
-            val radians = pin.latitude * PI / 180
-            val x = (pin.longitude + 180) * worldSize / 360
-            val y = (1 - ln(tan(radians) + 1 / cos(radians)) / PI) * worldSize / 2
-            val left = floor(x - previewWidth / 2).toInt()
-            val top = floor(y - previewHeight / 2).toInt().coerceIn(0, worldSize - previewHeight)
+            val (left, top) = MapViewport.around(pin)
             val bitmap = Bitmap.createBitmap(previewWidth, previewHeight, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             try {
@@ -84,12 +75,6 @@ internal class OsmPreview(private val cache: File) {
                         }
                     }
                 }
-                val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-                val markerX = (x - left).toFloat()
-                val markerY = (y - top).toFloat().coerceIn(12f, previewHeight - 12f)
-                canvas.drawCircle(markerX, markerY, 10f, marker)
-                marker.color = Color.rgb(162, 61, 40)
-                canvas.drawCircle(markerX, markerY, 7f, marker)
                 bitmap.asImageBitmap()
             } catch (error: Exception) {
                 bitmap.recycle()
@@ -113,12 +98,13 @@ internal class OsmPreview(private val cache: File) {
             }
         }
         if (SystemClock.elapsedRealtime() < retryAt) throw IOException("Map server asked to wait")
-        val response = URL(tile.url).openConnection() as HttpsURLConnection
+        val response = connect(tile.url)
         try {
             response.instanceFollowRedirects = false
             response.connectTimeout = 8_000
             response.readTimeout = 8_000
-            response.setRequestProperty("User-Agent", "Munassiq Android")
+            response.setRequestProperty("User-Agent",
+                "Munassiq-Android/${org.munassiq.app.BuildConfig.VERSION_NAME} (+https://github.com/Hjjar-AI/Munassiq/issues)")
             if (!previous?.etag.isNullOrEmpty()) response.setRequestProperty("If-None-Match", previous?.etag)
             if (!previous?.lastModified.isNullOrEmpty()) response.setRequestProperty("If-Modified-Since", previous?.lastModified)
             val status = response.responseCode

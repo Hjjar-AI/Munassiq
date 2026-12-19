@@ -10,16 +10,23 @@ api=$(device shell getprop ro.build.version.sdk | tr -d '\r')
 package=org.munassiq.app.telegram.demo
 apk=android/app/build/outputs/apk/telegramDemo/debug/app-telegram-demo-debug.apk
 test_apk=android/app/build/outputs/apk/androidTest/telegramDemo/debug/app-telegram-demo-debug-androidTest.apk
+live_package=org.munassiq.app.telegram.preview
+live_apk=android/app/build/outputs/apk/telegramLive/debug/app-telegram-live-debug.apk
+live_test_apk=android/app/build/outputs/apk/androidTest/telegramLive/debug/app-telegram-live-debug-androidTest.apk
 cases=(
   org.munassiq.app.telegram.DemoDeviceTest#offlineCatalogAndHandoff
   org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
   org.munassiq.app.telegram.WorkspaceFileTest#failedCommitPreservesDraftAfterRestart
   org.munassiq.app.telegram.WorkspaceFileTest#legacyBackupTakesPrecedenceOverAnUnfinishedWrite
 )
+live_cases=(
+  org.munassiq.app.telegram.LiveFixturesTest#ownerVerificationPersistsInSealedWorkspaceAndResetRemovesIt
+  org.munassiq.app.telegram.LiveFixturesTest#tileResponseIsCachedWithinItsFreshnessWindow
+)
 selected=$(IFS=,; printf '%s' "${cases[*]}")
-printf '%s\n' "${#cases[@]}" > "$out/expected-tests.txt"
-printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nCase %s\n' \
-  "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" > "$out/source.txt"
+printf '%s\n' "$((${#cases[@]} + ${#live_cases[@]}))" > "$out/expected-tests.txt"
+printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nDemo cases %s\nLive cases %s\n' \
+  "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" "${live_cases[*]}" > "$out/source.txt"
 [[ "$api" == "$EXPECTED_API" ]]
 
 capture() {
@@ -35,8 +42,9 @@ finish_evidence() {
 }
 trap finish_evidence EXIT
 
-sha256sum "$apk" "$test_apk" > "$out/SHA256SUMS"
+sha256sum "$apk" "$test_apk" "$live_apk" "$live_test_apk" > "$out/SHA256SUMS"
 python3 -B .github/scripts/android-artifact.py inspect telegramDemo "$apk" > "$out/apk.json"
+python3 -B .github/scripts/android-artifact.py inspect telegramLive "$live_apk" preview > "$out/live-apk.json"
 
 run_setup_command() {
   local attempt output status
@@ -112,20 +120,30 @@ prepare_offline() {
   return 1
 }
 prepare_offline
+run_suite() {
+  local target=$1 log=$2 case selectors runner
+  shift 2
+  selectors=$(IFS=,; printf '%s' "$*")
+  runner=$(device shell pm list instrumentation | tr -d '\r' | awk -v target="(target=$target)" '
+    $2 == target && $1 ~ /\/androidx.test.runner.AndroidJUnitRunner$/ {
+      sub(/^instrumentation:/, "", $1); print $1
+    }')
+  [[ -n "$runner" && "$runner" != *$'\n'* ]]
+  device shell am instrument -w -r -e class "$selectors" "$runner" |
+    tee "$log"
+  for case in "$@"; do grep -Fq "INSTRUMENTATION_STATUS: test=${case##*#}" "$log"; done
+  grep -q 'INSTRUMENTATION_CODE: -1' "$log"
+  grep -Fq "OK ($# tests)" "$log"
+  if grep -Eq 'FAILURES|INSTRUMENTATION_STATUS_CODE: -[1234]' "$log"; then return 1; fi
+  test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$log")" -eq "$#"
+}
+device install "$live_apk"
+device install -t "$live_test_apk"
+run_suite "$live_package" "$out/live-instrumentation.txt" "${live_cases[@]}"
 device install "$apk"
 device install -t "$test_apk"
 device shell pm path "$package" > "$out/installation.txt"
-device shell am instrument -w -r -e class "$selected" "$package.test/androidx.test.runner.AndroidJUnitRunner" |
-  tee "$out/instrumentation.txt"
-for case in "${cases[@]}"; do
-  grep -Fq "INSTRUMENTATION_STATUS: test=${case##*#}" "$out/instrumentation.txt"
-done
-grep -q 'INSTRUMENTATION_CODE: -1' "$out/instrumentation.txt"
-grep -Fq "OK (${#cases[@]} tests)" "$out/instrumentation.txt"
-if grep -Eq 'FAILURES|INSTRUMENTATION_STATUS_CODE: -[1234]' "$out/instrumentation.txt"; then
-  exit 1
-fi
-test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$out/instrumentation.txt")" -eq "${#cases[@]}"
+run_suite "$package" "$out/instrumentation.txt" "${cases[@]}"
 device shell am start -W -n "$package/org.munassiq.app.telegram.TelegramActivity"
 package_process() {
   device shell ps | tr -d '\r' | awk -v package="$package" '$NF == package {print; found=1} END {exit !found}'

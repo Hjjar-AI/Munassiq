@@ -59,7 +59,18 @@ Backend edition behavior changes worth testing:
 - New bilingual keys: optional, close, clear_search, get_started, no_results_hint,
   empty_registrations, empty_mine, signin_to_view, guest_title, guest_hint,
   show_password, hide_password, terms_title, privacy_title, *_section titles,
-  related_events, map_tools, selected_place. The Telegram screens were not redesigned.
+  related_events, map_tools, selected_place.
+
+## Telegram pilot UI
+
+The Telegram pilot shares native date and time pickers, cards, field and search
+controls, status components, and design tokens with the backend edition. The
+Telegram navigation, catalog, listing editor, rota, and access flows are split
+by workflow. Arabic Telegram screens use bundled Noto Sans Arabic, with Western
+digits and left-to-right technical input. The default palette remains teal and
+sage. Settings offers Android dynamic colour, additional Hijri dates, and theme
+controls. Verify typography, contrast, TalkBack, RTL and startup in the API 24
+and 35 acceptance run.
 
 ## Verification limits
 

@@ -31,7 +31,7 @@ the source-only Git hook in an individual checkout, run
 | --- | --- |
 | 01 Repository | Source integrity, APK inspection regression tests, workflow policy and actionlint |
 | 02 Android | Compile, Telegram JVM checks, both together (review), Android lint or debug APK previews |
-| 03 Offline demo | API 24 and 35 AOSP emulator results and screenshots |
+| 03 Telegram on Android | API 24 and 35 offline demo and Live fixture results |
 | 04 Dependencies | Resolved variant, KSP, and settings/project buildscript Maven coordinates and OSV findings |
 | 05 History | Redacted finding count for repository history |
 | 06 Security | Android and Actions CodeQL where the repository has access |
@@ -64,11 +64,16 @@ For **preview**, choose `preview_edition`. It defaults to `telegramDemo`.
 Choose `telegramLive`, `backendLive`, or `all` for the other previews. The
 installable artifact contains APKs with verified debug signatures, their checksums,
 and receipts with certificate fingerprints. Open the artifact linked from the
-job summary, extract it, and install the selected debug APK. Workflow 08 uses the
-filename `munassiq-unsigned.apk` for inspection.
+job summary, extract it, and install the selected debug APK. Telegram Live previews
+use `org.munassiq.app.telegram.preview`, a separate app label, and a private
+workspace distinct from the signed Live app. Use debug previews with disposable
+groups. Use workflow 07 for a real catalog. Workflow 08 uses the filename
+`munassiq-unsigned.apk` for inspection.
 
-The emulator workflow builds its demo and test APKs once, then runs API 24 and
-35 in sequence on the same runner. Each emulator uses two virtual CPUs and 2 GiB
+The emulator workflow builds the two Telegram debug APKs and their test APKs
+once, then runs API 24 and 35 in sequence on the same runner. The Live suite
+uses offline fixtures for Keystore-backed recovery, reset, and map cache reuse.
+Each emulator uses two virtual CPUs and 2 GiB
 of guest RAM. If one API fails, the workflow still attempts the other and records
 their evidence separately. Gradle user-home state uses GitHub's cache and emulator
 images have separate cache entries by API. Default-branch runs can save and other

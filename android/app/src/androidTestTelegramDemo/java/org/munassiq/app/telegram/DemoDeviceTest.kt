@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -40,14 +41,15 @@ class DemoDeviceTest {
         }
         app.onNode(catalog).performScrollToNode(hasText(title))
         app.onNodeWithText(title).assertIsDisplayed()
-        app.onNodeWithText(app.activity.getString(R.string.tg_demo_controls)).performClick()
+        app.onNodeWithText(app.activity.getString(R.string.tg_demo_badge)).performClick()
         app.onNodeWithText(app.activity.getString(R.string.tg_demo_advance)).performScrollTo().performClick()
         app.waitUntil(10_000) {
             app.onAllNodesWithText(app.activity.getString(R.string.tg_demo_applied)).fetchSemanticsNodes().isNotEmpty()
         }
         app.onNodeWithText(app.activity.getString(R.string.tg_demo_applied)).performScrollTo().assertIsDisplayed()
 
-        app.onNodeWithText(app.activity.getString(R.string.settings)).performClick()
+        app.onNodeWithContentDescription(app.activity.getString(R.string.back)).performClick()
+        app.onNodeWithContentDescription(app.activity.getString(R.string.settings)).performClick()
         app.onNodeWithText("English").performScrollTo().performClick()
         app.waitUntil(10_000) { app.activity.resources.configuration.locales[0].language == "en" }
         app.onNodeWithText("Language").assertIsDisplayed()

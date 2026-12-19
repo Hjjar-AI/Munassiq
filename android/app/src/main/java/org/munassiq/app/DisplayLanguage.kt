@@ -16,8 +16,8 @@ internal fun displayLanguage(choice: String?): String = when (choice) {
 internal fun Context.displayLanguage(): String =
     displayLanguage(getSharedPreferences("display", Context.MODE_PRIVATE).getString("language", null))
 
-internal fun Context.withDisplayLanguage(): Context {
-    val locale = Locale.forLanguageTag(displayLanguage())
+internal fun Context.withDisplayLanguage(westernDigits: Boolean = false): Context {
+    val locale = Locale.forLanguageTag(displayLanguage() + if (westernDigits) "-u-nu-latn" else "")
     val configuration = Configuration(resources.configuration).apply { setLocale(locale) }
     return createConfigurationContext(configuration)
 }

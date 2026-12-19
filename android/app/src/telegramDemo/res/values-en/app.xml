@@ -13,4 +13,7 @@
     <string name="demo_meeting_room_title">Demo Meeting Room</string>
     <string name="demo_meeting_room_description">See room details and contact information.</string>
     <string name="demo_meeting_room_place">Cultural Centre</string>
+    <string name="demo_previous_workshop">Previous workshop</string>
+    <string name="demo_long_workshop">Community Care Lab · An extended workshop on planning peer support across neighbourhoods</string>
+    <string name="demo_learning">Community learning</string>
 </resources>

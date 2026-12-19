@@ -1,5 +1,5 @@
-name: Verify the offline demo on one Android version
-description: Run the prebuilt demo and save evidence for the selected AOSP image
+name: Verify Telegram on one Android version
+description: Run the prebuilt demo and offline live fixtures on the selected AOSP image
 inputs:
   api:
     description: Android API level of the x86_64 AOSP image
@@ -17,7 +17,7 @@ runs:
       with:
         path: ${{ steps.sdk.outputs.path }}/system-images/android-${{ inputs.api }}/default/x86_64
         key: munassiq-system-image-v1-${{ runner.arch }}-${{ inputs.api }}-default
-    - name: Boot and verify the demo
+    - name: Boot and verify Telegram
       id: verify
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
@@ -65,11 +65,11 @@ runs:
           if [[ "$IMAGE_CACHE_HIT" == true ]]; then image_cache='hit'; fi
         fi
         {
-          printf '### Offline demo on API %s\n\n' "$API_LEVEL"
+          printf '### Telegram demo and offline live fixtures on API %s\n\n' "$API_LEVEL"
           printf -- '- The emulator check reported **%s**.\n' "$RESULT"
           printf -- '- The AOSP image cache reported **%s**.\n' "$image_cache"
           if [[ -f "$out/instrumentation.txt" && -f "$out/expected-tests.txt" ]]; then
-            passed=$(awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {passed++} END {print passed+0}' "$out/instrumentation.txt")
+            passed=$(awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {passed++} END {print passed+0}' "$out/"*instrumentation.txt)
             printf -- '- Passed %s of %s instrumentation tests.\n' "$passed" "$(< "$out/expected-tests.txt")"
           else
             printf -- '- Instrumentation results unavailable.\n'

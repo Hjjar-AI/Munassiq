@@ -12,66 +12,99 @@ internal const val workspaceLimit = 48 * 1024 * 1024
 internal fun json(vararg entries: Pair<String, Any?>): JSONObject =
     JSONObject().apply { entries.forEach { (key, value) -> put(key, value ?: JSONObject.NULL) } }
 internal fun <T> JSONArray.values(read: (JSONObject) -> T): List<T> = List(length()) { read(getJSONObject(it)) }
+internal fun JSONArray.strings(): List<String> = List(length(), ::getString)
 internal fun JSONObject.optional(key: String) = if (isNull(key)) null else getString(key)
 
 internal fun Listing.encode() = json(
     "id" to id, "kind" to kind.name, "title" to title, "description" to description,
     "location" to location, "start" to start?.toString(), "end" to end?.toString(), "contact" to contact,
     "map_pin" to mapPin?.let { json("latitude" to it.latitude, "longitude" to it.longitude) }
-)
+).apply {
+    if (categoryIds.isNotEmpty()) put("categories", JSONArray(categoryIds.sorted()))
+    if (contacts.isNotEmpty()) put("contacts", JSONArray(contacts))
+    for ((name, value) in listOf(
+        "service_type" to serviceType?.name, "service_note" to serviceTypeNote, "price" to price,
+        "currency" to currency, "speaker" to speaker, "topic" to topic, "online" to online,
+        "registration" to registration, "pdf" to pdf
+    )) if (!value.isNullOrEmpty()) put(name, value)
+    hours?.let { working ->
+        put("hours", json("zone" to working.zone, "weekly" to JSONObject(working.weekly.map { (day, windows) ->
+            day.name to JSONArray(windows.map { json("start" to it.start, "end" to it.end) })
+        }.toMap())))
+    }
+}
 internal fun listing(value: JSONObject) = Listing(
     value.getString("id"), ListingKind.valueOf(value.getString("kind")), value.getString("title"),
     value.getString("description"), value.getString("location"), value.optional("start")?.let(Instant::parse),
     value.optional("end")?.let(Instant::parse), value.getString("contact"),
     if (value.isNull("map_pin")) null else value.getJSONObject("map_pin").let {
         MapPin(it.getDouble("latitude"), it.getDouble("longitude"))
-    }
+    },
+    categoryIds = value.optJSONArray("categories")?.strings()?.toSet().orEmpty(),
+    contacts = value.optJSONArray("contacts")?.strings().orEmpty(),
+    serviceType = value.optional("service_type")?.let(ServiceType::valueOf),
+    serviceTypeNote = value.optString("service_note"),
+    hours = value.optJSONObject("hours")?.let { hours ->
+        val weekly = hours.getJSONObject("weekly")
+        ServiceHours(hours.getString("zone"), weekly.keys().asSequence().associate { key ->
+            DayOfWeek.valueOf(key) to weekly.getJSONArray(key).values { HoursWindow(it.getInt("start"), it.getInt("end")) }
+        })
+    },
+    price = value.optString("price"), currency = value.optString("currency"),
+    speaker = value.optString("speaker"), topic = value.optString("topic"), online = value.optString("online"),
+    registration = value.optString("registration"), pdf = value.optString("pdf")
 )
 
 internal fun Editor.encode() = json("id" to id, "name" to name)
 internal fun editor(value: JSONObject) = Editor(value.getString("id"), value.getString("name"))
-private fun Slot.encode() = json("editor" to editor, "start" to start, "end" to end)
-private fun slot(value: JSONObject) = Slot(value.getString("editor"), value.getInt("start"), value.getInt("end"))
+private fun Category.encode() = json("id" to id, "name" to name)
+private fun category(value: JSONObject) = Category(value.getString("id"), value.getString("name"))
+private fun Slot.encode(unit: Int) = json("editor" to editor, "start" to start / unit, "end" to end / unit)
+private fun slot(value: JSONObject, unit: Int): Slot {
+    val start = value.getInt("start")
+    val end = value.getInt("end")
+    requireCatalog(start in 0 until minutesPerDay / unit && end in 1..minutesPerDay / unit, Problem.INVALID)
+    return Slot(value.getString("editor"), start * unit, end * unit)
+}
 
-internal fun Rota.encode(): JSONObject {
-    val weeklyEntries = weekly.map { (day, slots) -> day.name to JSONArray(slots.map(Slot::encode)) }
-    val overrideEntries = overrides.map { (date, slots) -> date.toString() to JSONArray(slots.map(Slot::encode)) }
+internal fun Rota.encode(unit: Int = 1): JSONObject {
+    val weeklyEntries = weekly.map { (day, slots) -> day.name to JSONArray(slots.map { it.encode(unit) }) }
+    val overrideEntries = overrides.map { (date, slots) -> date.toString() to JSONArray(slots.map { it.encode(unit) }) }
     return json("weekly" to JSONObject(weeklyEntries.toMap()), "overrides" to JSONObject(overrideEntries.toMap()))
 }
 
-internal fun rota(value: JSONObject): Rota {
+internal fun rota(value: JSONObject, unit: Int = 1): Rota {
     val weekly = value.getJSONObject("weekly")
     val overrides = value.getJSONObject("overrides")
     return Rota(
-        weekly.keys().asSequence().associate { DayOfWeek.valueOf(it) to weekly.getJSONArray(it).values(::slot) },
-        overrides.keys().asSequence().associate { LocalDate.parse(it) to overrides.getJSONArray(it).values(::slot) }
+        weekly.keys().asSequence().associate { key -> DayOfWeek.valueOf(key) to weekly.getJSONArray(key).values { slot(it, unit) } },
+        overrides.keys().asSequence().associate { key -> LocalDate.parse(key) to overrides.getJSONArray(key).values { slot(it, unit) } }
     )
 }
 
 internal fun Snapshot.encode() = json(
     // Older writers reject snapshots that contain fields they cannot preserve.
-    "schema" to when {
-        ownerRecoveryHash != null -> 3
-        listings.any { it.mapPin != null } -> 2
-        else -> 1
-    },
+    "schema" to schema,
     "project" to project, "id" to id, "parent" to parent, "sequence" to sequence,
     "published" to published.toString(), "listings" to JSONArray(listings.map(Listing::encode)),
-    "editors" to JSONArray(editors.map(Editor::encode)), "rota" to rota.encode()
+    "editors" to JSONArray(editors.map(Editor::encode)), "rota" to rota.encode(if (schema == 4) 1 else 60)
 ).apply {
     ownerRecoveryHash?.let { put("owner_recovery", it) }
+    if (categories.isNotEmpty()) put("categories", JSONArray(categories.map(Category::encode)))
 }
 internal fun snapshot(value: JSONObject): Snapshot {
     val schema = value.getInt("schema")
-    requireCatalog(schema in 1..3, Problem.INVALID)
+    requireCatalog(schema <= catalogSchema, Problem.OUTDATED)
+    requireCatalog(schema > 0, Problem.INVALID)
     return Snapshot(
         value.getString("project"), value.getString("id"), value.optional("parent"), value.getLong("sequence"),
         Instant.parse(value.getString("published")), value.getJSONArray("listings").values(::listing),
-        value.getJSONArray("editors").values(::editor), rota(value.getJSONObject("rota")),
-        value.optional("owner_recovery")
+        value.getJSONArray("editors").values(::editor), rota(value.getJSONObject("rota"), if (schema == 4) 1 else 60),
+        value.optional("owner_recovery"), value.optJSONArray("categories")?.values(::category).orEmpty(), schema
     ).also {
         requireCatalog(schema >= 2 || it.listings.none { listing -> listing.mapPin != null }, Problem.INVALID)
-        requireCatalog((schema == 3) == (it.ownerRecoveryHash != null), Problem.INVALID)
+        requireCatalog(schema >= 3 || it.ownerRecoveryHash == null, Problem.INVALID)
+        requireCatalog(it.schema == schema && (schema != 3 || it.ownerRecoveryHash != null), Problem.INVALID)
         it.validate()
     }
 }
@@ -79,12 +112,58 @@ internal fun snapshot(value: JSONObject): Snapshot {
 internal fun Connection.encode() = json("schema" to 1, "project" to project, "group" to group,
     "token" to token, "key" to key, "actor" to actor)
 internal fun connection(value: JSONObject): Connection {
-    requireCatalog(value.getInt("schema") == 1, Problem.INVALID)
+    val schema = value.getInt("schema")
+    requireCatalog(schema <= 1, Problem.OUTDATED)
+    requireCatalog(schema == 1, Problem.INVALID)
     return Connection(value.getString("project"), value.getString("token"), value.getLong("group"),
         value.getString("key"), value.optional("actor"))
 }
 internal fun Document.encode() = json("id" to id, "file" to file)
 internal fun document(value: JSONObject) = Document(value.getString("id"), value.getString("file"))
+private fun Pointer.encode() = json("message" to message, "current" to current.encode(), "previous" to previous?.encode())
+private fun pointer(value: JSONObject) = Pointer(value.getLong("message"), document(value.getJSONObject("current")),
+    value.optJSONObject("previous")?.let(::document))
+
+internal fun Snapshot.portableJson() = json(
+    "format" to "munassiq-catalog", "version" to 1,
+    "listings" to JSONArray(listings.map(Listing::encode)), "editors" to JSONArray(editors.map(Editor::encode)),
+    "rota" to rota.encode(), "categories" to JSONArray(categories.map(Category::encode))
+).toString(2)
+
+internal fun portableCatalog(bytes: ByteArray): CatalogContents {
+    val value = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
+    requireCatalog(value.getString("format") == "munassiq-catalog", Problem.FILE)
+    val version = value.getInt("version")
+    requireCatalog(version <= 1, Problem.OUTDATED)
+    requireCatalog(version == 1, Problem.FILE)
+    val result = CatalogContents(
+        value.getJSONArray("listings").values(::listing), value.getJSONArray("editors").values(::editor),
+        rota(value.getJSONObject("rota")), value.getJSONArray("categories").values(::category)
+    )
+    Snapshot("import", published = Instant.EPOCH, listings = result.listings, editors = result.editors,
+        rota = result.rota, categories = result.categories).validate()
+    return result
+}
+
+internal fun Snapshot.listingsCsv(): String = buildString {
+    val names = categories.associate { it.id to it.name }
+    fun row(values: List<String>) = append(values.joinToString(",") { value ->
+        val first = value.trimStart().firstOrNull()
+        val safe = if (first in listOf('=', '+', '-', '@') || value.firstOrNull() in listOf('\t', '\r', '\n')) "'$value" else value
+        "\"" + safe.replace("\"", "\"\"") + "\""
+    }).append("\r\n")
+    append('\uFEFF')
+    row(listOf("id", "kind", "title", "description", "location", "start_utc", "end_utc", "contacts",
+        "latitude", "longitude", "categories", "service_type", "service_note", "hours", "price", "currency",
+        "speaker", "topic", "online", "registration", "pdf"))
+    listings.forEach {
+        row(listOf(it.id, it.kind.name, it.title, it.description, it.location, it.start?.toString().orEmpty(),
+            it.end?.toString().orEmpty(), it.contactLinks.joinToString(" | "), it.mapPin?.latitudeText.orEmpty(),
+            it.mapPin?.longitudeText.orEmpty(), it.categoryIds.mapNotNull(names::get).joinToString(" | "),
+            it.serviceType?.name.orEmpty(), it.serviceTypeNote, it.encode().optJSONObject("hours")?.toString().orEmpty(),
+            it.price, it.currency, it.speaker, it.topic, it.online, it.registration, it.pdf))
+    }
+}
 
 internal fun Workspace.encode(): JSONObject {
     val draftEntries = drafts.mapValues { (_, draft) -> json("base" to draft.base,
@@ -92,9 +171,15 @@ internal fun Workspace.encode(): JSONObject {
     }
     return json("schema" to 1, "connection" to connection?.encode(), "published" to published?.encode(),
         "refreshed" to refreshed?.toString(), "drafts" to JSONObject(draftEntries),
-        "attempt" to attempt?.let { json("base" to it.base, "snapshot" to it.snapshot.encode(), "actor" to it.actor) },
+        "attempt" to attempt?.let { json("base" to it.base, "snapshot" to it.snapshot.encode(), "actor" to it.actor,
+            "commit_started" to it.commitStarted,
+            "repair" to it.repair?.let { repair -> json("expected" to repair.expected?.encode(), "previous" to repair.previous.encode()) }) },
         "published_file" to publishedFile,
-        "owner_recovery" to ownerRecovery?.let { json("secret" to it.secret, "saved" to it.saved) })
+        "owner_recovery" to ownerRecovery?.let { json("secret" to it.secret, "verified" to it.verified) },
+        "verified_pointer" to verifiedPointer?.encode(), "imported_rota" to importedRota?.encode(),
+        "move" to move?.let { json("connection" to it.destination.encode(), "candidate" to it.candidate.encode(),
+            "proposed_rota" to it.proposedRota.encode()) },
+        "bookmarks" to JSONArray(bookmarks.sorted()), "invite_exported" to inviteExported)
 }
 
 internal fun workspace(value: JSONObject): Workspace {
@@ -110,10 +195,21 @@ internal fun workspace(value: JSONObject): Workspace {
             }.toMap())
         },
         value.optJSONObject("attempt")?.let {
-            Attempt(it.optional("base"), snapshot(it.getJSONObject("snapshot")), it.optional("actor"))
+            Attempt(it.optional("base"), snapshot(it.getJSONObject("snapshot")), it.optional("actor"),
+                it.optJSONObject("repair")?.let { repair ->
+                    PinRepair(repair.optJSONObject("expected")?.let(::pointer), document(repair.getJSONObject("previous")))
+                }, it.optBoolean("commit_started", true))
         },
         value.optional("published_file"),
-        value.optJSONObject("owner_recovery")?.let { OwnerRecovery(it.getString("secret"), it.getBoolean("saved")) }
+        value.optJSONObject("owner_recovery")?.let { OwnerRecovery(it.getString("secret"), it.optBoolean("verified")) },
+        value.optJSONObject("verified_pointer")?.let(::pointer),
+        value.optJSONObject("move")?.let {
+            CatalogMove(connection(it.getJSONObject("connection")), snapshot(it.getJSONObject("candidate")),
+                rota(it.getJSONObject("proposed_rota")))
+        },
+        value.optJSONObject("imported_rota")?.let(::rota),
+        value.optJSONArray("bookmarks")?.strings()?.toSet().orEmpty(),
+        value.optBoolean("invite_exported")
     )
 }
 
@@ -136,6 +232,11 @@ internal interface TelegramMode {
     suspend fun importInvite(bytes: ByteArray, password: String)
     suspend fun exportInvite(actor: String?, password: String): ByteArray
     suspend fun exportOwnerBackup(password: String): ByteArray = throw CatalogFailure(Problem.ACCESS)
+    suspend fun verifyOwnerBackup(bytes: ByteArray, password: String) { throw CatalogFailure(Problem.ACCESS) }
+    suspend fun discoverGroup(token: String): List<Long> = emptyList()
+    suspend fun importCatalog(token: String, group: String, bytes: ByteArray) { throw CatalogFailure(Problem.ACCESS) }
+    fun trustedTime(): Instant? = session.now()
+    fun updateNotifications() = Unit
     suspend fun mapPreview(pin: MapPin): ImageBitmap? = null
     fun demoAction(action: DemoAction) = Unit
     fun demoEnrollment() = Unit

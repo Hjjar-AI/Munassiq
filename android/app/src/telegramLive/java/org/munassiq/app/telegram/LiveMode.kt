@@ -3,20 +3,26 @@ package org.munassiq.app.telegram
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
+import java.io.File
 import org.json.JSONObject
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.time.Instant
 import java.util.UUID
 import javax.crypto.Cipher
+import javax.crypto.AEADBadTagException
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.io.encoding.Base64
 
-internal fun createTelegramMode(context: Context): TelegramMode = LiveMode(context)
+private val modeLock = Any()
+private var liveMode: LiveMode? = null
+internal fun createTelegramMode(context: Context): TelegramMode = synchronized(modeLock) {
+    liveMode ?: LiveMode(context.applicationContext).also { liveMode = it }
+}
 
 private const val workspaceName = "catalog-workspace"
 private const val tileDirectory = "osm-listing-tiles-v1"
@@ -26,12 +32,14 @@ private const val ownerBackupFormat = "munassiq-telegram-owner-backup-1"
 
 // Confirm workspace removal before deleting the key needed to read it.
 internal suspend fun resetTelegramLocalData(context: Context) {
-    OsmPreview.clearCache(context.cacheDir.resolve(tileDirectory))
+    cancelTelegramNotifications(context)
     WorkspaceFile(context.filesDir.resolve(workspaceName)).reset()
+    synchronized(modeLock) { liveMode = null }
     KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(localKeyAlias)
+    OsmPreview.clearCache(context.cacheDir.resolve(tileDirectory))
 }
-internal fun encodeSecret(value: ByteArray): String = Base64.encodeToString(value, Base64.NO_WRAP)
-internal fun decodeSecret(value: String): ByteArray = Base64.decode(value, Base64.NO_WRAP)
+internal fun encodeSecret(value: ByteArray): String = Base64.encode(value)
+internal fun decodeSecret(value: String): ByteArray = Base64.decode(value)
 
 internal object SealedCatalog {
     private val random = SecureRandom()
@@ -74,13 +82,10 @@ internal object SealedCatalog {
     }
 }
 
-private class LiveMode(context: Context) : TelegramMode {
+private class LiveMode(private val context: Context) : TelegramMode {
     override val demo = false
-    private val alias = localKeyAlias
     private val workspaceFile = context.filesDir.resolve(workspaceName)
-    private val store = WorkspaceFile(workspaceFile,
-        seal = { SealedCatalog.encrypt(localKey(true), alias, it) },
-        open = { SealedCatalog.decrypt(localKey(false), alias, it) })
+    private val store = sealedWorkspace(workspaceFile, localKeyAlias)
     private val maps = OsmPreview(context.cacheDir.resolve(tileDirectory))
 
     private val transport = TelegramTransport()
@@ -88,46 +93,65 @@ private class LiveMode(context: Context) : TelegramMode {
         transport.estimatedTime() ?: Instant.now()
     }
 
-    private fun localKey(create: Boolean): SecretKey {
-        val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val present = keystore.getKey(alias, null) as? SecretKey
-        if (present != null) return present
-        requireCatalog(create && !workspaceFile.exists(), Problem.INVALID)
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
-            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build())
-        }.generateKey()
-    }
-
     override suspend fun mapPreview(pin: MapPin) = maps.render(pin)
 
-    override suspend fun create(token: String, group: String) {
-        val id = group.trim().toLongOrNull() ?: throw CatalogFailure(Problem.INPUT)
-        val connection = Connection(UUID.randomUUID().toString(), token.trim(), id,
+    override fun trustedTime() = transport.estimatedTime()
+
+    override fun updateNotifications() {
+        syncTelegramNotifications(context, session.state)
+    }
+
+    override suspend fun discoverGroup(token: String) = transport.discoverGroups(token.trim())
+
+    private fun destination(token: String, group: String): Connection {
+        val id = group.trim().toLongOrNull() ?: throw CatalogFailure(Problem.GROUP)
+        val candidate = Connection(UUID.randomUUID().toString(), token.trim(), id,
             encodeSecret(SealedCatalog.randomBytes(32)), ownerId)
-        TelegramTransport.validateConnection(connection)
-        session.bootstrap(connection)
+        transport.checkSetup(candidate)
+        return candidate
+    }
+
+    override suspend fun create(token: String, group: String) = session.bootstrap(destination(token, group))
+
+    override suspend fun importCatalog(token: String, group: String, bytes: ByteArray) {
+        val contents = portableCatalog(bytes)
+        session.beginMove(destination(token, group), contents)
     }
 
     override suspend fun importInvite(bytes: ByteArray, password: String) {
+        val (selected, secret) = openInviteFile(bytes, password)
+        if (secret == null) session.join(selected) else session.restoreOwner(selected, secret)
+    }
+
+    override suspend fun verifyOwnerBackup(bytes: ByteArray, password: String) {
+        val (selected, secret) = openInviteFile(bytes, password)
+        session.verifyOwnerBackup(selected, secret ?: throw CatalogFailure(Problem.FILE))
+    }
+
+    private fun openInviteFile(bytes: ByteArray, password: String): Pair<Connection, String?> {
         val envelope = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
         val format = envelope.getString("format")
-        requireCatalog(format == inviteFormat || format == ownerBackupFormat, Problem.INVALID)
+        if (listOf(inviteFormat, ownerBackupFormat).any { supported ->
+                val prefix = supported.dropLast(1)
+                format.startsWith(prefix) && (format.removePrefix(prefix).toIntOrNull() ?: 0) > 1
+            }) throw CatalogFailure(Problem.OUTDATED)
+        requireCatalog(format == inviteFormat || format == ownerBackupFormat, Problem.FILE)
         val salt = decodeSecret(envelope.getString("salt"))
-        val data = SealedCatalog.decrypt(SealedCatalog.inviteKey(password, salt),
-            format, decodeSecret(envelope.getString("data")))
+        val encrypted = decodeSecret(envelope.getString("data"))
+        requireCatalog(salt.size == 16 && encrypted.size >= 28, Problem.FILE)
+        val data = try {
+            SealedCatalog.decrypt(SealedCatalog.inviteKey(password, salt), format, encrypted)
+        } catch (_: AEADBadTagException) {
+            throw CatalogFailure(Problem.PASSWORD)
+        }
         try {
             val payload = JSONObject(data.decodeToString(throwOnInvalidSequence = true))
             val selected = connection(if (format == inviteFormat) payload else payload.getJSONObject("connection"))
             TelegramTransport.validateConnection(selected)
-            if (format == inviteFormat) {
-                session.join(selected)
-            } else {
-                val secret = payload.getString("recovery")
-                requireCatalog(decodeSecret(secret).size == 32, Problem.INVALID)
-                session.restoreOwner(selected, secret)
-            }
+            val secret = if (format == ownerBackupFormat) payload.getString("recovery").also {
+                requireCatalog(decodeSecret(it).size == 32, Problem.FILE)
+            } else null
+            return selected to secret
         } finally {
             data.fill(0)
         }
@@ -156,4 +180,21 @@ private class LiveMode(context: Context) : TelegramMode {
             content.fill(0)
         }
     }
+}
+
+internal fun sealedWorkspace(file: File, alias: String): WorkspaceFile {
+    fun localKey(create: Boolean): SecretKey {
+        val keystore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val present = keystore.getKey(alias, null) as? SecretKey
+        if (present != null) return present
+        requireCatalog(create && !file.exists(), Problem.STORAGE)
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build())
+        }.generateKey()
+    }
+    return WorkspaceFile(file,
+        seal = { SealedCatalog.encrypt(localKey(true), alias, it) },
+        open = { SealedCatalog.decrypt(localKey(false), alias, it) })
 }

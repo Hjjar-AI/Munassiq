@@ -29,10 +29,12 @@ class DemoWorkflowTest {
             val pin = MapPin(33.5138, 36.2765)
             val ownerListing = Listing("owner-service", ListingKind.SERVICE, title = "An owner listing", mapPin = pin)
             val original = mode.session.state.published!!
-            val legacy = original.copy(listings = original.listings.map { it.copy(mapPin = null) }).encode()
+            val ordinary = original.copy(listings = original.listings.filterNot(Listing::hasExtendedFields), categories = emptyList(), schemaFloor = 1)
+            val legacy = ordinary.copy(listings = ordinary.listings.map { it.copy(mapPin = null) }).encode()
             assertEquals(1, legacy.getInt("schema"))
             assertTrue(snapshot(legacy).listings.none { it.mapPin != null })
-            assertEquals(2, original.encode().getInt("schema"))
+            assertEquals(2, ordinary.encode().getInt("schema"))
+            assertEquals(4, original.encode().getInt("schema"))
             mode.session.edit(ownerListing.id, ownerListing)
             mode.demoAction(DemoAction.INTERRUPT)
             expect(Problem.UNCERTAIN) { mode.session.publishDraft() }

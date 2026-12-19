@@ -2,32 +2,47 @@ package org.munassiq.app.telegram
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import androidx.core.content.FileProvider
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.munassiq.app.withDisplayLanguage
 import java.time.Instant
+import java.io.File
+
+internal const val telegramInviteMime = "application/vnd.munassiq.invite"
+internal val telegramOperationLock = Mutex()
 
 class TelegramActivity : ComponentActivity() {
     private val model: TelegramModel by viewModels()
 
     override fun attachBaseContext(base: Context) {
-        super.attachBaseContext(base.withDisplayLanguage())
+        super.attachBaseContext(base.withDisplayLanguage(westernDigits = true))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) receiveInvite(intent)
         enableEdgeToEdge()
         setContent {
             TelegramScreen(model) { language ->
@@ -40,6 +55,18 @@ class TelegramActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refreshOnResume()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveInvite(intent)
+    }
+
+    private fun receiveInvite(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "content") {
+            model.invitePassword = ""
+            model.inviteUri = intent.data
+        }
     }
 }
 
@@ -57,6 +84,17 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     private val view = MutableStateFlow(TelegramView())
     internal val state = view.asStateFlow()
     internal fun now() = if (::mode.isInitialized) mode.session.now() else Instant.now()
+    internal fun trustedTime() = if (::mode.isInitialized) mode.trustedTime() else null
+    internal var enrollmentToken by mutableStateOf("")
+    internal var invitePassword by mutableStateOf("")
+    internal var exportPassword by mutableStateOf("")
+    internal var exportConfirmation by mutableStateOf("")
+    internal var verificationPassword by mutableStateOf("")
+    internal var inviteUri by mutableStateOf<Uri?>(null)
+    internal var detectedGroups by mutableStateOf<List<Long>>(emptyList())
+    internal var rotaDraft by mutableStateOf<RotaDraft?>(null)
+    internal fun clearExportPassword() { exportPassword = ""; exportConfirmation = "" }
+    private var lastRefresh: Long? = null
 
     init {
         start()
@@ -66,13 +104,18 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 mode = withContext(Dispatchers.IO) {
-                    if (reset) resetTelegramLocalData(getApplication())
-                    createTelegramMode(getApplication())
+                    telegramOperationLock.withLock {
+                        if (reset) resetTelegramLocalData(getApplication())
+                        createTelegramMode(getApplication())
+                    }
                 }
                 view.value = TelegramView(mode.session.state, mode.demo, busy = false, ready = true)
                 if (mode.session.state.connection != null && !mode.demo) refreshOnResume()
             } catch (error: CancellationException) {
                 throw error
+            } catch (failure: CatalogFailure) {
+                view.value = view.value.copy(busy = false, ready = false,
+                    error = if (failure.problem == Problem.OUTDATED) Problem.OUTDATED else Problem.STORAGE)
             } catch (_: Exception) {
                 view.value = view.value.copy(busy = false, ready = false, error = Problem.STORAGE)
             }
@@ -83,7 +126,15 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     internal fun resetLocalData() {
         val before = view.value
         if (before.busy) return
-        if (before.workspace.connection?.actor == ownerId && before.workspace.ownerRecovery?.saved != true) return
+        if (before.error == Problem.OUTDATED || before.workspace.move != null ||
+            before.workspace.connection?.actor == ownerId && before.workspace.ownerRecovery?.verified != true) return
+        enrollmentToken = ""
+        inviteUri = null
+        invitePassword = ""
+        clearExportPassword()
+        verificationPassword = ""
+        rotaDraft = null
+        lastRefresh = null
         view.value = before.copy(busy = true, ready = false, error = null, simulated = null)
         start(reset = true)
     }
@@ -91,8 +142,35 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     internal suspend fun mapPreview(pin: MapPin) = mode.mapPreview(pin)
 
     internal fun refreshOnResume() {
-        if (::mode.isInitialized && !mode.demo && view.value.workspace.connection != null)
-            execute { session.refresh() }
+        if (::mode.isInitialized && !mode.demo) refresh(automatic = true)
+    }
+
+    internal fun refresh(automatic: Boolean = false) {
+        val before = view.value
+        if (!before.ready || before.busy || before.workspace.connection == null) return
+        val time = SystemClock.elapsedRealtime()
+        if (lastRefresh?.let { time - it < if (automatic) 60_000L else 2_000L } == true) return
+        lastRefresh = time
+        execute { session.refresh() }
+    }
+
+    internal fun dismissError() {
+        view.value = view.value.copy(error = null)
+    }
+
+    internal fun preferencesChanged() {
+        if (!::mode.isInitialized || mode.demo) return
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    telegramOperationLock.withLock { mode.updateNotifications() }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IllegalStateException) {
+                view.value = view.value.copy(error = Problem.STORAGE_WRITE)
+            }
+        }
     }
 
     internal fun execute(after: () -> Unit = {}, action: suspend TelegramMode.() -> Unit) {
@@ -101,7 +179,12 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         view.value = before.copy(busy = true, error = null, simulated = null)
         viewModelScope.launch {
             val result = try {
-                withContext(Dispatchers.IO) { mode.action() }
+                withContext(Dispatchers.IO) {
+                    telegramOperationLock.withLock {
+                        mode.action()
+                        mode.updateNotifications()
+                    }
+                }
                 null
             } catch (error: CancellationException) {
                 throw error
@@ -119,19 +202,83 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun openInvite(uri: Uri, password: String) = execute {
-        val bytes = getApplication<Application>().contentResolver.openInputStream(uri)?.readBounded(32 * 1024)
-            ?: throw CatalogFailure(Problem.INVALID)
-        importInvite(bytes, password)
+    internal fun openInvite(uri: Uri, password: String) = execute(after = { inviteUri = null }) {
+        documentOperation { importInvite(readDocument(uri, 32 * 1024), password) }
     }
 
     internal fun saveInvite(uri: Uri, actor: String?, password: String) = execute {
         val ownerBackup = actor == ownerId
         val bytes = if (ownerBackup) exportOwnerBackup(password) else exportInvite(actor, password)
-        val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-            ?: throw CatalogFailure(Problem.INVALID)
-        output.use { it.write(bytes) }
-        if (ownerBackup) session.markOwnerBackupSaved()
+        writeDocument(uri, bytes)
+        if (!ownerBackup) session.recordInviteExport()
+    }
+
+    internal fun verifyBackup(uri: Uri, password: String) = execute {
+        documentOperation { verifyOwnerBackup(readDocument(uri, 32 * 1024), password) }
+    }
+
+    internal fun discover(token: String) {
+        var groups = emptyList<Long>()
+        execute(after = { detectedGroups = groups }) { groups = discoverGroup(token) }
+    }
+
+    internal fun saveCatalog(uri: Uri, csv: Boolean) = execute {
+        val source = session.exportableCatalog()
+        val content = if (csv) source.listingsCsv() else source.portableJson()
+        writeDocument(uri, content.encodeToByteArray())
+    }
+
+    internal fun openCatalog(uri: Uri, token: String, group: String, after: () -> Unit) = execute(after) {
+        documentOperation { importCatalog(token, group, readDocument(uri, workspaceLimit)) }
+    }
+
+    internal fun shareInvite(name: String, actor: String?, password: String, share: (Uri) -> Unit) {
+        var uri: Uri? = null
+        execute(after = { uri?.let(share) }) {
+            val app = getApplication<Application>()
+            val dir = File(app.cacheDir, "telegram-invites").apply { mkdirs() }
+            val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000
+            dir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.deleteRecursively() }
+            val folder = File(dir, java.util.UUID.randomUUID().toString()).apply { mkdir() }
+            val file = File(folder, name)
+            file.writeBytes(exportInvite(actor, password))
+            uri = FileProvider.getUriForFile(app, "${app.packageName}.invites", file)
+            session.recordInviteExport()
+        }
+    }
+
+    private suspend fun documentOperation(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (failure: CatalogFailure) {
+            if (failure.problem == Problem.INVALID) throw CatalogFailure(Problem.FILE)
+            throw failure
+        } catch (_: org.json.JSONException) {
+            throw CatalogFailure(Problem.FILE)
+        } catch (_: IllegalArgumentException) {
+            throw CatalogFailure(Problem.FILE)
+        }
+    }
+
+    private fun readDocument(uri: Uri, max: Int): ByteArray = try {
+        getApplication<Application>().contentResolver.openInputStream(uri)?.readBounded(max)
+            ?: throw CatalogFailure(Problem.FILE)
+    } catch (_: java.io.IOException) {
+        throw CatalogFailure(Problem.FILE)
+    } catch (_: SecurityException) {
+        throw CatalogFailure(Problem.FILE)
+    }
+
+    private fun writeDocument(uri: Uri, bytes: ByteArray) {
+        try {
+            val output = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                ?: throw CatalogFailure(Problem.FILE)
+            output.use { it.write(bytes) }
+        } catch (_: java.io.IOException) {
+            throw CatalogFailure(Problem.FILE)
+        } catch (_: SecurityException) {
+            throw CatalogFailure(Problem.FILE)
+        }
     }
 
     internal fun simulate(action: DemoAction) = execute(after = { view.value = view.value.copy(simulated = action) }) {

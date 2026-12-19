@@ -455,3 +455,15 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   The delivery run summary links the matching checks.
 - Gradle summaries report duration and task-cache hits. The emulator summaries
   show results, pass counts, image cache status and evidence links per API level.
+
+## Telegram pilot implementation
+
+- Moved owner recovery completion to explicit file verification. Added portable
+  JSON and CSV, replacement catalog import, pin repair, setup diagnostics, safe setup
+  abandonment, invite file sharing, and a separate Live debug package.
+- Added draft-anytime editing, schema 4 for richer listings and half-hour turns,
+  refreshed Arabic and English catalog and admin screens, map controls, bookmarks,
+  and opt-in best-effort local reminders and background new-event alerts.
+- Added host regression tests and offline Live emulator fixtures. Hosted signing,
+  Gradle compilation, Android instrumentation, live Telegram acceptance, signed
+  update installation, and physical-device behavior await their verification runs.

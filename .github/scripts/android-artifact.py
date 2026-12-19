@@ -30,7 +30,7 @@ def digest(path):
         return hashlib.file_digest(file, 'sha256').hexdigest()
 
 
-def identity(path, variant, release=False, expected_code=None):
+def identity(path, variant, release=False, expected_code=None, *, preview=False):
     text = run('aapt2', 'dump', 'badging', path)
     match = re.search(r"^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'", text, re.M)
     if not match:
@@ -39,13 +39,14 @@ def identity(path, variant, release=False, expected_code=None):
     permissions = set(re.findall(r"^uses-permission\S*: name='([^']+)'", text, re.M))
     min_sdk = re.search(r"^(?:minSdkVersion|sdkVersion):'([0-9]+)'$", text, re.M)
     target_sdk = re.search(r"^targetSdkVersion:'([0-9]+)'$", text, re.M)
-    if package != PACKAGES[variant]:
-        raise SystemExit(f'Expected package {PACKAGES[variant]}, found {package}')
+    expected_package = PACKAGES[variant] + ('.preview' if preview and variant == 'telegramLive' else '')
+    if package != expected_package:
+        raise SystemExit(f'Expected package {expected_package}, found {package}')
     if not min_sdk or min_sdk[1] != '24' or not target_sdk or target_sdk[1] != '35':
         raise SystemExit('APK must have minSdk 24 and targetSdk 35')
     if ('android.permission.INTERNET' in permissions) != (variant != 'telegramDemo'):
         raise SystemExit(f'Unexpected INTERNET permission for {variant}')
-    if variant != 'backendLive' and 'android.permission.POST_NOTIFICATIONS' in permissions:
+    if ('android.permission.POST_NOTIFICATIONS' in permissions) != (variant != 'telegramDemo'):
         raise SystemExit(f'Unexpected POST_NOTIFICATIONS permission for {variant}')
     if release and re.search(r'^application-debuggable$', text, re.M):
         raise SystemExit('Release APK is debuggable')
@@ -96,7 +97,7 @@ def write_receipt(apk, receipt):
 
 
 def preview(path, output, variant):
-    values = identity(path, variant)
+    values = identity(path, variant, preview=True)
     certificates = signer_fingerprints(path)
     if len(certificates) != 1:
         raise SystemExit('Preview APK must have one verified signer')
@@ -147,7 +148,10 @@ def main():
     if variant not in PACKAGES:
         raise SystemExit('Variant must be backendLive, telegramLive or telegramDemo')
     if command == 'inspect':
-        print(json.dumps(identity(Path(args[0]), variant, len(args) == 2 and args[1] == 'release')))
+        mode = args[1] if len(args) == 2 else None
+        if mode not in (None, 'release', 'preview'):
+            raise SystemExit('Inspect mode must be release or preview')
+        print(json.dumps(identity(Path(args[0]), variant, mode == 'release', preview=mode == 'preview')))
     elif command == 'preview':
         preview(Path(args[0]), Path(args[1]), variant)
     elif command == 'unsigned':

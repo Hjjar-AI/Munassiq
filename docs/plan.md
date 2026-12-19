@@ -19,9 +19,11 @@ The consolidated target requirements are in [the updated prompt](../original.pro
   the user's rebuild and phone acceptance. The HTML-inspired native design refresh
   also needs light/dark, RTL/LTR, large-font and navigation acceptance (android-design.md).
   Real server connections remain unverified.
-- Verify the hosted Android review and offline-demo workflows, then compare their
-  run times and Gradle cache hits. On a disposable Telegram catalog, verify
-  super-admin backup, local reset and recovery before using the flow on a shared catalog.
+- Verify the hosted Android review and Telegram emulator workflows. For the
+  Telegram pilot, run the disposable smoke and signed-candidate acceptance
+  checklist in [the Telegram guide](telegram.md#pilot-acceptance) before using
+  real data. Measure APK size before trialling R8/resource shrinking. Local
+  Gradle cache and parallelism tuning remain separate from this pilot.
 - Generate final Nginx/IP-SAN HTTPS configuration after the user supplies the static
   IP (service account mhmmd). Tooling/guides exist; Nginx parsing, public deployment,
   real SMTP/FCM and Android TLS still need verification.

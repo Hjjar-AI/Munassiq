@@ -1,49 +1,40 @@
 package org.munassiq.app.telegram
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.munassiq.app.R
+import org.munassiq.app.ui.AppGlyph
 
 @Composable
 internal fun ListingMap(
-    pin: MapPin,
-    demo: Boolean,
-    load: suspend (MapPin) -> ImageBitmap?,
-    open: (String) -> Unit
+    pin: MapPin, demo: Boolean, load: suspend (MapPin) -> ImageBitmap?, open: (String) -> Unit,
+    onDirections: () -> Unit, place: String
 ) {
-    val context = LocalContext.current
     var image by remember(pin) { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(pin) { mutableStateOf(false) }
     var attempt by remember(pin) { mutableIntStateOf(0) }
-    val preview = stringResource(R.string.tg_map_preview)
+    val preview = stringResource(R.string.tg_map_named_preview, place)
     val sample = stringResource(R.string.tg_map_sample)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (demo) {
-            SampleMap(sample)
+            Box(Modifier.clickable(onClick = onDirections)) { SampleMap(preview) }
             Text(sample, style = MaterialTheme.typography.labelSmall)
         } else {
             LaunchedEffect(pin, attempt) {
@@ -56,40 +47,50 @@ internal fun ListingMap(
                     failed = true
                 }
             }
-            val ready = image
-            when {
-                ready != null -> {
-                    Image(ready, contentDescription = preview, modifier = Modifier.fillMaxWidth()
-                        .aspectRatio(2f).clip(MaterialTheme.shapes.medium))
-                    TextButton(onClick = { open("https://www.openstreetmap.org/copyright") }) {
-                        Text("© OpenStreetMap contributors", style = MaterialTheme.typography.labelSmall)
+            Surface(Modifier.fillMaxWidth().aspectRatio(2f), shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainer) {
+                Box(Modifier.fillMaxSize()) {
+                    val ready = image
+                    if (ready != null) {
+                        Box(Modifier.fillMaxSize().clickable(onClick = onDirections)) {
+                            Image(ready, contentDescription = preview, modifier = Modifier.fillMaxSize())
+                            MapMarker(pin)
+                        }
+                    } else Column(Modifier.align(Alignment.Center).semantics { liveRegion = LiveRegionMode.Polite },
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stringResource(if (failed) R.string.tg_map_unavailable else R.string.tg_map_loading))
+                        if (failed) TextButton(onClick = { failed = false; attempt++ }) {
+                            Text(stringResource(R.string.tg_map_retry))
+                        } else CircularProgressIndicator(Modifier.padding(8.dp).size(28.dp))
                     }
-                }
-                failed -> {
-                    Text(stringResource(R.string.tg_map_unavailable))
-                    TextButton(onClick = { failed = false; attempt++ }) {
-                        Text(stringResource(R.string.tg_map_retry))
+                    if (ready != null) Surface(Modifier.align(Alignment.BottomEnd), color = MaterialTheme.colorScheme.surface) {
+                        TextButton(onClick = { open("https://www.openstreetmap.org/copyright") }) {
+                            Text("© OpenStreetMap contributors", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                }
-                else -> {
-                    Text(stringResource(R.string.tg_map_loading))
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             }
         }
-        OutlinedButton(onClick = {
-            if (demo) {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText(preview, pin.link))
-            } else {
-                open(pin.link)
-            }
-        }) { Text(stringResource(if (demo) R.string.tg_map_copy_sample else R.string.tg_map_open)) }
+        OutlinedButton(onClick = onDirections) { Text(stringResource(R.string.tg_directions)) }
     }
 }
 
 @Composable
-private fun SampleMap(description: String) {
+internal fun MapMarker(pin: MapPin) {
+    val viewport = remember(pin) { MapViewport.around(pin) }
+    val color = MaterialTheme.colorScheme.primary
+    val rim = MaterialTheme.colorScheme.surface
+    Canvas(Modifier.fillMaxSize()) {
+        val at = Offset((viewport.x - viewport.left).toFloat() / mapPreviewWidth * size.width,
+            ((viewport.y - viewport.top).toFloat() / mapPreviewHeight * size.height).coerceIn(12.dp.toPx(), size.height - 12.dp.toPx()))
+        drawCircle(rim, 9.dp.toPx(), at)
+        drawCircle(color, 6.dp.toPx(), at)
+        drawLine(color, at, at.copy(y = at.y + 13.dp.toPx()), 3.dp.toPx())
+    }
+}
+
+@Composable
+internal fun SampleMap(description: String) {
     val colors = MaterialTheme.colorScheme
     Canvas(Modifier.fillMaxWidth().aspectRatio(2f).clip(MaterialTheme.shapes.medium)
         .semantics { contentDescription = description }) {

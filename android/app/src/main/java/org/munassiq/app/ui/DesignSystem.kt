@@ -1,6 +1,7 @@
 package org.munassiq.app.ui
 
 import android.app.Activity
+import android.os.Build
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -34,7 +36,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Shared native tokens inspired by the user's local Material You/One UI examples. */
-@Composable fun MunassiqTheme(dark: Boolean, content: @Composable () -> Unit) {
+@Composable fun MunassiqTheme(
+    dark: Boolean, dynamic: Boolean = false, font: FontFamily = FontFamily.SansSerif,
+    compactEnglish: Boolean = false, content: @Composable () -> Unit
+) {
     val colors = if (dark) darkColorScheme(
         primary=Color(0xFF9BD5C5), onPrimary=Color(0xFF00382C),
         primaryContainer=Color(0xFF155142), onPrimaryContainer=Color(0xFFB7F1DF),
@@ -77,8 +82,12 @@ import kotlin.math.sin
         }
     }
     val base=Typography()
-    val sans=FontFamily.SansSerif
-    MaterialTheme(colorScheme=colors,
+    val sans=font
+    val dynamicScheme = if (dynamic && Build.VERSION.SDK_INT >= 31) {
+        val context = LocalContext.current
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else colors
+    MaterialTheme(colorScheme=dynamicScheme,
         shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),
             large=RoundedCornerShape(26.dp),extraLarge=RoundedCornerShape(28.dp)),
         typography=base.copy(
@@ -88,9 +97,9 @@ import kotlin.math.sin
             titleLarge=base.titleLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=32.sp),
             titleMedium=base.titleMedium.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=28.sp),
             titleSmall=base.titleSmall.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=24.sp),
-            bodyLarge=base.bodyLarge.copy(fontFamily=sans,lineHeight=28.sp),
-            bodyMedium=base.bodyMedium.copy(fontFamily=sans,lineHeight=25.sp),
-            bodySmall=base.bodySmall.copy(fontFamily=sans,lineHeight=20.sp),
+            bodyLarge=base.bodyLarge.copy(fontFamily=sans,lineHeight=if (compactEnglish) 24.sp else 28.sp),
+            bodyMedium=base.bodyMedium.copy(fontFamily=sans,lineHeight=if (compactEnglish) 21.sp else 25.sp),
+            bodySmall=base.bodySmall.copy(fontFamily=sans,lineHeight=if (compactEnglish) 18.sp else 20.sp),
             labelLarge=base.labelLarge.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=22.sp),
             labelMedium=base.labelMedium.copy(fontFamily=sans,fontWeight=FontWeight.Medium,lineHeight=20.sp),
             labelSmall=base.labelSmall.copy(fontFamily=sans,lineHeight=18.sp)
@@ -149,6 +158,10 @@ private fun DrawScope.drawGlyph(kind: String, color: Color) {
         "chevron_down" -> { line(6f, 9f, 12f, 15f); line(12f, 15f, 18f, 9f) }
         "close" -> { line(6f, 6f, 18f, 18f); line(18f, 6f, 6f, 18f) }
         "plus" -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
+        "refresh" -> {
+            drawArc(color, 42f, 290f, false, point(5f, 5f), Size(14f * unit, 14f * unit), style = stroke)
+            line(19f, 4f, 19f, 10f); line(13f, 10f, 19f, 10f)
+        }
         "minus" -> line(5f, 12f, 19f, 12f)
         "check" -> { line(5f, 12.5f, 10f, 17.5f); line(10f, 17.5f, 19f, 7f) }
         "search" -> { ring(10.5f, 10.5f, 6.5f); line(15.5f, 15.5f, 20.5f, 20.5f) }

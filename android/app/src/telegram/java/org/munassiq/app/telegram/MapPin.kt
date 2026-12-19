@@ -1,6 +1,8 @@
 package org.munassiq.app.telegram
 
 import java.math.BigDecimal
+import java.net.URI
+import kotlin.math.*
 
 internal data class MapPin(val latitude: Double, val longitude: Double) {
     init {
@@ -21,6 +23,28 @@ internal data class MapPin(val latitude: Double, val longitude: Double) {
             return MapPin(coordinate(latitude), coordinate(longitude))
         }
 
+        fun fromText(value: String): MapPin? {
+            if (value.isBlank()) return null
+            val normalized = value.trim().asciiDigits()
+            val uri = runCatching { URI(normalized) }.getOrNull()
+            if (uri?.scheme == "geo") return pair(uri.schemeSpecificPart.substringBefore('?'))
+            if (uri?.scheme == "https" && uri.host in setOf("www.openstreetmap.org", "openstreetmap.org")) {
+                val query = uri.query.orEmpty().split('&').mapNotNull { item ->
+                    item.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
+                }.toMap()
+                if (query["mlat"] != null && query["mlon"] != null) return fromInput(query.getValue("mlat"), query.getValue("mlon"))
+                val map = uri.fragment.orEmpty().removePrefix("map=").split('/')
+                if (map.size == 3) return fromInput(map[1], map[2])
+            }
+            return pair(normalized)
+        }
+
+        private fun pair(value: String): MapPin {
+            val parts = value.split(',', '،', ';').map(String::trim)
+            requireCatalog(parts.size == 2, Problem.INPUT)
+            return MapPin(coordinate(parts[0]), coordinate(parts[1]))
+        }
+
         private fun coordinate(value: String): Double {
             val normalized = value.trim().map { char ->
                 val digit = Character.digit(char, 10)
@@ -33,6 +57,30 @@ internal data class MapPin(val latitude: Double, val longitude: Double) {
             }.joinToString("")
             requireCatalog(normalized.matches(Regex("[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)")), Problem.INPUT)
             return normalized.toDouble()
+        }
+    }
+}
+
+internal const val mapPreviewWidth = 384
+internal const val mapPreviewHeight = 192
+internal const val mapZoom = 16
+private const val tileWorld = (1 shl mapZoom) * 256
+
+internal data class MapViewport(val left: Int, val top: Int, val x: Double, val y: Double) {
+    fun pin(horizontal: Double, vertical: Double): MapPin {
+        val px = (left + horizontal * mapPreviewWidth).mod(tileWorld.toDouble())
+        val py = (top + vertical * mapPreviewHeight).coerceIn(0.0, tileWorld.toDouble())
+        return MapPin(Math.toDegrees(atan(sinh(PI * (1 - 2 * py / tileWorld)))).coerceIn(-85.05112878, 85.05112878),
+            px * 360 / tileWorld - 180)
+    }
+
+    companion object {
+        fun around(pin: MapPin): MapViewport {
+            val radians = Math.toRadians(pin.latitude)
+            val x = (pin.longitude + 180) * tileWorld / 360
+            val y = (1 - ln(tan(radians) + 1 / cos(radians)) / PI) * tileWorld / 2
+            return MapViewport(floor(x - mapPreviewWidth / 2).toInt(),
+                floor(y - mapPreviewHeight / 2).toInt().coerceIn(0, tileWorld - mapPreviewHeight), x, y)
         }
     }
 }

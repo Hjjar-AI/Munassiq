@@ -1,115 +1,45 @@
 # Munassiq Telegram and offline demo
 
-| APK | Package | Builds with |
+| APK | Package | Build command |
 | --- | --- | --- |
 | Backend Android | `org.munassiq.app` | `bash operations/scripts/build_android.sh --validation` |
-| منسق | `org.munassiq.app.telegram` | `bash operations/scripts/build_android.sh --telegram` |
-| منسق (تجريبي) | `org.munassiq.app.telegram.demo` | `bash operations/scripts/build_android.sh --telegram-demo` |
+| Telegram Live signed delivery | `org.munassiq.app.telegram` | [Workflow 07](git.md#signed-telegram-delivery) |
+| Telegram Live debug preview | `org.munassiq.app.telegram.preview` | `bash operations/scripts/build_android.sh --telegram` |
+| Telegram offline demo | `org.munassiq.app.telegram.demo` | `bash operations/scripts/build_android.sh --telegram-demo` |
 
-Both Telegram APKs are designed to run on Android 7.0 and later without Google
-Play services or Google sign-in. The live edition uses Android HTTPS to reach
-Telegram. The demo has no Internet permission and uses fictional data. Firebase
-configuration belongs to the backend edition. Both Telegram editions open in Arabic
-by default. Choose **English** under **الإعدادات → اللغة** to switch the interface.
-The launcher names stay in Arabic. [Android builds](android.md) ·
-[Manual CI and signing](git.md)
+Telegram editions support Android 7.0 and later. They open in Arabic. Under **الإعدادات → اللغة**, select **English** to switch. Live reaches Telegram and OpenStreetMap over HTTPS and uses Android background work for optional alerts. The demo has no Internet permission and uses fictional data. Its sharing and calendar actions hand off to other apps only when you tap them.
 
-The editions share the catalog theme, search, listing cards, title cards, basic
-form fields, and Arabic/English resources. `android/app/src/telegram` owns the
-Telegram workflows and catalog model. `src/telegramLive` and `src/telegramDemo`
-provide transport and storage adapters. A later backend demo can use the
-`backend` UI with a simulated adapter.
+Use Live debug previews with disposable groups. Preview and signed Live have separate installation identities and private workspaces. Distribute signed APKs for real catalogs from [GitHub Releases](https://github.com/Hjjar-AI/Munassiq/releases). In Settings, check the installed version, version code and supported catalog formats before upgrading a shared catalog. [Build workflow](android.md) · [Signing](git.md#signed-telegram-delivery)
 
-## Set up the live catalog
+## Set up, verify, and share
 
-1. Create a dedicated private Telegram group and a bot via BotFather. Add the bot
-   as a group administrator with pin permission. Leave existing group pins empty.
-2. Open **Create catalog** in Munassiq and enter the bot token and numeric group ID.
-   The device becomes the super admin and publishes the initial empty catalog.
-3. In **Settings → Admin rota**, add admins and assign turns. The initial rota
-   reserves every day for the super admin. Change upcoming turns first so the
-   current turn can finish. Publish the rota.
-4. Export individual reader or admin invites after the rota is confirmed. Send
-   the protected invite and its password privately. Every invite, including a
-   reader invite, carries the bot token and snapshot key. Anyone who holds one can
-   change the catalog directly through Telegram and bypass the rota, because turns
-   and roles are enforced by the app and not by Telegram. Distribute invites only
-   among trusted participants.
-5. During the super admin's turn, use **Settings → Save super-admin backup**.
-   Enter a password and keep the exported file and password somewhere you can
-   access after losing the device. It preserves access to the existing catalog.
-   Update all Telegram installations before saving the first backup. It publishes
-   a new snapshot schema with a verifier for the recovery credential.
+1. In BotFather, make a dedicated bot. Create a private **supergroup** without a public username or existing pinned message. Give the bot administrator and pin permissions. Leave auto-delete off and restrict ordinary members from posting or pinning. Munassiq readers can join with an invite file without joining the Telegram group.
+2. Open **Create catalog**, enter the token and negative numeric supergroup ID, or use **Detect private supergroup** after adding the bot and sending a command mentioning it in the group. Detection reads pending bot updates. Use manual ID entry if a webhook or another client already consumes the updates. Setup checks the group and bot before attempting to publish. If setup is interrupted, use **Verify publication**. **Abandon setup** is available when a commit was never attempted and Telegram confirms there is no pin.
+3. While the owner is on duty, open **Settings → Invites and backup**. Choose **Save super-admin backup** and confirm the password. Store the file somewhere you can access if you lose the device and keep its password separately. Choose **Verify backup**, select the saved file, and re-enter its password. A successful check clears the catalog warning and enables owner local deletion. A backup saved in an older build can be verified without making another file.
+4. Review the admin rota. Damascus time uses UTC+03. Enter slots in half-hour increments, with `00:00–24:00` for a full day. A dated override replaces that day's weekly schedule. Keep a recurring owner turn and preserve today's active turn when publishing. The owner can prepare changes any time and publish during their turn. Publishing offers removal of expired dated overrides.
+5. Export an encrypted `.mnsq` invite for each admin or reader and send its password privately, separately from the file. The recipient can open it in Munassiq or use **Open invite or super-admin backup**. Tap-to-open depends on the sending app and its file type. The in-app picker also accepts older `.json` invites. Use invitations only with trusted people. Each contains the bot token and snapshot key, including reader invitations. Removing an admin removes their app turns. Replacing the shared credentials and reissuing invites is required to remove their underlying access.
 
-A recurring rota uses Damascus time, fixed at UTC+03 so older Android timezone
-data cannot apply a different offset. Each day's dated override replaces that
-weekday's schedule. A slot of 0 to 24 covers a full day. The super admin keeps a
-recurring turn and uses it to update access and schedule future slots.
-[IANA Damascus timezone update](https://lists.iana.org/hyperkitty/list/tz-announce%40iana.org/2022/10/)
+A signed release that supports the new format should be installed on all devices before the first format-changing publication. Existing data in schemas 1–3 remains readable by the pilot. Older APKs cannot interpret fields introduced by later formats. Keep one active editing device per admin invitation. Telegram does not offer an atomic compare-and-set for the pinned index, so a second writer can still race a publication.
+
+Use the catalog for professional directory information only. Keep patient and clinical data out. Live stores the catalog encrypted in the private Telegram group. Avoid putting bot tokens, invite passwords, recovery files or other credentials into support requests.
 
 ## Browse, edit, and publish
 
-- Readers browse the last verified snapshot offline. Refresh is manual or when
-  returning to the live app. The catalog shows publication and refresh times.
-- Admins edit and save local drafts during their turn. Editing, exporting an
-  invite, and restoring first confirm the current version with Telegram, so they
-  need a connection. When the pinned snapshot ID and Telegram file reference
-  match the verified local copy, the app reuses it. Publishing reviews those
-  edits against the current pinned version. The live app uses Telegram's HTTPS
-  response time to check the turn and briefly closes publishing before handoff.
-- A changed Telegram version leaves the draft available for review. Review the
-  current and local content before explicitly applying the draft to the current
-  version. The app preserves a publication attempt until a read-back establishes
-  which snapshot is current. The super admin can re-publish the previous catalog
-  while retaining the current admin list and rota.
-- The app verifies the pinned index and encrypted snapshots. A second writer can
-  still race a Telegram edit. Keep one active device per admin invitation and
-  avoid changing the pin through Telegram during normal publication.
-- Each publication uploads a new encrypted file to the group. Older uploads
-  stay in the group. If cleaning up manually, pause publishing, verify the latest
-  pin, and keep both files it references. Telegram limits bot deletion to
-  messages sent less than 48 hours ago.
-- If the data saved on a device cannot be opened, for example after the Android
-  Keystore key is lost, **Settings → Delete local data** removes that device's
-  drafts and catalog link. The app confirms the workspace files are gone before
-  removing the Keystore key. A connected super admin must save an owner backup
-  before using this action. Use **Open invite or super-admin backup** to reconnect.
-  Readers and admins use an invite. The super admin needs the backup file and
-  its password. A lost owner workspace with no backup has no in-app owner recovery.
+- Readers can browse their last verified copy offline. Refresh from the toolbar, pull to refresh, or return to the app. Rapid repeated refresh attempts are limited. The app shows verified status and explains when its trusted turn clock needs another refresh. Events move to Archive at midnight in Damascus by default. Change the timing, delay, or remembered Archive view in Settings. Search supports normalized Arabic text. Use time, category, saved-item and map filters as applicable.
+- Admins can prepare and save drafts offline or outside a turn. Publication requires a fresh verified catalog and a trusted current turn. Compare a stale draft with the published version before reapplying. If a publication is interrupted, use **Verify publication** and review the outcome before trying another write. The owner can restore previous listings while retaining current access and scheduling.
+- Listing details show Damascus time and, when different, device-local time. Listings can have categories, multiple contact methods and a manual map pin. Services can include type, working hours, and price. Events can include speaker, topic, online access, registration, and PDF links. Map previews use visible OpenStreetMap tiles and honor cache headers. Tap a map to try a device maps app, with OpenStreetMap as the fallback. There is no device location permission. [Tile policy](https://operations.osmfoundation.org/policies/tiles/)
+- Bookmarks and notification choices are local to the device. Live can check for new events every 1, 6, or 24 hours with optional category filtering. Android may defer those checks. Local event reminders are best-effort, and Add to calendar is available when users want their calendar app to handle timing. The app asks for notification permission when an alert or reminder is enabled on Android 13 and later.
+- The demo includes role switching, time advance, connection loss, competing publication and interrupted publication. **Try setup or an invite** opens demo enrollment. **Reset demo** restores the fictional catalog in the selected language. Use the same browsing and editing controls without a real bot or group.
 
-The demo opens with sample events, services, and two editing turns. **Demo
-controls** switches roles, advances time, simulates connection loss, inserts a
-competing publication, or interrupts the next write after it reaches the fake pin.
-Verify an interrupted publication, review a stale draft, or restore the previous
-catalog through the same screens as the live edition. **Try setup or an invite**
-opens demo enrollment, and **Reset demo** restores the sample catalog in the
-selected language. Switching languages preserves the current catalog and drafts.
+## Recover or move a catalog
 
-## Listing maps
+- **Delete local data** removes the device workspace and drafts. Restore reader or admin access with an invite, or restore owner access using the owner backup and its password. Owner backup preserves access to the existing Telegram catalog. Keep a separate catalog export to recover listings if the group or bot becomes unavailable.
+- Owners and editors can export the last verified catalog to readable JSON or export listing rows to CSV. These files contain professional data and exclude credentials, recovery secrets, and unpublished drafts. To move, use the JSON file with **Create a replacement catalog** in a new private supergroup and choose new bot credentials. A verified destination replaces the source connection locally. The imported schedule remains a draft until the owner verifies a new backup and publishes the schedule. Give participants fresh invites.
+- **Repair missing pin** first tries the known verified index. If the index is gone, it can republish the verified local catalog and retain its prior snapshot. An owner may explicitly replace a demonstrably older pin from the same catalog after reviewing the warning. Resolve foreign pins in Telegram. Before cleaning up old uploads manually, pause publication, verify the current index, and retain every file referenced by its current and previous entries. Munassiq keeps older uploads by default.
 
-Admins can enter both optional pin coordinates in decimal degrees, keeping the
-human-readable location in its own field. Telegram Live fetches the visible
-OpenStreetMap tiles when a reader opens the listing detail. The **Open in
-OpenStreetMap** button sits below the preview and remains available during loading
-or if the preview fails. Tile files are cached on the device using the server
-headers. On the offline demo, a sample map appears instead, with a button to copy
-its link. **Reset demo** adds sample pins to an existing demo installation.
-[OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/)
+## Pilot acceptance
 
-Existing text-only catalogs remain readable. Update all Telegram installations
-before publishing map pins. Pinned listings use a newer snapshot schema so older
-writers cannot discard the coordinates during publication.
-
-## Verification to run
-
-Build and install all three APKs alongside one another. On a de-Googled phone,
-browse, search, and open details in both Telegram editions. With airplane mode
-enabled, edit and publish a demo listing, switch to a reader, refresh, and restore.
-Relaunch and verify the demo retains changes, then reset it. Use a disposable
-Telegram group and two admin devices plus a reader for a real handoff, overlapping
-drafts, an expiring turn, uncertain publication recovery, and offline browsing.
-Also run the live APK on an API 24 emulator or device to exercise Keystore storage,
-TLS to Telegram and OpenStreetMap, and **Delete local data**. In the disposable
-group, save a super-admin backup, delete local data, and recover the same role
-with the backup. Verify that invites still recover their original roles and that
-the current and previous snapshots both remain reachable after publication.
+1. Run workflow 03 on API 24 and API 35. It runs the offline demo suite and Live fixtures for Keystore-backed recovery, reset, and tile cache reuse without contacting Telegram.
+2. Use a disposable bot and private supergroup for a live preview smoke test. Try invalid token and group, missing pin permission, and a pre-existing pin. Check app startup, TLS to Telegram and OpenStreetMap, and owner backup verification with unreadable files, mismatched passwords, and the correct file. Measure password verification time on API 24.
+3. Repeat with the signed candidate before real data. Use an owner, a separate admin session, and a reader. Check group discovery, invite file handoff, role changes, half-hour turns, stale and offline drafts, interrupted publication and pinned read-back, owner reset and recovery, restore, missing-pin repair, export, and replacement import. Test a signed in-place update with the same signer and a higher version code.
+4. Check both device API levels for Arabic and English, light and dark, rotation and language changes, large text, TalkBack, toast or banner feedback, notification permission and denial, calendar and map handoffs, and local reminder cancellation. Exercise a large catalog and a near-limit encrypted workspace, and confirm space-limit errors preserve the last committed workspace. Record the results against the signed APK and source commit before making the release public.

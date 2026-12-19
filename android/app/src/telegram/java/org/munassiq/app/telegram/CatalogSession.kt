@@ -13,7 +13,7 @@ internal class CatalogSession(
     val now: () -> Instant
 ) {
     private val lock = Mutex()
-    var state = store.read()
+    @Volatile var state = store.read()
         private set
 
     private fun save(value: Workspace) {
@@ -25,7 +25,7 @@ internal class CatalogSession(
     private fun writeTime() = trustedNow?.invoke() ?: now()
     private fun draftKey() = connection().actor ?: throw CatalogFailure(Problem.ACCESS)
 
-    private suspend fun read(connection: Connection): Published? {
+    private suspend fun read(connection: Connection, fast: Boolean = false): Published? {
         val pointer = transport.pointer(connection) ?: return null
         val local = state.published?.takeIf {
             it.id == pointer.current.id && state.publishedFile == pointer.current.file &&
@@ -35,7 +35,8 @@ internal class CatalogSession(
         snapshot.validate()
         requireCatalog(snapshot.id == pointer.current.id && snapshot.project == connection.project &&
             snapshot.parent == pointer.previous?.id, Problem.INVALID)
-        requireCatalog(transport.pointer(connection) == pointer, Problem.CONFLICT)
+        if (!fast || local == null || state.verifiedPointer != pointer)
+            requireCatalog(transport.pointer(connection) == pointer, Problem.CONFLICT)
         return Published(pointer, snapshot)
     }
 
@@ -48,22 +49,26 @@ internal class CatalogSession(
             Problem.CONFLICT)
         val priorRecovery = prior?.ownerRecoveryHash
         requireCatalog(priorRecovery == null || priorRecovery == remote.ownerRecoveryHash, Problem.CONFLICT)
+        requireCatalog(prior == null || remote.schema >= prior.schema, Problem.CONFLICT)
         val attempt = state.attempt
         // Only a verified read-back of this very candidate acknowledges its draft.
         val applied = attempt?.snapshot?.id == remote.id
         val drafts = if (applied && attempt?.actor != null) state.drafts - attempt.actor else state.drafts
-        save(state.copy(published = remote, publishedFile = published.pointer.current.file, refreshed = now(),
-            drafts = drafts, attempt = if (applied) null else attempt))
+        val imported = state.importedRota?.takeUnless { applied && attempt?.actor == null &&
+            prior?.rota != remote.rota && attempt?.repair == null }
+        val cached = state.copy(published = remote, publishedFile = published.pointer.current.file,
+            verifiedPointer = published.pointer, drafts = drafts, attempt = if (applied) null else attempt, importedRota = imported)
+        if (cached == state) state = cached.copy(refreshed = now()) else save(cached.copy(refreshed = now()))
     }
 
-    private suspend fun refreshFromRemote(): Published {
-        val remote = read(connection()) ?: throw CatalogFailure(Problem.EMPTY)
+    private suspend fun refreshFromRemote(fast: Boolean = false): Published {
+        val remote = read(connection(), fast) ?: throw CatalogFailure(Problem.EMPTY)
         accept(remote)
         return remote
     }
 
     suspend fun refresh(): Unit = lock.withLock {
-        val remote = refreshFromRemote()
+        val remote = refreshFromRemote(fast = state.attempt == null)
         val attempt = state.attempt
         if (attempt != null) {
             // A completed read with a different pointer is only evidence that this attempt is not current.
@@ -73,14 +78,23 @@ internal class CatalogSession(
     }
 
     suspend fun releaseAttempt(): Unit = lock.withLock {
+        state.move?.let { completeMove(it); return@withLock }
         val attempt = state.attempt ?: return@withLock
         val remote = read(connection())
+        if (attempt.repair != null && remote?.snapshot?.id != attempt.snapshot.id) {
+            requireCatalog(remote?.pointer == attempt.repair.expected, Problem.CONFLICT)
+            val prior = state.published ?: throw CatalogFailure(Problem.EMPTY)
+            val active = requireOwnerRepairTurn(prior)
+            commitRepair(attempt, active)
+            return@withLock
+        }
         if (remote != null) accept(remote)
         if (state.attempt != null) {
             requireCatalog(remote != null || attempt.base == null, Problem.EMPTY)
             if (remote == null) {
                 val document = transport.upload(connection(), attempt.snapshot)
                 requireCatalog(transport.pointer(connection()) == null, Problem.CONFLICT)
+                save(state.copy(attempt = attempt.copy(commitStarted = true)))
                 transport.commit(connection(), null, document)
                 val confirmed = read(connection()) ?: throw CatalogFailure(Problem.UNCERTAIN)
                 requireCatalog(confirmed.snapshot.id == attempt.snapshot.id, Problem.UNCERTAIN)
@@ -102,40 +116,92 @@ internal class CatalogSession(
         requireCatalog(state.connection == null && next.actor == ownerId, Problem.ACCESS)
         val remote = read(next) ?: throw CatalogFailure(Problem.EMPTY)
         requireCatalog(remote.snapshot.ownerRecoveryHash == recoveryHash(secret), Problem.ACCESS)
-        connect(next, remote, OwnerRecovery(secret, saved = true))
+        connect(next, remote, OwnerRecovery(secret, verified = true))
     }
 
     private fun connect(next: Connection, remote: Published, ownerRecovery: OwnerRecovery? = null) {
         save(Workspace(connection = next, published = remote.snapshot, refreshed = now(),
-            publishedFile = remote.pointer.current.file, ownerRecovery = ownerRecovery))
+            publishedFile = remote.pointer.current.file, ownerRecovery = ownerRecovery, verifiedPointer = remote.pointer))
     }
 
     suspend fun bootstrap(next: Connection): Unit = lock.withLock {
         requireCatalog(state.connection == null && next.actor == ownerId, Problem.ACCESS)
         requireCatalog(transport.pointer(next) == null, Problem.CONFLICT)
         val candidate = Snapshot(project = next.project, published = writeTime(), rota = ownerRota())
-        save(Workspace(next, attempt = Attempt(null, candidate, ownerId)))
+        save(Workspace(next, attempt = Attempt(null, candidate, ownerId, commitStarted = false)))
         val document = transport.upload(next, candidate)
         requireCatalog(transport.pointer(next) == null, Problem.CONFLICT)
+        save(state.copy(attempt = state.attempt?.copy(commitStarted = true)))
         transport.commit(next, null, document)
         val confirmed = read(next) ?: throw CatalogFailure(Problem.UNCERTAIN)
         requireCatalog(confirmed.snapshot.id == candidate.id, Problem.UNCERTAIN)
         accept(confirmed)
     }
 
+    suspend fun abandonSetup(): Unit = lock.withLock {
+        val attempt = state.attempt
+        requireCatalog(state.published == null && attempt?.base == null && attempt?.commitStarted == false, Problem.UNCERTAIN)
+        requireCatalog(transport.pointer(connection()) == null, Problem.CONFLICT)
+        save(Workspace())
+    }
+
+    suspend fun beginMove(destination: Connection, contents: CatalogContents): Unit = lock.withLock {
+        requireCatalog(destination.actor == ownerId && state.move == null && state.attempt == null &&
+            (state.connection == null || state.connection?.actor == ownerId), Problem.ACCESS)
+        requireCatalog(transport.pointer(destination) == null, Problem.CONFLICT)
+        val candidate = Snapshot(project = destination.project, published = writeTime(), listings = contents.listings,
+            editors = contents.editors, rota = ownerRota(), categories = contents.categories)
+        candidate.validate()
+        contents.rota.validate(contents.editors)
+        requireCatalog(candidate.encode().toString().encodeToByteArray().size <= snapshotLimit, Problem.FILE)
+        val move = CatalogMove(destination, candidate, contents.rota)
+        save(state.copy(move = move))
+        completeMove(move)
+    }
+
+    private suspend fun completeMove(move: CatalogMove) {
+        val destination = move.destination
+        val existing = read(destination)
+        if (existing == null) {
+            val document = transport.upload(destination, move.candidate)
+            requireCatalog(transport.pointer(destination) == null, Problem.CONFLICT)
+            transport.commit(destination, null, document)
+        }
+        val actual = existing ?: read(destination) ?: throw CatalogFailure(Problem.UNCERTAIN)
+        requireCatalog(actual.snapshot.id == move.candidate.id, Problem.CONFLICT)
+        save(Workspace(connection = destination, published = actual.snapshot, refreshed = now(),
+            publishedFile = actual.pointer.current.file, verifiedPointer = actual.pointer, importedRota = move.proposedRota))
+    }
+
+    fun exportableCatalog(): Snapshot {
+        val workspace = state
+        val actor = workspace.connection?.actor
+        val snapshot = workspace.published ?: throw CatalogFailure(Problem.EMPTY)
+        requireCatalog(actor == ownerId || snapshot.editors.any { it.id == actor }, Problem.ACCESS)
+        return snapshot
+    }
+
+    suspend fun bookmark(id: String): Unit = lock.withLock {
+        requireCatalog(state.published?.listings?.any { it.id == id } == true, Problem.EMPTY)
+        val bookmarks = if (id in state.bookmarks) state.bookmarks - id else state.bookmarks + id
+        save(state.copy(bookmarks = bookmarks))
+    }
+
     private fun requireTurn(snapshot: Snapshot, ownerOnly: Boolean = false): Turn {
-        requireCatalog(state.attempt == null, Problem.UNCERTAIN)
+        requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
         val actor = draftKey()
+        requireCatalog(actor == ownerId || snapshot.editors.any { it.id == actor }, Problem.ACCESS)
         val turn = snapshot.rota.active(writeTime()) ?: throw CatalogFailure(Problem.TURN)
         requireCatalog(turn.editor == actor && (!ownerOnly || actor == ownerId), Problem.TURN)
         return turn
     }
 
     suspend fun edit(id: String, listing: Listing?): Unit = lock.withLock {
-        val remote = refreshFromRemote().snapshot
-        requireTurn(remote)
+        val remote = state.published ?: throw CatalogFailure(Problem.EMPTY)
         listing?.validate()
         val actor = draftKey()
+        requireCatalog(actor == ownerId || remote.editors.any { it.id == actor }, Problem.ACCESS)
+        requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
         val draft = state.drafts[actor] ?: Draft(remote.id, emptyMap())
         requireCatalog(draft.base == remote.id, Problem.CONFLICT)
         val changes = if (remote.listings.firstOrNull { it.id == id } == listing) draft.changes - id
@@ -144,9 +210,10 @@ internal class CatalogSession(
     }
 
     suspend fun reviewDraft(reapply: Boolean): Unit = lock.withLock {
-        val remote = refreshFromRemote().snapshot
-        requireTurn(remote)
+        val remote = if (reapply) refreshFromRemote().snapshot else state.published ?: throw CatalogFailure(Problem.EMPTY)
         val actor = draftKey()
+        requireCatalog(!reapply || actor == ownerId || remote.editors.any { it.id == actor }, Problem.ACCESS)
+        requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
         val draft = state.drafts[actor] ?: return@withLock
         val drafts = if (reapply) state.drafts + (actor to draft.copy(base = remote.id)) else state.drafts - actor
         save(state.copy(drafts = drafts))
@@ -165,8 +232,18 @@ internal class CatalogSession(
         val remote = refreshFromRemote()
         requireCatalog(remote.snapshot.id == expected, Problem.CONFLICT)
         val active = requireTurn(remote.snapshot, ownerOnly = true)
+        requireCatalog(state.importedRota == null || state.ownerRecovery?.verified == true, Problem.ACCESS)
         requireCatalog(rota.active(writeTime()) == active, Problem.TURN)
         publish(remote, remote.snapshot.copy(editors = editors, rota = rota), ownerOnly = true)
+        if (state.importedRota != null) save(state.copy(importedRota = null))
+    }
+
+    suspend fun publishCategories(expected: String, categories: List<Category>): Unit = lock.withLock {
+        val remote = refreshFromRemote()
+        requireCatalog(remote.snapshot.id == expected, Problem.CONFLICT)
+        val ids = categories.map(Category::id).toSet()
+        val listings = remote.snapshot.listings.map { it.copy(categoryIds = it.categoryIds.intersect(ids)) }
+        publish(remote, remote.snapshot.copy(categories = categories, listings = listings), ownerOnly = true)
     }
 
     suspend fun restore(): Unit = lock.withLock {
@@ -177,7 +254,10 @@ internal class CatalogSession(
         previous.validate()
         requireCatalog(previous.project == connection().project && previous.id == document.id &&
             previous.id == remote.snapshot.parent, Problem.INVALID)
-        publish(remote, remote.snapshot.copy(listings = previous.listings), ownerOnly = true)
+        val categories = remote.snapshot.categories.map(Category::id).toSet()
+        publish(remote, remote.snapshot.copy(listings = previous.listings.map {
+            it.copy(categoryIds = it.categoryIds.intersect(categories))
+        }), ownerOnly = true)
     }
 
     suspend fun invite(actor: String?): Connection = lock.withLock {
@@ -185,6 +265,10 @@ internal class CatalogSession(
         requireTurn(remote, ownerOnly = true)
         requireCatalog(actor == null || remote.editors.any { it.id == actor }, Problem.ACCESS)
         connection().copy(actor = actor)
+    }
+
+    suspend fun recordInviteExport(): Unit = lock.withLock {
+        if (!state.inviteExported) save(state.copy(inviteExported = true))
     }
 
     suspend fun ownerBackup(newSecret: () -> String): Pair<Connection, String> = lock.withLock {
@@ -203,9 +287,65 @@ internal class CatalogSession(
         connection() to recovery.secret
     }
 
-    suspend fun markOwnerBackupSaved(): Unit = lock.withLock {
+    suspend fun verifyOwnerBackup(selected: Connection, secret: String): Unit = lock.withLock {
         val recovery = state.ownerRecovery ?: throw CatalogFailure(Problem.ACCESS)
-        save(state.copy(ownerRecovery = recovery.copy(saved = true)))
+        requireCatalog(selected.actor == ownerId && selected == state.connection && recovery.secret == secret &&
+            state.published?.ownerRecoveryHash == recoveryHash(secret), Problem.FILE)
+        if (!recovery.verified) save(state.copy(ownerRecovery = recovery.copy(verified = true)))
+    }
+
+    suspend fun repairPin(allowStale: Boolean): Unit = lock.withLock {
+        requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
+        val prior = state.published ?: throw CatalogFailure(Problem.EMPTY)
+        val link = connection()
+        val observed = read(link)
+        val active = requireOwnerRepairTurn(prior)
+        if (observed == null && state.verifiedPointer != null) {
+            val pointer = state.verifiedPointer!!
+            requireCatalog(writeTime().plusSeconds(3) < active.until, Problem.TURN)
+            val repinned = try {
+                transport.repin(link, pointer)
+                true
+            } catch (failure: CatalogFailure) {
+                if (failure.problem != Problem.EMPTY) throw failure
+                false
+            }
+            if (repinned) {
+                val actual = read(link) ?: throw CatalogFailure(Problem.UNCERTAIN)
+                requireCatalog(actual.pointer == pointer, Problem.CONFLICT)
+                accept(actual)
+                return@withLock
+            }
+        }
+        requireCatalog(observed == null || allowStale && observed.snapshot.sequence < prior.sequence &&
+            (observed.snapshot.ownerRecoveryHash == null || observed.snapshot.ownerRecoveryHash == prior.ownerRecoveryHash),
+            Problem.CONFLICT)
+        val previous = transport.upload(link, prior)
+        val candidate = prior.copy(id = UUID.randomUUID().toString(), parent = prior.id,
+            sequence = prior.sequence + 1, published = writeTime(), schemaFloor = prior.schema)
+        val attempt = Attempt(prior.id, candidate, null, PinRepair(observed?.pointer, previous))
+        save(state.copy(attempt = attempt))
+        commitRepair(attempt, active)
+    }
+
+    private fun requireOwnerRepairTurn(snapshot: Snapshot): Turn {
+        requireCatalog(connection().actor == ownerId, Problem.ACCESS)
+        val active = snapshot.rota.active(writeTime())
+        requireCatalog(active?.editor == ownerId, Problem.TURN)
+        return requireNotNull(active)
+    }
+
+    private suspend fun commitRepair(attempt: Attempt, active: Turn) {
+        val repair = requireNotNull(attempt.repair)
+        val link = connection()
+        val document = transport.upload(link, attempt.snapshot)
+        requireCatalog(transport.pointer(link) == repair.expected, Problem.CONFLICT)
+        requireCatalog(requireOwnerRepairTurn(requireNotNull(state.published)) == active &&
+            writeTime().plusSeconds(3) < active.until, Problem.TURN)
+        transport.repair(link, repair.expected, repair.previous, document)
+        val actual = read(link) ?: throw CatalogFailure(Problem.UNCERTAIN)
+        requireCatalog(actual.snapshot.id == attempt.snapshot.id, Problem.UNCERTAIN)
+        accept(actual)
     }
 
     private fun recoveryHash(secret: String) = MessageDigest.getInstance("SHA-256")
@@ -219,7 +359,7 @@ internal class CatalogSession(
     ) {
         val active = requireTurn(remote.snapshot, ownerOnly)
         val candidate = content.copy(id = UUID.randomUUID().toString(), parent = remote.snapshot.id,
-            sequence = remote.snapshot.sequence + 1, published = writeTime())
+            sequence = remote.snapshot.sequence + 1, published = writeTime(), schemaFloor = maxOf(remote.snapshot.schema, content.schema))
         candidate.validate()
         val document = transport.upload(connection(), candidate)
         requireCatalog(transport.pointer(connection()) == remote.pointer, Problem.CONFLICT)

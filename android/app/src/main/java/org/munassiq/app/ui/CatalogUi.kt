@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
@@ -20,6 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
 /** Rounded list/detail card. Pass [onClick] to make the whole card tappable. */
@@ -50,6 +54,7 @@ fun CatalogDetailTitle(kind: String, title: String, extra: @Composable () -> Uni
 
 @Composable
 fun CatalogSearch(query: String, onChange: (String) -> Unit) {
+    val focus = LocalFocusManager.current
     val clear = label("clear_search")
     val trailing: (@Composable () -> Unit)? = if (query.isNotEmpty()) ({
         IconButton(onClick = { onChange("") }) {
@@ -58,6 +63,8 @@ fun CatalogSearch(query: String, onChange: (String) -> Unit) {
     }) else null
     OutlinedTextField(query, onChange, label = { Text(label("search")) }, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp), singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         leadingIcon = { AppGlyph("search", Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant) },
         trailingIcon = trailing,
         colors = OutlinedTextFieldDefaults.colors(
@@ -69,8 +76,18 @@ fun CatalogSearch(query: String, onChange: (String) -> Unit) {
 fun CatalogField(
     caption: String, value: String, onChange: (String) -> Unit, singleLine: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
-    transformation: VisualTransformation = VisualTransformation.None
+    transformation: VisualTransformation = VisualTransformation.None,
+    ltr: Boolean = false,
+    error: String? = null,
+    supporting: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    minLines: Int = 1
 ) {
+    val hint = error ?: supporting
+    val supportingText: (@Composable () -> Unit)? = if (hint == null) null else ({ Text(hint) })
     OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
-        singleLine = singleLine, keyboardOptions = keyboard, visualTransformation = transformation)
+        singleLine = singleLine, minLines = minLines, keyboardOptions = keyboard,
+        visualTransformation = transformation, isError = error != null,
+        textStyle = MaterialTheme.typography.bodyLarge.let { if (ltr) it.copy(textDirection = TextDirection.Ltr) else it },
+        supportingText = supportingText, trailingIcon = trailing)
 }

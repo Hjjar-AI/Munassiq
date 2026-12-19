@@ -10,9 +10,9 @@ import java.time.ZonedDateTime
 class CatalogSessionTest {
     @Test
     fun overrideAndMidnightHandoff() {
-        val schedule = Rota(mapOf(DayOfWeek.MONDAY to listOf(Slot(ownerId, 0, 24)),
-            DayOfWeek.TUESDAY to listOf(Slot("editor", 0, 24))),
-            mapOf(LocalDate.parse("2026-01-05") to listOf(Slot(ownerId, 23, 24))))
+        val schedule = Rota(mapOf(DayOfWeek.MONDAY to listOf(hourSlot(ownerId, 0, 24)),
+            DayOfWeek.TUESDAY to listOf(hourSlot("editor", 0, 24))),
+            mapOf(LocalDate.parse("2026-01-05") to listOf(hourSlot(ownerId, 23, 24))))
         schedule.validate(listOf(Editor("editor", "Editor")))
         val midnight = ZonedDateTime.of(2026, 1, 6, 0, 0, 0, 0, catalogZone).toInstant()
         assertNull(schedule.active(midnight.minusSeconds(3601)))
@@ -22,7 +22,7 @@ class CatalogSessionTest {
 
     @Test
     fun overlappingSlotsAreRejected() {
-        val overlap = Rota(mapOf(DayOfWeek.MONDAY to listOf(Slot(ownerId, 0, 24), Slot("editor", 8, 9))))
+        val overlap = Rota(mapOf(DayOfWeek.MONDAY to listOf(hourSlot(ownerId, 0, 24), hourSlot("editor", 8, 9))))
         assertThrows(CatalogFailure::class.java) { overlap.validate(listOf(Editor("editor", "Editor"))) }
     }
 
@@ -70,9 +70,11 @@ class CatalogSessionTest {
         val fixture = Fixture()
         fixture.session.refresh()
         assertEquals(1, fixture.transport.downloads)
+        assertEquals(2, fixture.transport.pointerReads)
         val resumed = CatalogSession(fixture.store, fixture.transport) { fixture.time }
         resumed.refresh()
         assertEquals(1, fixture.transport.downloads)
+        assertEquals(3, fixture.transport.pointerReads)
         fixture.transport.compete()
         resumed.refresh()
         resumed.refresh()
@@ -95,9 +97,12 @@ class CatalogSessionTest {
         val fixture = Fixture()
         val (owner, recovery) = fixture.session.ownerBackup { "generated-recovery-secret" }
         assertEquals(2L, fixture.remote.sequence)
-        assertFalse(fixture.session.state.ownerRecovery!!.saved)
-        fixture.session.markOwnerBackupSaved()
-        assertTrue(fixture.session.state.ownerRecovery!!.saved)
+        assertFalse(fixture.session.state.ownerRecovery!!.verified)
+        fixture.reject(Problem.FILE) { fixture.session.verifyOwnerBackup(owner.copy(group = -999), recovery) }
+        fixture.reject(Problem.FILE) { fixture.session.verifyOwnerBackup(owner, "wrong secret") }
+        assertFalse(fixture.session.state.ownerRecovery!!.verified)
+        fixture.session.verifyOwnerBackup(owner, recovery)
+        assertTrue(fixture.session.state.ownerRecovery!!.verified)
         val reexported = fixture.session.ownerBackup { error("Do not replace an existing recovery secret") }
         assertEquals(recovery, reexported.second)
         assertEquals(2L, fixture.remote.sequence)
@@ -108,8 +113,21 @@ class CatalogSessionTest {
         assertNull(restored.state.connection)
         restored.restoreOwner(owner, recovery)
         assertEquals(owner, restored.state.connection)
+        assertTrue(restored.state.ownerRecovery!!.verified)
         restored.restore()
         assertEquals(fixture.session.state.published?.ownerRecoveryHash, fixture.remote.ownerRecoveryHash)
+    }
+
+    @Test
+    fun localDraftOutsideTurnDoesNotContactTelegram() = runBlocking {
+        val fixture = Fixture()
+        fixture.time = fixture.turnEnd
+        fixture.session.edit("item", fixture.listing)
+        assertEquals(0, fixture.transport.downloads)
+        assertEquals(fixture.listing, fixture.session.state.drafts[ownerId]?.changes?.get("item"))
+        fixture.reject(Problem.TURN) { fixture.session.publishDraft() }
+        fixture.session.reviewDraft(reapply = false)
+        assertTrue(fixture.session.state.drafts.isEmpty())
     }
 
     private class Fixture {
@@ -118,7 +136,7 @@ class CatalogSessionTest {
         val listing = Listing("item", ListingKind.SERVICE, title = "A service")
         private val connection = Connection("test", "", -1, "", ownerId)
         var remote = Snapshot("test", id = "initial", published = time,
-            rota = Rota(mapOf(DayOfWeek.MONDAY to listOf(Slot(ownerId, 0, 9), Slot("editor", 9, 24)))),
+            rota = Rota(mapOf(DayOfWeek.MONDAY to listOf(hourSlot(ownerId, 0, 9), hourSlot("editor", 9, 24)))),
             editors = listOf(Editor("editor", "Editor")))
         val store = Memory(Workspace(connection, remote))
         val transport = Remote()
@@ -139,13 +157,16 @@ class CatalogSessionTest {
             var afterUpload: () -> Unit = {}
             var interrupt = false
             var downloads = 0
+            var pointerReads = 0
             var replacementFile: String? = null
             fun compete() {
                 previous = remote
                 remote = remote.copy(id = "other", parent = remote.id, sequence = 2)
             }
-            override suspend fun pointer(connection: Connection) =
-                Pointer(1, Document(remote.id, replacementFile ?: remote.id), previous?.let { Document(it.id, it.id) })
+            override suspend fun pointer(connection: Connection): Pointer {
+                pointerReads++
+                return Pointer(1, Document(remote.id, replacementFile ?: remote.id), previous?.let { Document(it.id, it.id) })
+            }
             override suspend fun download(connection: Connection, document: Document): Snapshot {
                 downloads++
                 requireCatalog(document.file == document.id, Problem.INVALID)

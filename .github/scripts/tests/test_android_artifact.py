@@ -22,11 +22,16 @@ class AndroidArtifactTest(unittest.TestCase):
             self.script = runpy.run_path(str(script))
             self.identity = self.script['identity']
 
-    def inspect(self, sdk_label='minSdkVersion', minimum=24, boolean='false'):
+    def inspect(self, sdk_label='minSdkVersion', minimum=24, boolean='false',
+                *, package='org.munassiq.app.telegram.demo', variant='telegramDemo', preview=False, notifications=False):
         badging = (
-            "package: name='org.munassiq.app.telegram.demo' versionCode='1' versionName='0.1.0'\n"
+            f"package: name='{package}' versionCode='1' versionName='0.1.0'\n"
             f"{sdk_label}:'{minimum}'\ntargetSdkVersion:'35'\n"
         )
+        if variant != 'telegramDemo':
+            badging += "uses-permission: name='android.permission.INTERNET'\n"
+        if notifications:
+            badging += "uses-permission: name='android.permission.POST_NOTIFICATIONS'\n"
         manifest = '\n'.join(
             f'  A: http://schemas.android.com/apk/res/android:{attribute}(0x01000000)={boolean}'
             for attribute in ('allowBackup', 'usesCleartextTraffic')
@@ -36,7 +41,7 @@ class AndroidArtifactTest(unittest.TestCase):
             return badging if report == 'badging' else manifest
 
         with patch.dict(self.identity.__globals__, {'run': fake_aapt2}):
-            return self.identity(self.apk, 'telegramDemo')
+            return self.identity(self.apk, variant, preview=preview)
 
     def test_reads_current_and_legacy_aapt2_output(self):
         self.assertEqual(self.inspect()['package'], 'org.munassiq.app.telegram.demo')
@@ -54,7 +59,7 @@ class AndroidArtifactTest(unittest.TestCase):
         values = {'package': 'org.munassiq.app.telegram.demo'}
         source = {'commit': 'a' * 40, 'run': '30', 'attempt': '1'}
         fingerprint = 'b' * 64
-        overrides = {'identity': lambda *args: values, 'provenance': lambda: source}
+        overrides = {'identity': lambda *args, **kwargs: values, 'provenance': lambda: source}
 
         with patch.dict(preview.__globals__, overrides), patch.dict(preview.__globals__, {
             'run': lambda *args: ''
@@ -75,6 +80,16 @@ class AndroidArtifactTest(unittest.TestCase):
         self.assertEqual(receipt['certificate_sha256'], fingerprint)
         self.assertEqual(receipt['commit'], source['commit'])
         self.assertEqual(receipt['sha256'], self.script['digest'](output))
+
+    def test_preview_identity_and_notification_permission_are_variant_specific(self):
+        self.assertEqual(self.inspect(package='org.munassiq.app.telegram.preview', variant='telegramLive',
+                                      preview=True, notifications=True)['package'], 'org.munassiq.app.telegram.preview')
+        with self.assertRaisesRegex(SystemExit, 'Expected package'):
+            self.inspect(package='org.munassiq.app.telegram.preview', variant='telegramLive', notifications=True)
+        with self.assertRaisesRegex(SystemExit, 'POST_NOTIFICATIONS'):
+            self.inspect(package='org.munassiq.app.telegram', variant='telegramLive')
+        with self.assertRaisesRegex(SystemExit, 'POST_NOTIFICATIONS'):
+            self.inspect(notifications=True)
 
     def test_unsigned_bundle_has_distinct_filename_and_stays_readable(self):
         folder = self.apk.parent / 'unsigned'

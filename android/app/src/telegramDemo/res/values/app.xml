@@ -14,4 +14,7 @@
     <string name="demo_meeting_room_title">قاعة الاجتماعات التجريبية</string>
     <string name="demo_meeting_room_description">اطّلع على معلومات القاعة وطرق التواصل.</string>
     <string name="demo_meeting_room_place">المركز الثقافي</string>
+    <string name="demo_previous_workshop">ورشة سابقة</string>
+    <string name="demo_long_workshop">ورشة موسعة لتخطيط الدعم المجتمعي بين الأحياء · Community Care Lab</string>
+    <string name="demo_learning">التعلم المجتمعي</string>
 </resources>

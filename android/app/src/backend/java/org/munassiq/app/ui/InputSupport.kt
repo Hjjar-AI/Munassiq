@@ -135,11 +135,9 @@ fun localizedError(context: Context, error: Exception): String {
                 val normalized = normalizedInput(value).replace(' ', 'T')
                 val initial = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
                     .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrDefault(LocalDateTime.now(selectedZone)) }
-                android.app.DatePickerDialog(context, { _, year, month, day ->
-                    android.app.TimePickerDialog(context, { _, hour, minute ->
-                        onChange(LocalDateTime.of(year, month + 1, day, hour, minute).toString())
-                    }, initial.hour, initial.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-                }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+                pickDate(context, initial.toLocalDate()) { date ->
+                    pickTime(context, initial.toLocalTime()) { time -> onChange(LocalDateTime.of(date, time).toString()) }
+                }
             }) { AppGlyph("events", Modifier.size(22.dp).semantics { contentDescription = pick }) }
         },
         supportingText = { Text(label("date_hint")) })
@@ -153,9 +151,7 @@ fun localizedError(context: Context, error: Exception): String {
         trailingIcon = {
             IconButton(onClick = {
                 val time = runCatching { java.time.LocalTime.parse(normalizedInput(value)) }.getOrDefault(java.time.LocalTime.of(9, 0))
-                android.app.TimePickerDialog(context, { _, hour, minute ->
-                    onChange(java.time.LocalTime.of(hour, minute).toString())
-                }, time.hour, time.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
+                pickTime(context, time) { onChange(it.toString()) }
             }) { AppGlyph("clock", Modifier.size(22.dp).semantics { contentDescription = pick }) }
         },
         supportingText = { Text(label("time_hint")) })
