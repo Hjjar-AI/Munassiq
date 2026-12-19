@@ -232,7 +232,6 @@ internal fun parseClock(value: String): Int {
 private fun MapPin.coordinateText() = "$latitudeText, $longitudeText"
 
 @OptIn(ExperimentalLayoutApi::class)
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MapPicker(initial: MapPin?, demo: Boolean, load: suspend (MapPin) -> ImageBitmap?, select: (MapPin) -> Unit) {
     var lat by rememberSaveable { mutableDoubleStateOf(initial?.latitude ?: 33.5138) }

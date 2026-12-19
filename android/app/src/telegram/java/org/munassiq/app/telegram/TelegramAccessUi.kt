@@ -180,9 +180,13 @@ internal fun TelegramAccess(
                 val password = model.exportPassword
                 model.clearExportPassword()
                 model.shareInvite(filename, actorId, password) { uri ->
-                    launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(telegramInviteMime)
-                        .putExtra(Intent.EXTRA_STREAM, uri).setClipData(ClipData.newRawUri(filename, uri))
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), exportTitle))
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = telegramInviteMime
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        clipData = ClipData.newRawUri(filename, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    launch(Intent.createChooser(shareIntent, exportTitle))
                 }
             } else file.launch(filename)
         }
