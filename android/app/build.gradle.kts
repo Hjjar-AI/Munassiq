@@ -56,6 +56,8 @@ android {
         maybeCreate("backendLive").apply {
             res.srcDir(if (deploymentFile.isFile) "src/deployment/res" else "src/validation/res")
         }
+        maybeCreate("telegramLive")
+        maybeCreate("testTelegram")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
