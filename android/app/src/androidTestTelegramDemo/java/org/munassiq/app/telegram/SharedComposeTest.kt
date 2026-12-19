@@ -70,7 +70,9 @@ class SharedComposeTest {
     fun searchImeKeepsQueryAndClearResetsIt() {
         var query by mutableStateOf("")
         render { CatalogSearch(query) { query = it } }
-        app.onNode(hasSetTextAction()).performTextInput("مبادرات 12").performImeAction()
+        val search = app.onNode(hasSetTextAction())
+        search.performTextInput("مبادرات 12")
+        search.performImeAction()
         app.runOnIdle { assertEquals("مبادرات 12", query) }
         app.onNodeWithContentDescription(string(R.string.clear_search)).performClick()
         app.runOnIdle { assertEquals("", query) }

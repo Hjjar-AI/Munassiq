@@ -75,7 +75,9 @@ class DemoDeviceTest {
         val title = "ورشة تصميم المبادرات المجتمعية"
         val query = "المبادرات"
         app.waitUntil(15_000) { app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty() }
-        app.onNode(hasSetTextAction()).performTextInput(query).performImeAction()
+        val search = app.onNode(hasSetTextAction())
+        search.performTextInput(query)
+        search.performImeAction()
         app.onNode(catalog).performScrollToNode(hasText(title))
         app.onNodeWithText(title).performClick()
         app.onNodeWithContentDescription(app.activity.getString(R.string.back)).performClick()
@@ -83,7 +85,8 @@ class DemoDeviceTest {
         app.onNode(hasSetTextAction()).assertTextContains(query)
 
         app.onNodeWithText(app.activity.getString(R.string.services)).performClick()
-        app.onNode(hasSetTextAction()).performTextInput("عيادة").performImeAction()
+        search.performTextInput("عيادة")
+        search.performImeAction()
         app.onNodeWithText(app.activity.getString(R.string.events)).performClick()
         app.onNode(hasSetTextAction()).assertTextContains(query)
         app.onNodeWithText(app.activity.getString(R.string.services)).performClick()
