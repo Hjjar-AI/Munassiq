@@ -46,7 +46,7 @@ class DemoDeviceTest {
         app.waitUntil(10_000) {
             app.onAllNodesWithText(app.activity.getString(R.string.tg_demo_applied)).fetchSemanticsNodes().isNotEmpty()
         }
-        app.onNodeWithText(app.activity.getString(R.string.tg_demo_applied)).performScrollTo().assertIsDisplayed()
+        app.onNodeWithText(app.activity.getString(R.string.tg_demo_applied)).assertIsDisplayed()
 
         app.onNodeWithContentDescription(app.activity.getString(R.string.back)).performClick()
         app.onNodeWithContentDescription(app.activity.getString(R.string.settings)).performClick()

@@ -82,7 +82,7 @@ set_adb_user() {
 }
 
 prepare_offline() {
-  local wifi data airplane attempt settled=0
+  local wifi data airplane wifi_status offline attempt settled=0
   if (( api == 24 )); then
     # This AOSP image denies CHANGE_WIFI_STATE to the ordinary shell user.
     restore_adb_shell=true
@@ -106,7 +106,19 @@ prepare_offline() {
     airplane=$(radio_command settings get global airplane_mode_on | tr -d '\r')
     printf 'Sample %s  wifi_on=%s  mobile_data=%s  airplane_mode_on=%s\n' \
       "$attempt" "$wifi" "$data" "$airplane" | tee -a "$out/network.txt"
-    if [[ $wifi == 0 && $data == 0 && ( $api -lt 35 || $airplane == 1 ) ]]; then
+    offline=false
+    if (( api >= 35 )); then
+      # Android 15 also records 3 when airplane mode turns Wi-Fi off.
+      wifi_status=$(radio_command cmd wifi status | tr -d '\r')
+      wifi_status=${wifi_status%%$'\n'*}
+      printf 'Sample %s  %s\n' "$attempt" "$wifi_status" | tee -a "$out/network.txt"
+      if [[ $airplane == 1 && $data == 0 && ( $wifi == 0 || $wifi == 3 ) && $wifi_status == 'Wifi is disabled' ]]; then
+        offline=true
+      fi
+    elif [[ $wifi == 0 && $data == 0 ]]; then
+      offline=true
+    fi
+    if [[ $offline == true ]]; then
       settled=$((settled + 1))
       if (( settled == 2 )); then
         return 0
