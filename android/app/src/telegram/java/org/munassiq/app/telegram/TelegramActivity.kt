@@ -2,6 +2,11 @@ package org.munassiq.app.telegram
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.ui.graphics.toArgb
+import org.munassiq.app.ui.CatalogDarkBackground
+import org.munassiq.app.ui.CatalogLightBackground
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -44,6 +49,12 @@ class TelegramActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveInvite(intent)
         enableEdgeToEdge()
+        val dark = when (getSharedPreferences("display", MODE_PRIVATE).getString("theme", "system")) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+        window.setBackgroundDrawable(ColorDrawable((if (dark) CatalogDarkBackground else CatalogLightBackground).toArgb()))
         setContent {
             TelegramScreen(model) { language ->
                 getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
@@ -74,6 +85,7 @@ internal data class TelegramView(
     val workspace: Workspace = Workspace(),
     val demo: Boolean = false,
     val busy: Boolean = true,
+    val refreshing: Boolean = false,
     val ready: Boolean = false,
     val error: Problem? = null,
     val simulated: DemoAction? = null
@@ -151,7 +163,7 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         val time = SystemClock.elapsedRealtime()
         if (lastRefresh?.let { time - it < if (automatic) 60_000L else 2_000L } == true) return
         lastRefresh = time
-        execute { session.refresh() }
+        execute(refreshing = true) { session.refresh() }
     }
 
     internal fun dismissError() {
@@ -173,10 +185,10 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun execute(after: () -> Unit = {}, action: suspend TelegramMode.() -> Unit) {
+    internal fun execute(after: () -> Unit = {}, refreshing: Boolean = false, action: suspend TelegramMode.() -> Unit) {
         val before = view.value
         if (!before.ready || before.busy) return
-        view.value = before.copy(busy = true, error = null, simulated = null)
+        view.value = before.copy(busy = true, refreshing = refreshing, error = null, simulated = null)
         viewModelScope.launch {
             val result = try {
                 withContext(Dispatchers.IO) {
@@ -197,7 +209,7 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
             } catch (_: Exception) {
                 Problem.INVALID
             }
-            view.value = before.copy(workspace = mode.session.state, busy = false, error = result, simulated = null)
+            view.value = before.copy(workspace = mode.session.state, busy = false, refreshing = false, error = result, simulated = null)
             if (result == null) after()
         }
     }

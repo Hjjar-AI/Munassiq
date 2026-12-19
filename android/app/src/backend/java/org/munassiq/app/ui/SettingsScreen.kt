@@ -19,6 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.munassiq.app.BuildConfig
+import org.munassiq.app.R
+import androidx.compose.ui.res.stringResource
 import org.munassiq.app.DEFAULT_DISPLAY_LANGUAGE
 import org.munassiq.app.displayLanguage
 
@@ -69,20 +71,19 @@ private class SettingsEntry(val glyph: String, val title: String, val destructiv
     val organizerEntries=if(user==null)emptyList<SettingsEntry>() else listOfNotNull(
         if(isOrganizer)SettingsEntry("user",label("organizer_profile")){openOperation("organizer_profile",user)}
         else SettingsEntry("plus",label("apply")){openOperation("apply",user)},
-        SettingsEntry("registrations",label("requests")){model.open(Screen("me/organizer-requests/","requests"))}
+        SettingsEntry("requests",label("requests")){model.open(Screen("me/organizer-requests/","requests"))}
     )
     val privacyEntries=buildList{
         if(user!=null)add(SettingsEntry("download",label("data_export")){saveData.launch("munassiq-account.json")})
-        add(SettingsEntry("registrations",label("policies")){model.open(Screen("policies/current/","policies","policies"))})
+        add(SettingsEntry("policies",label("policies")){model.open(Screen("policies/current/","policies","policies"))})
         if(user!=null)add(SettingsEntry("edit",label("feedback")){openOperation("feedback",user)})
-        add(SettingsEntry("link",label("dashboard")){DeviceActions.external(context,Uri.parse(BuildConfig.SERVER_ORIGIN+"/dashboard/"))})
-        if(user!=null)add(SettingsEntry("trash",label("delete_account"),destructive=true){openOperation("delete_account",user)})
+        add(SettingsEntry("dashboard",label("dashboard")){DeviceActions.external(context,Uri.parse(BuildConfig.SERVER_ORIGIN+"/dashboard/"))})
     }
     val sessionEntries=if(user==null)emptyList<SettingsEntry>() else listOf(
         SettingsEntry("logout",label("logout")){model.logout(false)},
-        SettingsEntry("logout",label("logout_all")){model.logout(true)}
+        SettingsEntry("logout",stringResource(R.string.sign_out_all_devices)){model.logout(true)}
     )
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(20.dp)){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=CatalogGutter,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
         item{
             Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.primaryContainer){
                 Row(Modifier.fillMaxWidth().padding(20.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically){
@@ -109,7 +110,7 @@ private class SettingsEntry(val glyph: String, val title: String, val destructiv
         if(organizerEntries.isNotEmpty())item{EntryGroup(label("organizer_section"),organizerEntries)}
         item{
             GroupCard(label("display_section")){
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                GroupCardBody {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         AppGlyph("globe",Modifier.size(20.dp));Text(label("language"),style=MaterialTheme.typography.labelLarge)
                     }
@@ -122,7 +123,7 @@ private class SettingsEntry(val glyph: String, val title: String, val destructiv
                     }}
                 }
                 RowDivider()
-                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                GroupCardBody {
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         AppGlyph("theme",Modifier.size(20.dp));Text(label("theme"),style=MaterialTheme.typography.labelLarge)
                     }
@@ -147,9 +148,22 @@ private class SettingsEntry(val glyph: String, val title: String, val destructiv
         }
         item{EntryGroup(label("privacy_section"),privacyEntries)}
         if(sessionEntries.isNotEmpty())item{EntryGroup(label("logout"),sessionEntries)}
-        item{
-            Text("GeoNames · CC BY 4.0\n© OpenStreetMap contributors",Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelSmall,
-                color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+        if (user != null) item {
+            GroupCard(stringResource(R.string.account_deletion_section)) {
+                ActionRow("trash", label("delete_account"), destructive = true) { openOperation("delete_account", user) }
+            }
+        }
+        item {
+            GroupCard(stringResource(R.string.about_section)) {
+                GroupCardBody { Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME)) }
+                ActionRow("link", stringResource(R.string.map_credits_geonames)) {
+                    DeviceActions.external(context, Uri.parse("https://www.geonames.org/"))
+                }
+                RowDivider()
+                ActionRow("map", stringResource(R.string.map_credits_osm)) {
+                    DeviceActions.external(context, Uri.parse("https://www.openstreetmap.org/copyright"))
+                }
+            }
         }
     }
 }

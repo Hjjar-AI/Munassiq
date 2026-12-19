@@ -79,3 +79,45 @@ whitespace checks passed. There was no Gradle/build, compilation, native test,
 emulator, screenshot or visual rendering. The user must rebuild and check light/
 dark, Arabic/English, large text, narrow screens, navigation, keyboard/insets and
 expanded-filter pagination. The source refresh does not prove visual acceptance.
+
+## Android UI review decisions
+
+The refresh shares Compose presentation across Telegram Live, the offline demo,
+and the backend edition. The final scope keeps backend network requests,
+navigation routes, validations, and business workflows on their existing paths.
+The Telegram workflow changes below apply to the offline demo where the same
+capability is available.
+
+| Review items | Decision |
+| --- | --- |
+| #1–3, #11, #25, #33, #52, #58, P9–P10 | Shared 16 dp phone gutters, 12 dp list spacing, 640 dp content width, compact headers, a 1 dp listing-card shadow, padded card bodies, Arabic font, semantic colors, and state-aware and purpose-specific icons. |
+| #4–6, #16–19, #32, #42–43, #46, P1/P4, N3/N4/N8, E5/E7 | Left-to-right rota axis in both languages and a Saturday-to-Friday Damascus week. Shared themed pickers, localized dates with Western digits, secondary Hijri dates, direction-isolated values, examples as placeholders, and requirements below fields. Use compact weekly hours and share the time-range controls. Retain the backend’s overnight ranges and existing payload. |
+| #8–10, #12–15, #29 (Telegram), #44 (Telegram), P2–P3, P5–P7, P11, N5, E1/E3/E4/E8 | Keep catalog state by tab, add local You and a filter sheet, group listing actions, and add offline place suggestions. Use one indicator per operation, explain blocked drafting, restore multiline entry, and move the pin independently of the visible map. Use labeled draft comparisons and short detail transitions. Keep pull-to-refresh as the ordinary manual refresh and retain contextual retry and verification actions. |
+| #20–24, #34–36, #45 (visibility), #60, P8, N1/N2/N6/N9, E6/E9 | Use Super admin, map pin, and pinned catalog message. Keep the existing setup flow with a bilingual checklist and expandable help. Place one backup reminder in the catalog and show the invite warning before export. Share dialogs, settings sections, form labels, and visual controls. Dim tiles in dark mode and keep credits visible in About, maps, and relevant pickers. |
+| #28, #47, #61, P12 | Use one card-level detail action with a chevron for listings and occurrences. Keep the existing non-adaptive icon shared by the demo and other flavors with their distinct labels. Keep the system-themed splash and match the window background to the app theme before the first Compose frame. |
+
+### Deferred choices
+
+| Review items | Decision and context |
+| --- | --- |
+| #7 | Verify the suspected keyboard gap on the workflow emulators before changing insets. Check the listing editor and Settings with the keyboard open. Test three-button navigation on API 24 and both navigation modes on API 35 where available. |
+| #4, #10, N5, E2 | Defer the spoken rota summary, Telegram drag and zoom, and a catalog-wide Telegram Map destination. Keep the existing panning buttons, listing maps, and Has map filter. |
+| #26, #27, #29 (backend), #30/#45 (autofill), #44 (backend) | Earlier choices were debounced search with explicit advanced filters, in-place Load more, a You tab, system autofill, and a searchable city/service sheet. The final backend scope defers those workflow changes. |
+| #31, #37–41, #49, N7 | Explicitly deferred the gallery redesign, form draft restoration and discard warning, separate upload feedback, photo resizing, field-level validation, form restructuring, and organizer photo avatar. |
+| #48, #50–51, #53 | Earlier choices were contact rows that open the relevant app, currency codes beside prices, registration confirmation followed by an explicit Enable updates action, and a compact searchable roster. These workflow changes and the list API display names are deferred. |
+| #54–57, #59, #62, E10 | Defer backend map gestures, tile reuse across visits, marker previews and progressive loading, reactive backend theme switching, optimistic Follow, and migrating all runtime label lookups. Backend map drags can compete with scrolling; Telegram uses taps and directional buttons. The earlier tile-caching choice is retained here for the next map pass. |
+
+### UI acceptance
+
+Workflow **03 Android on emulators** exercises the demo, Live preview fixtures,
+and backend validation UI on API 24 and 35. Cases cover independent tab state,
+filter reset, saved listings, draft discard, rejected editor inputs, picker and
+confirmation cancellation, password visibility, backend credits and navigation,
+and card and form actions. The suites also cover Saturday–Friday week
+boundaries, open/ongoing status edges, and pin projection across the antimeridian.
+Compare Arabic and English in light and dark themes on a narrow phone and a
+wide viewport. Include large text, TalkBack, picker cancellation, overnight
+backend hours, and accurate Telegram pin placement while map images reload.
+Capture the catalog, details, editor, Settings, and dialogs against the source
+commit and APK. Gradle builds, connected checks, and visual acceptance remain
+pending user-run builds.

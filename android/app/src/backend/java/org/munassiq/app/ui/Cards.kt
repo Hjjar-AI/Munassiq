@@ -39,17 +39,17 @@ internal fun statusTone(status: String): Tone = when (status) {
             StatusPill(label(kindKey), Tone.Neutral, glyph = glyph)
             if (status.isNotBlank()) StatusPill(label(status), statusTone(status))
         }
-        Text(heading, style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(heading, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            AppGlyph("forward", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         payload.optString("speaker_name").takeIf { it.isNotBlank() }?.let { InfoLine("user", it) }
         row.optJSONObject("date_range")?.let { range ->
-            InfoLine("clock", formatTime(context, range.optString("start")) + " — " + formatTime(context, range.optString("end")))
+            InfoLine("clock", technicalText(formatTime(context, range.optString("start")) + " — " + formatTime(context, range.optString("end"))))
         }
         payload.optString("address").takeIf { it.isNotBlank() }?.let { InfoLine("map", it) }
         row.optString("rejection_reason").takeIf { it.isNotBlank() }?.let { InlineBanner(it, Tone.Error) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = onOpen) { Text(label("open_details")) }
-            if (onEdit != null) OutlinedButton(onClick = onEdit) { Text(label("edit")) }
-        }
+        if (onEdit != null) OutlinedButton(onClick = onEdit) { Text(label("edit")) }
     }
 }
 

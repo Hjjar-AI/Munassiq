@@ -14,6 +14,9 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import org.munassiq.app.BuildConfig
+import org.munassiq.app.R
+import androidx.compose.ui.res.stringResource
+import java.time.format.TextStyle
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
@@ -54,12 +57,12 @@ import java.time.ZoneId
     val report=FormSpec("reports/","POST","report",listOf(Field("reason","choice",listOf("spam","wrong_info","other")),Field("text","long",optional=true)),JSONObject().put("item_id",id))
     val duplicate=FormSpec("events/$id/duplicate/","POST","duplicate",listOf(Field("starts_at","date"),Field("time_zone"),Field("title",optional=true)))
     val isOwner=kind=="event"&&state.user?.optLong("id")==item.optLong("owner_id")
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=CatalogGutter,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
         item{
             CatalogDetailTitle(if(kind=="event")"events" else "services",title){
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                    payload.optString("mode").takeIf{it.isNotBlank()}?.let{StatusPill(label(it),Tone.Info)}
-                    payload.optString("type").takeIf{it.isNotBlank()}?.let{StatusPill(label(it),Tone.Info)}
+                    payload.optString("mode").takeIf{it.isNotBlank()}?.let{StatusPill(label(it),Tone.Neutral)}
+                    payload.optString("type").takeIf{it.isNotBlank()}?.let{StatusPill(label(it),Tone.Neutral)}
                     item.optString("status").takeIf{it.isNotBlank()&&it!="approved"}?.let{StatusPill(label(it),statusTone(it))}
                 }
             }
@@ -134,10 +137,16 @@ import java.time.ZoneId
                     if(row.optBoolean("archived"))StatusPill(label("archive"),Tone.Neutral)
                     if(row.optBoolean("cancelled"))StatusPill(label("cancelled"),Tone.Error)
                 }
-                InfoLine("clock",formatTime(context,row.optString("event_local_start"))+" — "+formatTime(context,row.optString("event_local_end")))
-                InfoLine("globe",row.optString("time_zone"))
-                InfoLine("phone",label("your_local_time")+": "+formatTime(context,OffsetDateTime.parse(row.getString("starts_at")).atZoneSameInstant(ZoneId.systemDefault()).toOffsetDateTime().toString()))
-                FilledTonalButton(onClick={openOccurrence()}){Text(label("open_details"))}
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        InfoLine("clock", technicalText(formatTime(context, row.optString("event_local_start")) +
+                            " — " + formatTime(context, row.optString("event_local_end"))))
+                        InfoLine("globe", eventZoneLabel(row.optString("time_zone")))
+                        val local = displayDeviceTime(row)
+                        if (local != null) InfoLine("clock", label("your_local_time") + " · " + technicalText(formatTime(context, local)))
+                    }
+                    AppGlyph("forward", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         if(linked.isNotEmpty()){
@@ -168,7 +177,7 @@ import java.time.ZoneId
     LaunchedEffect(id,state.user){if(state.user!=null){runCatching{roster=rows(model.lookup("organizer/occurrences/$id/registrants/"))};runCatching{stats=model.lookup("organizer/occurrences/$id/stats/") as JSONObject}}}
     val readonly=row.optBoolean("archived")||row.optBoolean("cancelled")||OffsetDateTime.parse(row.getString("starts_at")).toInstant().isBefore(java.time.Instant.now())
     val registerCaption=label("register");val removeReminder=label("remove_reminder");val cancelCaption=label("cancel_event")
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=CatalogGutter,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
         item{
             CatalogDetailTitle("events",row.optJSONObject("payload")?.optString("title").orEmpty()){
                 FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -180,10 +189,14 @@ import java.time.ZoneId
         }
         item{
             GroupCard{
-                InfoRow("clock",row.optString("time_zone"),formatTime(context,row.optString("event_local_start")))
-                RowDivider()
-                InfoRow("globe",label("your_local_time"),formatTime(context,row.optString("user_local_start")))
+                InfoRow("clock", stringResource(R.string.event_time_zone_label) + " · " + eventZoneLabel(row.optString("time_zone")),
+                    formatTime(context, row.optString("event_local_start")))
+                displayDeviceTime(row)?.let {
+                    RowDivider()
+                    InfoRow("globe", label("your_local_time"), formatTime(context, it))
+                }
             }
+            EventHijriCaption(row.optString("event_local_start"))
         }
         item{FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)){QuickAction("events",label("add_calendar")){DeviceActions.calendar(context,row)}}}
         if(!readonly)item{
@@ -244,3 +257,17 @@ import java.time.ZoneId
         }
     }
 }
+
+
+@Composable
+private fun eventZoneLabel(id: String): String {
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    return if (id == "Asia/Damascus") stringResource(R.string.map_location_zone)
+    else runCatching { ZoneId.of(id).getDisplayName(TextStyle.FULL, locale) }.getOrDefault(technicalText(id))
+}
+
+private fun displayDeviceTime(row: JSONObject): String? = runCatching {
+    val event = OffsetDateTime.parse(row.getString("event_local_start"))
+    val local = event.atZoneSameInstant(ZoneId.systemDefault()).toOffsetDateTime()
+    local.toString().takeIf { local.offset != event.offset }
+}.getOrNull()

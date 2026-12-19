@@ -31,7 +31,7 @@ the source-only Git hook in an individual checkout, run
 | --- | --- |
 | 01 Repository | Source integrity, APK inspection regression tests, workflow policy and actionlint |
 | 02 Android | Compile, Telegram JVM checks, both together (review), Android lint or debug APK previews |
-| 03 Telegram on Android | API 24 and 35 offline demo and Live fixture results |
+| 03 Android on emulators | API 24 and 35 Telegram demo, Live fixtures, and backend validation results |
 | 04 Dependencies | Resolved variant, KSP, and settings/project buildscript Maven coordinates and OSV findings |
 | 05 History | Redacted finding count for repository history |
 | 06 Security | Android and Actions CodeQL where the repository has access |
@@ -70,9 +70,10 @@ workspace distinct from the signed Live app. Use debug previews with disposable
 groups. Use workflow 07 for a real catalog. Workflow 08 uses the filename
 `munassiq-unsigned.apk` for inspection.
 
-The emulator workflow builds the two Telegram debug APKs and their test APKs
-once, then runs API 24 and 35 in sequence on the same runner. The Live suite
-uses offline fixtures for Keystore-backed recovery, reset, and map cache reuse.
+The emulator workflow builds the Telegram demo, Live preview, and backend
+validation APKs and their test APKs once, then runs API 24 and 35 in sequence.
+The Live suite uses offline fixtures for workspace recovery, reset, and tile reuse.
+The backend suite exercises offline presentation and confirms validation mode.
 Each emulator uses two virtual CPUs and 2 GiB
 of guest RAM. If one API fails, the workflow still attempts the other and records
 their evidence separately. Gradle user-home state uses GitHub's cache and emulator

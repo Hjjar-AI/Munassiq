@@ -54,6 +54,7 @@ import kotlin.math.*
     val selectedColor=MaterialTheme.colorScheme.tertiary
     val haloColor=MaterialTheme.colorScheme.surface
     val canvasBackground=MaterialTheme.colorScheme.surfaceContainerHigh
+    val tileTint = mapTileTint()
     fun project(lat:Double,lon:Double):Pair<Double,Double>{val size=256.0*2.0.pow(zoom);val sine=sin(lat.coerceIn(-85.0,85.0)*PI/180);return (lon+180)/360*size to (.5-ln((1+sine)/(1-sine))/(4*PI))*size}
     fun unproject(x:Double,y:Double):Pair<Double,Double>{val size=256.0*2.0.pow(zoom);return atan(sinh(PI*(1-2*y/size)))*180/PI to ((x/size*360)%360+360)%360-180}
     LaunchedEffect(reload){if(!picker)try{
@@ -102,7 +103,7 @@ import kotlin.math.*
                 tiles.forEach{(key,image)->
                     val parts=key.split(':')
                     if(parts[0].toInt()!=zoom)return@forEach
-                    drawImage(image,dstOffset=IntOffset((parts[1].toInt()*256-center.first+size.width/2).toInt(),(parts[2].toInt()*256-center.second+size.height/2).toInt()),dstSize=IntSize(256,256))
+                    drawImage(image,dstOffset=IntOffset((parts[1].toInt()*256-center.first+size.width/2).toInt(),(parts[2].toInt()*256-center.second+size.height/2).toInt()),dstSize=IntSize(256,256),colorFilter=tileTint)
                 }
                 markers.groupBy{row->val p=row.getJSONObject("payload");val pos=project(p.optDouble("latitude"),p.optDouble("longitude"));floor(pos.first/35).toInt() to floor(pos.second/35).toInt()}.values.forEach{group->
                     val p=group.first().getJSONObject("payload");val pos=project(p.optDouble("latitude"),p.optDouble("longitude"))

@@ -23,7 +23,7 @@
     <string name="tg_save_draft">Save draft</string>
     <string name="tg_conflict">The shared version changed. Review it before applying your draft.</string>
     <string name="tg_current_version">Current published version</string>
-    <string name="tg_reapply">Apply reviewed draft to current version</string>
+    <string name="tg_reapply">Reapply draft</string>
     <string name="tg_publish">Publish</string>
     <string name="tg_discard">Discard draft</string>
     <string name="tg_setup">Connect a catalog</string>
@@ -31,7 +31,7 @@
     <string name="tg_setup_hint">Create a dedicated private supergroup. Add the bot as admin with pin permission, leave pins empty, restrict member posting and pinning, and keep auto-delete off. Readers can use their invite without joining the group.</string>
     <string name="tg_token">Bot token</string>
     <string name="tg_group">Telegram group ID</string>
-    <string name="tg_invite_password">Invite password · at least 12 characters</string>
+    <string name="tg_invite_password">Invite password</string>
     <string name="tg_join_or_recover">Open invite or super-admin backup</string>
     <string name="tg_demo_join_admin">Join with sample admin invite</string>
     <string name="tg_demo_join_reader">Join with sample reader invite</string>
@@ -47,7 +47,7 @@
     <string name="tg_demo_advance">Advance to next handoff</string>
     <string name="tg_demo_offline">Toggle simulated connection</string>
     <string name="tg_demo_race">Simulate a competing publication</string>
-    <string name="tg_demo_interrupt">Interrupt the next publication after sending</string>
+    <string name="tg_demo_interrupt">Simulate interruption</string>
     <string name="tg_demo_reset">Reset demo</string>
     <string name="tg_demo_applied">Demo action applied</string>
     <string name="tg_demo_enroll">Try setup or an invite</string>
@@ -61,7 +61,7 @@
     <string name="tg_weekly">Weekly schedule</string>
     <string name="tg_dated">Dated overrides</string>
     <string name="tg_override_date">Override date</string>
-    <string name="tg_copy_day">Create override from weekly schedule</string>
+    <string name="tg_copy_day">Copy weekly hours</string>
     <string name="tg_block_day">Leave this day unassigned</string>
     <string name="tg_remove_override">Use weekly schedule on this date</string>
     <string name="tg_start_hour">Start · HH:MM</string>
@@ -115,7 +115,7 @@
     <string name="tg_backup_password">Backup password</string>
     <string name="tg_backup_pending">Backup needs verification</string>
     <string name="tg_backup_reminder">Verify a super-admin backup. If this device is lost, the backup file and its password are needed to recover administration.</string>
-    <string name="tg_backup_verified">Owner backup verified</string>
+    <string name="tg_backup_verified">Super-admin backup verified</string>
     <string name="tg_basics">Basics</string>
     <string name="tg_bookmark">Save listing</string>
     <string name="tg_cancel">Cancel</string>
@@ -141,7 +141,7 @@
     <string name="tg_copy_coordinates">Copy coordinates</string>
     <string name="tg_copy_diagnostics">Copy diagnostics</string>
     <string name="tg_created">Catalog created</string>
-    <string name="tg_currency">Currency code · SYP, USD, EUR</string>
+    <string name="tg_currency">Currency code</string>
     <string name="tg_damascus">Damascus time</string>
     <string name="tg_date_pattern">YYYY-MM-DD HH:MM · Damascus time</string>
     <string name="tg_demo_badge">Demo</string>
@@ -158,7 +158,7 @@
     <string name="tg_draft_saved">Draft saved</string>
     <string name="tg_draft_section">Draft review</string>
     <string name="tg_duplicate">Duplicate</string>
-    <string name="tg_dynamic_color">Use device colours</string>
+    <string name="tg_dynamic_color">Use device colors</string>
     <string name="tg_edited">Edited</string>
     <string name="tg_empty_list_hint">Try another search or change the filters.</string>
     <string name="tg_ends">Ends</string>
@@ -176,7 +176,7 @@
     <string name="tg_group_setup">Prepare your Telegram group</string>
     <string name="tg_has_map">Has map</string>
     <string name="tg_hijri">Also display Hijri dates</string>
-    <string name="tg_hours_timezone">Service time zone · IANA name</string>
+    <string name="tg_hours_timezone">Service time zone</string>
     <string name="tg_hours_windows">Working hours · HH:MM–HH:MM</string>
     <string name="tg_import_catalog">Create from catalog export</string>
     <string name="tg_import_notice">The new catalog gets new invites. Any drafts from the old workspace stay out of the import. The imported rota stays a draft until the owner verifies a new backup and publishes it.</string>
@@ -233,10 +233,10 @@
     <string name="tg_remove_category">Remove this category from the catalog and its listings?</string>
     <string name="tg_removed">Removed</string>
     <string name="tg_rename_admin">Save admin name</string>
-    <string name="tg_repair_pin">Repair missing pin</string>
-    <string name="tg_repair_pin_question">Restore the missing pin using this device’s last verified catalog?</string>
-    <string name="tg_replace_pin">Replace a stale catalog pin</string>
-    <string name="tg_replace_pin_question">Replace only a demonstrably older pin from this catalog with the last verified local copy. Review the data and confirm before continuing.</string>
+    <string name="tg_repair_pin">Restore pinned catalog message</string>
+    <string name="tg_repair_pin_question">Restore the pinned catalog message using this device’s last verified catalog?</string>
+    <string name="tg_replace_pin">Replace pinned catalog message</string>
+    <string name="tg_replace_pin_question">Replace only an older pinned catalog message from this catalog with the last verified local copy. Review the data and confirm before continuing.</string>
     <string name="tg_results_count">Listings shown: %1$d</string>
     <string name="tg_rota_changed">The shared catalog changed. Review the current rota before applying this local draft.</string>
     <string name="tg_rota_has_admins">Admins added</string>
@@ -247,7 +247,7 @@
     <string name="tg_service_hours">Working hours</string>
     <string name="tg_service_note">Service type notes</string>
     <string name="tg_service_type">Service type</string>
-    <string name="tg_setup_checklist">Owner setup checklist</string>
+    <string name="tg_setup_checklist">Super-admin setup checklist</string>
     <string name="tg_snapshot_info">Catalog revision %1$d · %2$s</string>
     <string name="tg_speaker">Speaker</string>
     <string name="tg_starts">Starts</string>
@@ -273,4 +273,72 @@
     <string name="tg_your_role">Your role</string>
     <string name="tg_yours">Your draft</string>
     <string name="tg_already_connected">This device already has a catalog. Check Device data in Settings before connecting to another one.</string>
+  <string name="tg_filters">Filters</string>
+  <string name="tg_filters_count">Filters (%1$d)</string>
+  <string name="tg_clear_filters">Clear filters</string>
+  <string name="tg_verified_at">Verified · %1$s</string>
+  <string name="tg_just_now">Just now</string>
+  <string name="tg_every_hour">Every hour</string>
+  <string name="tg_every_day">Every day</string>
+  <string name="tg_one_day_before">1 day before</string>
+  <string name="tg_one_hour_before">1 hour before</string>
+  <string name="tg_work_in_progress">Wait for the current operation to finish.</string>
+  <string name="tg_move_blocks_draft">Finish moving the catalog before creating a draft.</string>
+  <string name="tg_closed_day">Closed</string>
+  <string name="tg_copy_hours">Copy hours to other days</string>
+  <string name="tg_add_time_range">Add time range</string>
+  <string name="tg_remove_time_range">Remove time range</string>
+  <string name="tg_from_time">From</string>
+  <string name="tg_until_time">Until</string>
+  <string name="tg_choose_existing_place">Choose a place from the catalog</string>
+  <string name="tg_current_value_missing">No value</string>
+  <string name="tg_unchanged_fields">Unchanged fields</string>
+  <string name="tg_settings_appearance">Appearance and catalog</string>
+  <string name="tg_settings_notifications">Notifications</string>
+  <string name="tg_settings_support">About and help</string>
+  <string name="tg_reminders_section">Event reminders</string>
+  <string name="tg_saved_empty">Saved listings will appear here.</string>
+  <string name="tg_reminders_empty">No event reminders yet.</string>
+  <string name="tg_welcome_title">Welcome to Munassiq</string>
+  <string name="tg_setup_group_instruction">Create a dedicated private supergroup and leave its pinned messages empty.</string>
+  <string name="tg_setup_bot_instruction">Create a bot in BotFather and add it as an administrator with permission to pin messages.</string>
+  <string name="tg_setup_permissions_instruction">Restrict member posting and pinning, and turn off auto-delete.</string>
+  <string name="tg_setup_help">Setup help</string>
+
+
+  <string name="tg_kb_refresh">Refresh catalog</string>
+  <string name="tg_registration_action">Register</string>
+
+  <string name="tg_no_places">No matching places.</string>
+  <string name="tg_compact_today">Today</string>
+  <plurals name="tg_minutes_ago">
+    <item quantity="one">%1$d minute ago</item>
+    <item quantity="other">%1$d minutes ago</item>
+  </plurals>
+  <plurals name="tg_listing_count">
+    <item quantity="one">%1$d listing</item>
+    <item quantity="other">%1$d listings</item>
+  </plurals>
+  <plurals name="tg_reminder_minutes">
+    <item quantity="one">%1$d minute before</item>
+    <item quantity="other">%1$d minutes before</item>
+  </plurals>
+  <plurals name="tg_alert_hours">
+    <item quantity="one">Every hour</item>
+    <item quantity="other">Every %1$d hours</item>
+  </plurals>
+  <plurals name="tg_archive_days">
+    <item quantity="one">%1$d extra day</item>
+    <item quantity="other">%1$d extra days</item>
+  </plurals>
+  <plurals name="tg_new_listings">
+    <item quantity="one">%1$d new event</item>
+    <item quantity="other">%1$d new events</item>
+  </plurals>
+  <plurals name="tg_expired_overrides">
+    <item quantity="one">Remove %1$d expired date override</item>
+    <item quantity="other">Remove %1$d expired date overrides</item>
+  </plurals>
+  <string name="tg_demo_interrupt_help">The simulated interruption happens after sending.</string>
+  <string name="tg_copy_hours_replace">This replaces existing hours on the selected days.</string>
 </resources>

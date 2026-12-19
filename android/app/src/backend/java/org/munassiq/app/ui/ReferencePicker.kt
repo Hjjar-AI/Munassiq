@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import org.munassiq.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -45,6 +47,8 @@ import org.json.JSONObject
         SideEffect { choices.forEach{(id,name)->selectedLabels[id]=name} }
         val selected = if(value.isNotBlank() && choices.none{it.first==value})listOf(value to (selectedLabels[value]?:value)) else emptyList()
         Selection(caption, value, selected + (if (optional) listOf("" to label("none")) else emptyList()) + choices, onSelect)
+        if (path.startsWith("cities/")) Text(stringResource(R.string.map_credits_geonames),
+            style = MaterialTheme.typography.labelSmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let { Text(it); TextButton(onClick = { retry++ }) { Text(label("retry")) } }
         if (next != null) TextButton(enabled = !busy, onClick = { page = next ?: page }) { Text(label("load_more")) }

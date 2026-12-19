@@ -7,7 +7,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,17 +21,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -36,7 +41,7 @@ import java.time.Duration
 import java.time.Instant
 
 internal const val telegramReleases = "https://github.com/Hjjar-AI/Munassiq/releases"
-private enum class TelegramPage { CATALOG, DETAILS, EDIT, REVIEW, ROTA, SETTINGS, CREATE, DEMO }
+private enum class TelegramPage { CATALOG, YOU, SAVED, REMINDERS, DETAILS, EDIT, REVIEW, ROTA, SETTINGS, CREATE, DEMO }
 internal data class TelegramPrompt(val text: String, val action: String, val destructive: Boolean = false, val run: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,6 +63,12 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
     val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
     var stack by rememberSaveable { mutableStateOf(arrayListOf(TelegramPage.CATALOG.name)) }
     val page = TelegramPage.valueOf(stack.last())
+    val youSelected = page == TelegramPage.YOU
+    val inRoot = page == TelegramPage.CATALOG || youSelected
+    val workspaceKey = workspace.connection?.project.orEmpty()
+    val catalogState = key(workspaceKey) { rememberSaveableStateHolder() }
+    var settingsSection by rememberSaveable { mutableStateOf<String?>(null) }
+
     SecureTelegramScreen(view.ready && !view.demo && (
         page == TelegramPage.CREATE || page == TelegramPage.SETTINGS && owner ||
             page == TelegramPage.CATALOG && workspace.connection == null))
@@ -70,6 +81,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
     var privacy by rememberSaveable { mutableStateOf(!preferences.privacySeen) }
     var tick by remember { mutableStateOf(model.now()) }
     var trusted by remember { mutableStateOf(model.trustedTime()) }
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val listing = selection?.let { id ->
         if (draft?.changes?.containsKey(id) == true) draft.changes[id]
         else current?.listings?.firstOrNull { it.id == id }
@@ -110,7 +122,14 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
         if (page == TelegramPage.ROTA) model.rotaDraft = null
         if (page == TelegramPage.EDIT) editorDirty = false
         if (page == TelegramPage.CREATE) model.enrollmentToken = ""
-        if (page == TelegramPage.SETTINGS) { model.clearExportPassword(); model.verificationPassword = "" }
+        if (page == TelegramPage.SETTINGS) {
+            model.clearExportPassword()
+            model.verificationPassword = ""
+            if (settingsSection != null) {
+                settingsSection = null
+                return
+            }
+        }
         if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
     }
     fun ask(message: Int, action: Int, destructive: Boolean = false, run: () -> Unit) {
@@ -129,7 +148,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
         .putExtra(Intent.EXTRA_TEXT, message), context.getString(R.string.share)))
     fun startNew() { selection = null; duplicate = false; editorDirty = false; push(TelegramPage.EDIT) }
     fun startEdit(value: Listing, copyListing: Boolean) {
-        selection = value.id; kind = value.kind.name; duplicate = copyListing; editorDirty = false
+        selection = value.id; duplicate = copyListing; editorDirty = false
         push(TelegramPage.EDIT)
     }
     BackHandler(stack.size > 1) { requestBack() }
@@ -138,61 +157,83 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
         if (model.inviteUri != null && workspace.connection != null) {
             val result = snackbar.showSnackbar(context.getString(R.string.tg_already_connected), context.getString(R.string.settings))
             model.inviteUri = null
-            if (result == SnackbarResult.ActionPerformed) stack = arrayListOf(TelegramPage.CATALOG.name, TelegramPage.SETTINGS.name)
+            if (result == SnackbarResult.ActionPerformed) {
+                settingsSection = null
+                stack = arrayListOf(TelegramPage.CATALOG.name, TelegramPage.SETTINGS.name)
+            }
         }
     }
     val arabic = context.resources.configuration.locales[0].language == "ar"
-    val arabicFont = remember { FontFamily(Font(R.font.noto_sans_arabic_regular), Font(R.font.noto_sans_arabic_bold, FontWeight.Bold)) }
+    val arabicFont = CatalogArabicFont()
     CompositionLocalProvider(LocalTelegramHijri provides appearance.second) {
         MunassiqTheme(dark == "dark" || dark == "system" && isSystemInDarkTheme(), dynamic = appearance.first,
-            font = if (arabic) arabicFont else FontFamily.SansSerif, compactEnglish = !arabic) {
+            font = if (arabic) arabicFont else FontFamily.SansSerif, compactEnglish = !arabic, arabic = arabic) {
             Scaffold(
                 topBar = {
-                    TopAppBar(
-                        title = { Text(stringResource(when (page) {
+                    CatalogHeader(
+                        title = stringResource(when (page) {
                             TelegramPage.CATALOG -> R.string.app_name
-                            TelegramPage.DETAILS -> if (selectedKind == ListingKind.EVENT) R.string.tg_event_details else R.string.tg_service_details
-                            TelegramPage.EDIT -> if (listing != null && !duplicate) R.string.edit else selectedKind.newLabel()
+                            TelegramPage.YOU -> R.string.you_tab
+                            TelegramPage.SAVED -> R.string.tg_saved
+                            TelegramPage.REMINDERS -> R.string.tg_reminders_section
+                            TelegramPage.DETAILS -> if (listing?.kind == ListingKind.EVENT) R.string.tg_event_details else R.string.tg_service_details
+                            TelegramPage.EDIT -> if (listing != null && !duplicate) R.string.edit else (listing?.kind ?: selectedKind).newLabel()
                             TelegramPage.REVIEW -> R.string.tg_draft_section
                             TelegramPage.ROTA -> R.string.tg_rota
-                            TelegramPage.SETTINGS -> R.string.settings
+                            TelegramPage.SETTINGS -> settingsSection?.let { AccessSection.valueOf(it).title } ?: R.string.settings
                             TelegramPage.CREATE -> R.string.tg_create
                             TelegramPage.DEMO -> R.string.tg_demo_controls
-                        }), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        navigationIcon = { if (stack.size > 1) GlyphAction("back", R.string.back, onClick = ::requestBack) },
+                        }),
+                        onBack = if ((!inRoot && stack.size > 1) || settingsSection != null && page == TelegramPage.SETTINGS)
+                            ::requestBack else null,
                         actions = {
                             if (view.demo && page == TelegramPage.CATALOG) {
                                 TextButton(onClick = { push(TelegramPage.DEMO) }) { Text(stringResource(R.string.tg_demo_badge)) }
                             }
-                            if (page != TelegramPage.CREATE && page != TelegramPage.DEMO && workspace.connection != null)
-                                GlyphAction("refresh", R.string.tg_refresh, !view.busy) { model.refresh() }
-                            if (page == TelegramPage.CATALOG)
-                                GlyphAction("settings", R.string.settings) { push(TelegramPage.SETTINGS) }
+                            if (page == TelegramPage.CATALOG && current == null)
+                                GlyphAction("settings", R.string.settings) { settingsSection = null; push(TelegramPage.SETTINGS) }
                         })
                 },
                 bottomBar = {
-                    if (page == TelegramPage.CATALOG && current != null) NavigationBar {
-                        for (tab in ListingKind.entries) NavigationBarItem(selected = selectedKind == tab,
-                            onClick = { kind = tab.name }, icon = { AppGlyph(tab.glyph()) },
+                    if (inRoot && current != null) NavigationBar {
+                        for (tab in ListingKind.entries) NavigationBarItem(selected = !youSelected && selectedKind == tab,
+                            onClick = { kind = tab.name; home() }, icon = { AppGlyph(tab.glyph()) },
                             label = { Text(stringResource(tab.label())) })
+                        NavigationBarItem(selected = youSelected,
+                            onClick = { stack = arrayListOf(TelegramPage.CATALOG.name, TelegramPage.YOU.name) },
+                            icon = { AppGlyph("user") }, label = { Text(stringResource(R.string.you_tab)) })
                     }
                 },
                 floatingActionButton = {
                     if (page == TelegramPage.CATALOG && current != null && editor) {
-                        ExtendedFloatingActionButton(onClick = { if (allowDraft && !view.busy) startNew() },
-                            modifier = Modifier.semantics { if (!allowDraft || view.busy) disabled() },
-                            icon = { AppGlyph("plus") }, text = { Text(stringResource(selectedKind.newLabel())) })
+                        if (allowDraft && !view.busy) {
+                            ExtendedFloatingActionButton(onClick = ::startNew,
+                                icon = { AppGlyph("plus") }, text = { Text(stringResource(selectedKind.newLabel())) })
+                        } else {
+                            FilledTonalButton(onClick = {}, enabled = false) {
+                                AppGlyph("plus")
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(selectedKind.newLabel()))
+                            }
+                        }
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (view.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (view.busy && view.ready && (!view.refreshing || page != TelegramPage.CATALOG))
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (page == TelegramPage.CATALOG && current != null && editor &&
+                        (workspace.move != null || view.busy)) {
+                        Text(stringResource(if (workspace.move != null) R.string.tg_move_blocks_draft else R.string.tg_work_in_progress),
+                            Modifier.widthIn(max = CatalogWidth).padding(horizontal = CatalogGutter, vertical = 4.dp),
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     if (page == TelegramPage.CATALOG && needsBackup) InlineBanner(
                         stringResource(R.string.tg_backup_reminder), Tone.Warning,
                         Modifier.widthIn(max = 640.dp).padding(horizontal = 12.dp, vertical = 6.dp),
                         actionLabel = stringResource(R.string.tg_verify_backup),
-                        onAction = { push(TelegramPage.SETTINGS) }, live = true)
+                        onAction = { settingsSection = AccessSection.BACKUP.name; push(TelegramPage.SETTINGS) }, live = true)
                     val offline = view.error == Problem.CONNECTION && current != null
                     val pending = workspace.attempt != null || workspace.move != null
                     val showPending = pending && page != TelegramPage.CATALOG
@@ -213,7 +254,18 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                             onDismiss = if (view.ready) model::dismissError else null,
                             dismissDescription = stringResource(R.string.close), live = true)
                     }
-                    Crossfade(page, label = "telegram-page") { destination ->
+                    AnimatedContent(page, label = "telegram-page", transitionSpec = {
+                        when {
+                            targetState == TelegramPage.DETAILS &&
+                                initialState in listOf(TelegramPage.CATALOG, TelegramPage.SAVED, TelegramPage.REMINDERS) ->
+                                slideInHorizontally(tween(190)) { it * direction } togetherWith ExitTransition.None
+                            initialState == TelegramPage.DETAILS &&
+                                targetState in listOf(TelegramPage.CATALOG, TelegramPage.SAVED, TelegramPage.REMINDERS) ->
+                                (EnterTransition.None togetherWith slideOutHorizontally(tween(190)) { it * direction })
+                                    .apply { targetContentZIndex = -1f }
+                            else -> EnterTransition.None togetherWith ExitTransition.None
+                        }
+                    }) { destination ->
                         when (destination) {
                             TelegramPage.CATALOG -> when {
                                 !view.ready && view.busy -> TelegramPane { repeat(3) { SkeletonCard() } }
@@ -221,17 +273,50 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                 workspace.connection == null && !pending -> TelegramPane {
                                     TelegramEnrollment(model, view, onCreate = { push(TelegramPage.CREATE) })
                                 }
-                                else -> TelegramCatalogList(view, selectedKind, turn, tick, trusted != null, draft,
+                                else -> catalogState.SaveableStateProvider(selectedKind.name) { TelegramCatalogList(view, selectedKind, turn, tick, trusted != null, draft,
                                     preferences.archiveDelay, preferences.archiveVisible, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
                                     preferenceVersion = preferenceVersion, onRefresh = { model.refresh() },
                                     onDetails = { selection = it; push(TelegramPage.DETAILS) },
                                     onReview = { push(TelegramPage.REVIEW) },
                                     onVerify = { model.execute { session.releaseAttempt() } }, onAbandon = {
                                         ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
-                                    })
+                                    }) }
+                            }
+                            TelegramPage.YOU -> TelegramPane {
+                                GroupCard(stringResource(R.string.you_tab)) {
+                                    ActionRow("star", stringResource(R.string.tg_saved)) { push(TelegramPage.SAVED) }
+                                    if (!view.demo && workspace.connection != null) {
+                                        RowDivider()
+                                        ActionRow("bell", stringResource(R.string.tg_reminders_section)) { push(TelegramPage.REMINDERS) }
+                                    }
+                                    RowDivider()
+                                    ActionRow("settings", stringResource(R.string.settings)) {
+                                        settingsSection = null
+                                        push(TelegramPage.SETTINGS)
+                                    }
+                                }
+                            }
+                            TelegramPage.SAVED, TelegramPage.REMINDERS -> TelegramPane {
+                                val reminders = destination == TelegramPage.REMINDERS
+                                val reminderIds = remember(preferenceVersion, workspaceKey) { preferences.reminders(workspaceKey).keys }
+                                val entries = current?.listings.orEmpty().filter {
+                                    if (reminders) it.id in reminderIds && it.start?.isAfter(tick) == true
+                                    else it.id in workspace.bookmarks
+                                }
+                                if (entries.isEmpty()) EmptyState(if (reminders) "bell" else "star",
+                                    stringResource(if (reminders) R.string.tg_reminders_empty else R.string.tg_saved_empty))
+                                entries.forEach { entry ->
+                                    ListingCard(entry, entry.isOngoing(tick),
+                                        entry.hours?.isOpen(tick) == true, entry.id in workspace.bookmarks, false) {
+                                        selection = entry.id
+                                        push(TelegramPage.DETAILS)
+                                    }
+                                }
                             }
                             TelegramPage.SETTINGS -> TelegramPane {
                                 TelegramAccess(model, view, owner, allowPublication, dark, preferences, preferenceVersion,
+                                    section = settingsSection?.let { AccessSection.valueOf(it) },
+                                    onSection = { settingsSection = it.name },
                                     onPreference = ::changePreference, onLanguage = onLanguageChange,
                                     onTheme = { selected ->
                                         dark = selected; display.edit().putString("theme", selected).apply()
@@ -261,7 +346,8 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                         model.execute(after = ::home) { session.edit(listing.id, null) }
                                     } }, load = model::mapPreview, open = ::open, launch = ::launch, copy = ::copy, share = ::share)
                             }
-                            TelegramPage.EDIT -> if (current != null) TelegramListingEditor(listing, selectedKind, duplicate,
+                            TelegramPage.EDIT -> if (current != null) TelegramListingEditor(listing, listing?.kind ?: selectedKind, duplicate,
+                                places = current.listings.map { it.location },
                                 categories = current.categories, busy = view.busy, canSave = allowDraft, map = model::mapPreview,
                                 demo = view.demo, onDirty = { if (page == TelegramPage.EDIT) editorDirty = it }, onSave = { value ->
                                     model.execute(after = {
@@ -308,11 +394,8 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                     confirmButton = { TextButton(onClick = { preferences.privacySeen = true; privacy = false }) { Text(stringResource(R.string.close)) } })
             }
             prompt?.let { dialog ->
-                AlertDialog(onDismissRequest = { prompt = null }, text = { Text(dialog.text) }, confirmButton = {
-                    TextButton(onClick = { prompt = null; dialog.run() }) {
-                        Text(dialog.action, color = if (dialog.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    }
-                }, dismissButton = { TextButton(onClick = { prompt = null }) { Text(stringResource(R.string.tg_cancel)) } })
+                CatalogConfirmation(dialog.action, dialog.text, dialog.action, onDismiss = { prompt = null },
+                    destructive = dialog.destructive) { prompt = null; dialog.run() }
             }
         }
     }
@@ -330,7 +413,7 @@ internal fun TelegramPane(content: @Composable ColumnScope.() -> Unit) {
 internal fun GlyphAction(glyph: String, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
     val description = stringResource(label)
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
-        AppGlyph(glyph, color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        AppGlyph(glyph)
     }
 }
 

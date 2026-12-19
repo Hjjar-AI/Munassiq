@@ -11,7 +11,11 @@ import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +23,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -27,7 +33,6 @@ import org.munassiq.app.BuildConfig
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
 import java.time.DayOfWeek
-import java.time.temporal.WeekFields
 import java.util.UUID
 
 private val inviteTypes = arrayOf(telegramInviteMime, "application/json", "application/octet-stream")
@@ -56,7 +61,7 @@ private fun SecretField(caption: String, value: String, change: (String) -> Unit
     CatalogField(caption, value, change, keyboard = KeyboardOptions(keyboardType = KeyboardType.Password),
         transformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(), ltr = true,
         supporting = if (password && value.length < 12) stringResource(R.string.tg_password_progress, value.length) else null,
-        trailing = { GlyphAction(if (visible) "lock" else "info", if (visible) R.string.hide_password else R.string.show_password) { visible = !visible } })
+        trailing = { PasswordVisibility(visible) { visible = !visible } })
 }
 
 @Composable
@@ -65,7 +70,13 @@ internal fun TelegramEnrollment(model: TelegramModel, view: TelegramView, onCrea
         model.invitePassword = ""
         model.inviteUri = it
     }
-    SectionHeader(stringResource(R.string.tg_setup))
+    GroupCard {
+        GroupCardBody {
+            Image(painterResource(R.drawable.ic_app), contentDescription = null, modifier = Modifier.size(44.dp))
+            Text(stringResource(R.string.tg_welcome_title), style = MaterialTheme.typography.headlineSmall)
+            if (!view.demo) Text(stringResource(R.string.tg_join_hint), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
     if (view.demo) {
         for (admin in listOf(false, true)) OutlinedButton(enabled = !view.busy, onClick = {
             model.execute { importInvite(sampleInvite(admin), "") }
@@ -73,7 +84,6 @@ internal fun TelegramEnrollment(model: TelegramModel, view: TelegramView, onCrea
         OutlinedButton(enabled = !view.busy, onClick = { model.execute { create("", "") } }) { Text(stringResource(R.string.tg_create)) }
         return
     }
-    Text(stringResource(R.string.tg_join_hint))
     Button(enabled = !view.busy, onClick = { picker.launch(inviteTypes) }) {
         Text(stringResource(R.string.tg_join_or_recover))
     }
@@ -104,7 +114,20 @@ internal fun TelegramCreate(model: TelegramModel, view: TelegramView, importing:
         model.detectedGroups.singleOrNull()?.let { discovered -> if (group.isBlank()) group = discovered.toString() }
     }
     SectionHeader(stringResource(R.string.tg_group_setup))
-    Text(stringResource(R.string.tg_setup_hint))
+    GroupCard {
+        GroupCardBody {
+            listOf(R.string.tg_setup_group_instruction, R.string.tg_setup_bot_instruction,
+                R.string.tg_setup_permissions_instruction).forEach {
+                InfoLine("check", stringResource(it))
+            }
+            var help by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { help = !help }) { Text(stringResource(R.string.tg_setup_help)) }
+            if (help) {
+                Text(stringResource(R.string.tg_setup_hint))
+                Text(stringResource(R.string.tg_detect_hint))
+            }
+        }
+    }
     OutlinedButton(enabled = !view.busy, onClick = { picker.launch(arrayOf("application/json", "application/octet-stream")) }) {
         Text(stringResource(if (imported == null) R.string.tg_import_catalog else R.string.tg_change_import))
     }
@@ -115,7 +138,7 @@ internal fun TelegramCreate(model: TelegramModel, view: TelegramView, importing:
         model.detectedGroups = emptyList()
     }, password = false)
     CatalogField(stringResource(R.string.tg_group), group, { group = it }, ltr = true,
-        supporting = stringResource(R.string.tg_group_example), keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+        example = stringResource(R.string.tg_group_example), keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
     OutlinedButton(enabled = !view.busy && model.enrollmentToken.isNotBlank(), onClick = { model.discover(model.enrollmentToken) }) {
         Text(stringResource(R.string.tg_detect_group))
     }
@@ -135,11 +158,20 @@ internal fun TelegramCreate(model: TelegramModel, view: TelegramView, importing:
     }, enabled = ready, busy = view.busy)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+internal enum class AccessSection(val title: Int, val glyph: String) {
+    APPEARANCE(R.string.tg_settings_appearance, "theme"),
+    NOTIFICATIONS(R.string.tg_settings_notifications, "bell"),
+    ADMIN(R.string.tg_admin_tools, "clock"),
+    BACKUP(R.string.tg_invites_backup, "lock"),
+    SUPPORT(R.string.tg_settings_support, "info")
+}
+
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun TelegramAccess(
     model: TelegramModel, view: TelegramView, owner: Boolean, onDuty: Boolean, dark: String,
-    preferences: TelegramPreferences, preferenceVersion: Int, onPreference: () -> Unit, onLanguage: (String) -> Unit,
+    preferences: TelegramPreferences, preferenceVersion: Int, section: AccessSection?,
+    onSection: (AccessSection) -> Unit, onPreference: () -> Unit, onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit, onRota: () -> Unit, onMove: () -> Unit, onReset: () -> Unit,
     ask: (TelegramPrompt) -> Unit, copy: (String) -> Unit, open: (String) -> Unit, launch: (Intent) -> Unit
 ) {
@@ -150,7 +182,37 @@ internal fun TelegramAccess(
     val actor = workspace.connection?.actor
     val editor = owner || current?.editors?.any { it.id == actor } == true
     val needsBackup = owner && workspace.ownerRecovery?.verified != true
+    if (section == null) {
+        if (current != null) {
+            GroupCard(stringResource(R.string.tg_your_role)) {
+                GroupCardBody {
+                    val role = current.editorName(actor) ?: stringResource(R.string.tg_reader)
+                    Row(horizontalArrangement = Arrangement.spacedBy(CatalogGap)) {
+                        Avatar(role, size = 38.dp)
+                        StatusPill(role)
+                    }
+                }
+            }
+        }
+        GroupCard {
+            val available = AccessSection.entries.filter {
+                when (it) {
+                    AccessSection.NOTIFICATIONS -> current != null && !view.demo
+                    AccessSection.ADMIN -> editor && current != null
+                    AccessSection.BACKUP -> owner && current != null
+                    else -> true
+                }
+            }
+            available.forEachIndexed { index, item ->
+                if (index > 0) RowDivider()
+                ActionRow(item.glyph, stringResource(item.title)) { onSection(item) }
+            }
+        }
+        return
+    }
     val exportTitle = stringResource(R.string.share)
+    val inviteFields = remember { BringIntoViewRequester() }
+    val scrollScope = rememberCoroutineScope()
     var recipient by rememberSaveable { mutableStateOf<String?>(null) }
     var verificationUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(telegramInviteMime)) { uri ->
@@ -192,134 +254,156 @@ internal fun TelegramAccess(
         }
         when {
             actorId == ownerId && current?.ownerRecoveryHash == null -> prompt(R.string.tg_confirm_updated, R.string.tg_owner_backup, callback = callback)
-            actorId != ownerId && needsBackup && !view.demo -> prompt(R.string.tg_invite_without_backup, R.string.tg_continue, callback = callback)
+            actorId != ownerId && !view.demo -> {
+                val warning = listOfNotNull(
+                    context.getString(R.string.tg_invite_warning),
+                    context.getString(R.string.tg_invite_without_backup).takeIf { needsBackup }
+                ).joinToString("\n\n")
+                ask(TelegramPrompt(warning, context.getString(if (share) R.string.share else R.string.save),
+                    run = callback))
+            }
             else -> callback()
         }
     }
-    GroupCard(stringResource(R.string.tg_appearance)) {
-        SectionHeader(stringResource(R.string.language))
-        ChoiceChips(listOf("ar" to "العربية", "en" to "English"), language, onSelect = { if (language != it) onLanguage(it) })
-        SectionHeader(stringResource(R.string.tg_theme))
-        ChoiceChips(listOf("system" to stringResource(R.string.tg_system), "light" to stringResource(R.string.tg_light),
-            "dark" to stringResource(R.string.tg_dark)), dark, onSelect = onTheme)
-        val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
-        if (Build.VERSION.SDK_INT >= 31) ToggleRow(stringResource(R.string.tg_dynamic_color), appearance.first) {
-            preferences.dynamicColor = it; onPreference()
-        }
-        ToggleRow(stringResource(R.string.tg_hijri), appearance.second) { preferences.hijri = it; onPreference() }
-    }
-    GroupCard(stringResource(R.string.tg_catalog_preferences)) {
-        val archive = remember(preferenceVersion) { preferences.archiveDelay to preferences.archiveVisible }
-        TelegramChoice(stringResource(R.string.tg_archive_timing), listOf("-1" to stringResource(R.string.tg_archive_immediate),
-            "0" to stringResource(R.string.tg_archive_midnight)) + (1..7).map { it.toString() to stringResource(R.string.tg_archive_delay, it) },
-            archive.first.toString()) { preferences.archiveDelay = it.toInt(); onPreference() }
-        ToggleRow(stringResource(R.string.tg_archive_visible), archive.second) { preferences.archiveVisible = it; onPreference() }
-    }
-    if (current != null) {
-        GroupCard(stringResource(R.string.tg_your_role)) {
-            val role = current.editorName(actor) ?: stringResource(R.string.tg_reader)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(role, size = 38.dp)
-                StatusPill(role)
+    if (section == AccessSection.APPEARANCE) {
+        GroupCard(stringResource(R.string.tg_appearance)) {
+            GroupCardBody {
+                SectionHeader(stringResource(R.string.language))
+                ChoiceChips(listOf("ar" to "العربية", "en" to "English"), language, onSelect = { if (language != it) onLanguage(it) })
+                SectionHeader(stringResource(R.string.tg_theme))
+                ChoiceChips(listOf("system" to stringResource(R.string.tg_system), "light" to stringResource(R.string.tg_light),
+                    "dark" to stringResource(R.string.tg_dark)), dark, onSelect = onTheme)
             }
+            RowDivider()
+            val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
+            if (Build.VERSION.SDK_INT >= 31) ToggleRow(stringResource(R.string.tg_dynamic_color), appearance.first) {
+                preferences.dynamicColor = it; onPreference()
+            }
+            ToggleRow(stringResource(R.string.tg_hijri), appearance.second) { preferences.hijri = it; onPreference() }
         }
-        if (!view.demo) AlertPreferences(current, preferences, preferenceVersion, onPreference)
+        GroupCard(stringResource(R.string.tg_catalog_preferences)) {
+            val archive = remember(preferenceVersion) { preferences.archiveDelay to preferences.archiveVisible }
+            GroupCardBody { TelegramChoice(stringResource(R.string.tg_archive_timing), listOf("-1" to stringResource(R.string.tg_archive_immediate),
+                "0" to stringResource(R.string.tg_archive_midnight)) + (1..7).map { it.toString() to pluralStringResource(R.plurals.tg_archive_days, it, it) },
+                archive.first.toString()) { preferences.archiveDelay = it.toInt(); onPreference() } }
+            ToggleRow(stringResource(R.string.tg_archive_visible), archive.second) { preferences.archiveVisible = it; onPreference() }
+        }
     }
-    if (editor && current != null) {
+    if (current != null && section == AccessSection.NOTIFICATIONS && !view.demo) {
+        AlertPreferences(current, preferences, preferenceVersion, onPreference)
+    }
+    if (editor && current != null && section == AccessSection.ADMIN) {
         GroupCard(stringResource(R.string.tg_admin_tools)) {
             if (owner) ActionRow("clock", stringResource(R.string.tg_rota), onClick = onRota)
-            WeeklySchedule(current)
-            if (!view.demo) {
-                Text(stringResource(R.string.tg_export_plaintext))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = !view.busy, onClick = { json.launch("munassiq-catalog.json") }) { Text(stringResource(R.string.tg_export_json)) }
-                    OutlinedButton(enabled = !view.busy, onClick = { csv.launch("munassiq-listings.csv") }) { Text(stringResource(R.string.tg_export_csv)) }
-                }
-            }
-            if (owner) {
-                OutlinedButton(enabled = onDuty && current.parent != null && !view.busy, onClick = {
-                    prompt(R.string.tg_restore_question, R.string.tg_restore) { model.execute { session.restore() } }
-                }) { Text(stringResource(R.string.tg_restore)) }
+            GroupCardBody {
+                WeeklySchedule(current)
                 if (!view.demo) {
-                    OutlinedButton(enabled = !view.busy && workspace.move == null, onClick = onMove) { Text(stringResource(R.string.tg_move_catalog)) }
-                    OutlinedButton(enabled = !view.busy && workspace.attempt == null && workspace.move == null, onClick = {
-                        prompt(R.string.tg_repair_pin_question, R.string.tg_repair_pin) { model.execute { session.repairPin(false) } }
-                    }) { Text(stringResource(R.string.tg_repair_pin)) }
-                    OutlinedButton(enabled = !view.busy && workspace.attempt == null && workspace.move == null, onClick = {
-                        prompt(R.string.tg_replace_pin_question, R.string.tg_replace_pin, true) { model.execute { session.repairPin(true) } }
-                    }) { Text(stringResource(R.string.tg_replace_pin)) }
+                    Text(stringResource(R.string.tg_export_plaintext))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled = !view.busy, onClick = { json.launch("munassiq-catalog.json") }) { Text(stringResource(R.string.tg_export_json)) }
+                        OutlinedButton(enabled = !view.busy, onClick = { csv.launch("munassiq-listings.csv") }) { Text(stringResource(R.string.tg_export_csv)) }
+                    }
                 }
-                CategorySettings(current, onDuty && !view.busy, ask) { categories ->
-                    model.execute { session.publishCategories(current.id, categories) }
-                }
-            }
-        }
-    }
-    if (owner && current != null) GroupCard(stringResource(R.string.tg_invites_backup)) {
-        if (!view.demo) {
-            SectionHeader(stringResource(R.string.tg_setup_checklist))
-            StatusPill(stringResource(R.string.tg_created), Tone.Success)
-            StatusPill(stringResource(if (needsBackup) R.string.tg_backup_pending else R.string.tg_backup_verified),
-                if (needsBackup) Tone.Warning else Tone.Success)
-            StatusPill(stringResource(if (current.editors.isEmpty()) R.string.tg_checklist_rota else R.string.tg_rota_has_admins))
-            StatusPill(stringResource(if (workspace.inviteExported) R.string.tg_invite_exported else R.string.tg_checklist_invites))
-            if (needsBackup) InlineBanner(stringResource(R.string.tg_backup_reminder), Tone.Warning)
-            InlineBanner(stringResource(R.string.tg_invite_warning), Tone.Warning)
-            SecretField(stringResource(R.string.tg_invite_password), model.exportPassword, { model.exportPassword = it })
-            SecretField(stringResource(R.string.tg_confirm_password), model.exportConfirmation, { model.exportConfirmation = it })
-            if (model.exportConfirmation.isNotEmpty() && model.exportPassword != model.exportConfirmation)
-                Text(stringResource(R.string.tg_password_mismatch), color = MaterialTheme.colorScheme.error)
-            Text(stringResource(R.string.tg_owner_backup_hint), style = MaterialTheme.typography.bodySmall)
-        }
-        val validPassword = view.demo || model.exportPassword.length in 12..256 && model.exportPassword == model.exportConfirmation
-        if (!view.demo) {
-            OutlinedButton(enabled = onDuty && validPassword && !view.busy, onClick = { export(ownerId, "owner", false) }) {
-                Text(stringResource(R.string.tg_owner_backup))
-            }
-            OutlinedButton(enabled = !view.busy, onClick = { verify.launch(inviteTypes) }) { Text(stringResource(R.string.tg_verify_backup)) }
-            verificationUri?.let { uri ->
-                SecretField(stringResource(R.string.tg_backup_password), model.verificationPassword, { model.verificationPassword = it })
-                Button(enabled = !view.busy && model.verificationPassword.length in 12..256, onClick = {
-                    val password = model.verificationPassword
-                    model.verificationPassword = ""
-                    verificationUri = null
-                    model.verifyBackup(uri, password)
-                }) { Text(stringResource(R.string.tg_verify_backup)) }
-                TextButton(onClick = { verificationUri = null; model.verificationPassword = "" }) { Text(stringResource(R.string.tg_cancel)) }
-            }
-        }
-        for ((id, name) in listOf(null to stringResource(R.string.tg_reader)) + current.editors.map { it.id to it.name }) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = onDuty && validPassword && !view.busy, onClick = { export(id, name, false) }) {
-                    Text(stringResource(R.string.tg_invite_for, name))
-                }
-                if (!view.demo) GlyphAction("share", R.string.share, onDuty && validPassword && !view.busy) {
-                    export(id, name, true)
+                if (owner) {
+                    OutlinedButton(enabled = onDuty && current.parent != null && !view.busy, onClick = {
+                        prompt(R.string.tg_restore_question, R.string.tg_restore) { model.execute { session.restore() } }
+                    }) { Text(stringResource(R.string.tg_restore)) }
+                    if (!view.demo) {
+                        OutlinedButton(enabled = !view.busy && workspace.move == null, onClick = onMove) { Text(stringResource(R.string.tg_move_catalog)) }
+                        OutlinedButton(enabled = !view.busy && workspace.attempt == null && workspace.move == null, onClick = {
+                            prompt(R.string.tg_repair_pin_question, R.string.tg_repair_pin) { model.execute { session.repairPin(false) } }
+                        }) { Text(stringResource(R.string.tg_repair_pin)) }
+                        OutlinedButton(enabled = !view.busy && workspace.attempt == null && workspace.move == null, onClick = {
+                            prompt(R.string.tg_replace_pin_question, R.string.tg_replace_pin, true) { model.execute { session.repairPin(true) } }
+                        }) { Text(stringResource(R.string.tg_replace_pin)) }
+                    }
+                    CategorySettings(current, onDuty && !view.busy, ask) { categories ->
+                        model.execute { session.publishCategories(current.id, categories) }
+                    }
                 }
             }
         }
     }
-    GroupCard(stringResource(R.string.tg_diagnostics)) {
-        val version = stringResource(R.string.tg_version_info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, catalogSchema)
-        val diagnostics = buildList {
-            add(version)
-            current?.let { add(stringResource(R.string.tg_snapshot_info, it.sequence, it.id)) }
-            workspace.refreshed?.let { add(stringResource(R.string.tg_last_refresh, telegramDate(it))) }
-            add(stringResource(if (view.error == Problem.CONNECTION) R.string.tg_status_offline else if (current == null) R.string.tg_status_unconnected else R.string.tg_verified))
-            if (owner) add(stringResource(if (needsBackup) R.string.tg_backup_pending else R.string.tg_backup_verified))
-        }.joinToString("\n")
-        Text(diagnostics)
-        TextButton(onClick = { copy(diagnostics) }) { Text(stringResource(R.string.tg_copy_diagnostics)) }
-        if (!view.demo) TextButton(onClick = { open(telegramReleases) }) { Text(stringResource(R.string.tg_github_update)) }
+    if (owner && current != null && section == AccessSection.BACKUP) GroupCard(stringResource(R.string.tg_invites_backup)) {
+            if (!view.demo) {
+                GroupCardBody { SectionHeader(stringResource(R.string.tg_setup_checklist)) }
+                ActionRow(if (needsBackup) "lock" else "check",
+                    stringResource(if (needsBackup) R.string.tg_backup_pending else R.string.tg_backup_verified),
+                    onClick = { if (!view.busy) verify.launch(inviteTypes) })
+                RowDivider()
+                ActionRow(if (current.editors.isEmpty()) "clock" else "check",
+                    stringResource(if (current.editors.isEmpty()) R.string.tg_checklist_rota else R.string.tg_rota_has_admins),
+                    onClick = onRota)
+                RowDivider()
+                ActionRow(if (workspace.inviteExported) "check" else "share",
+                    stringResource(if (workspace.inviteExported) R.string.tg_invite_exported else R.string.tg_checklist_invites)) {
+                    scrollScope.launch { inviteFields.bringIntoView() }
+                }
+            }
+            GroupCardBody {
+            if (!view.demo) {
+                Box(Modifier.bringIntoViewRequester(inviteFields)) {
+                    SecretField(stringResource(R.string.tg_invite_password), model.exportPassword, { model.exportPassword = it })
+                }
+                SecretField(stringResource(R.string.tg_confirm_password), model.exportConfirmation, { model.exportConfirmation = it })
+                if (model.exportConfirmation.isNotEmpty() && model.exportPassword != model.exportConfirmation)
+                    Text(stringResource(R.string.tg_password_mismatch), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.tg_owner_backup_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            val validPassword = view.demo || model.exportPassword.length in 12..256 && model.exportPassword == model.exportConfirmation
+            if (!view.demo) {
+                OutlinedButton(enabled = onDuty && validPassword && !view.busy, onClick = { export(ownerId, "owner", false) }) {
+                    Text(stringResource(R.string.tg_owner_backup))
+                }
+                OutlinedButton(enabled = !view.busy, onClick = { verify.launch(inviteTypes) }) { Text(stringResource(R.string.tg_verify_backup)) }
+                verificationUri?.let { uri ->
+                    SecretField(stringResource(R.string.tg_backup_password), model.verificationPassword, { model.verificationPassword = it })
+                    Button(enabled = !view.busy && model.verificationPassword.length in 12..256, onClick = {
+                        val password = model.verificationPassword
+                        model.verificationPassword = ""
+                        verificationUri = null
+                        model.verifyBackup(uri, password)
+                    }) { Text(stringResource(R.string.tg_verify_backup)) }
+                    TextButton(onClick = { verificationUri = null; model.verificationPassword = "" }) { Text(stringResource(R.string.tg_cancel)) }
+                }
+            }
+            for ((id, name) in listOf(null to stringResource(R.string.tg_reader)) + current.editors.map { it.id to it.name }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = onDuty && validPassword && !view.busy, onClick = { export(id, name, false) }) {
+                        Text(stringResource(R.string.tg_invite_for, name))
+                    }
+                    if (!view.demo) GlyphAction("share", R.string.share, onDuty && validPassword && !view.busy) {
+                        export(id, name, true)
+                    }
+                }
+            }
+        }
     }
-    GroupCard(stringResource(R.string.tg_reader_help)) { Text(stringResource(R.string.tg_reader_help_text)) }
-    GroupCard(stringResource(R.string.tg_privacy)) { Text(stringResource(R.string.tg_privacy_text)) }
-    if (!view.demo) GroupCard(stringResource(R.string.tg_device_data)) {
-        if (needsBackup) InlineBanner(stringResource(R.string.tg_reset_needs_backup), Tone.Warning)
-        if (!view.busy && !needsBackup && workspace.move == null && view.error != Problem.OUTDATED)
-            ActionRow("trash", stringResource(R.string.tg_reset_local), destructive = true, onClick = {
-                prompt(R.string.tg_reset_question, R.string.tg_reset_local, true, onReset)
-            })
+    if (section == AccessSection.SUPPORT) {
+        GroupCard(stringResource(R.string.tg_diagnostics)) {
+            GroupCardBody {
+                val version = stringResource(R.string.tg_version_info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, catalogSchema)
+                val diagnostics = buildList {
+                    add(version)
+                    current?.let { add(stringResource(R.string.tg_snapshot_info, it.sequence, it.id)) }
+                    workspace.refreshed?.let { add(stringResource(R.string.tg_last_refresh, telegramDate(it))) }
+                    add(stringResource(if (view.error == Problem.CONNECTION) R.string.tg_status_offline else if (current == null) R.string.tg_status_unconnected else R.string.tg_verified))
+                    if (owner) add(stringResource(if (needsBackup) R.string.tg_backup_pending else R.string.tg_backup_verified))
+                }.joinToString("\n")
+                Text(diagnostics)
+                TextButton(onClick = { copy(diagnostics) }) { Text(stringResource(R.string.tg_copy_diagnostics)) }
+                if (!view.demo) TextButton(onClick = { open(telegramReleases) }) { Text(stringResource(R.string.tg_github_update)) }
+            }
+        }
+        GroupCard(stringResource(R.string.tg_reader_help)) { GroupCardBody { Text(stringResource(R.string.tg_reader_help_text)) } }
+        GroupCard(stringResource(R.string.tg_privacy)) { GroupCardBody { Text(stringResource(R.string.tg_privacy_text)) } }
+        if (!view.demo) GroupCard(stringResource(R.string.tg_device_data)) {
+            if (needsBackup) GroupCardBody { InlineBanner(stringResource(R.string.tg_reset_needs_backup), Tone.Warning) }
+            if (!view.busy && !needsBackup && workspace.move == null && view.error != Problem.OUTDATED)
+                ActionRow("trash", stringResource(R.string.tg_reset_local), destructive = true, onClick = {
+                    prompt(R.string.tg_reset_question, R.string.tg_reset_local, true, onReset)
+                })
+        }
     }
 }
 
@@ -328,19 +412,27 @@ private fun AlertPreferences(snapshot: Snapshot, prefs: TelegramPreferences, ver
     val stored = remember(snapshot.project, version) { prefs.alertHours(snapshot.project) to prefs.alertCategories(snapshot.project) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { changed() }
     GroupCard(stringResource(R.string.tg_new_events)) {
-        Text(stringResource(R.string.tg_background_alert_hint))
-        TelegramChoice(stringResource(R.string.tg_alert_frequency), listOf("0" to stringResource(R.string.tg_disabled)) +
-            listOf(1, 6, 24).map { it.toString() to stringResource(R.string.tg_alert_interval, it) }, stored.first.toString()) { key ->
-            val value = key.toInt()
-            prefs.setAlerts(snapshot.project, value, stored.second)
-            changed()
-            if (value != 0 && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (stored.first > 0) {
-            Text(stringResource(R.string.tg_alert_categories))
-            MultiChoiceChips(snapshot.categories.map { it.id to it.name }, stored.second) { id, enabled ->
-                prefs.setAlerts(snapshot.project, stored.first, if (enabled) stored.second + id else stored.second - id)
+        GroupCardBody {
+            Text(stringResource(R.string.tg_background_alert_hint))
+            TelegramChoice(stringResource(R.string.tg_alert_frequency), listOf("0" to stringResource(R.string.tg_disabled)) +
+                listOf(1, 6, 24).map {
+                    it.toString() to when (it) {
+                        1 -> stringResource(R.string.tg_every_hour)
+                        24 -> stringResource(R.string.tg_every_day)
+                        else -> pluralStringResource(R.plurals.tg_alert_hours, it, it)
+                    }
+                }, stored.first.toString()) { key ->
+                val value = key.toInt()
+                prefs.setAlerts(snapshot.project, value, stored.second)
                 changed()
+                if (value != 0 && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (stored.first > 0) {
+                Text(stringResource(R.string.tg_alert_categories))
+                MultiChoiceChips(snapshot.categories.map { it.id to it.name }, stored.second) { id, enabled ->
+                    prefs.setAlerts(snapshot.project, stored.first, if (enabled) stored.second + id else stored.second - id)
+                    changed()
+                }
             }
         }
     }
@@ -374,13 +466,12 @@ private fun CategorySettings(snapshot: Snapshot, canWrite: Boolean, ask: (Telegr
 
 @Composable
 internal fun TelegramChoice(caption: String, choices: List<Pair<String, String>>, selected: String, select: (String) -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { menu = true }) { Text(caption + " · " + (choices.firstOrNull { it.first == selected }?.second ?: selected)) }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            for ((key, title) in choices) DropdownMenuItem(text = { Text(title) }, onClick = { menu = false; select(key) })
+    if (choices.size <= 4 && choices.all { it.second.length <= 18 }) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(caption, style = MaterialTheme.typography.labelLarge)
+            ChoiceChips(choices, selected, onSelect = select)
         }
-    }
+    } else CatalogDropdown(caption, selected, choices, select)
 }
 
 @Composable
@@ -389,7 +480,7 @@ internal fun WeeklySchedule(snapshot: Snapshot) {
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.tg_weekly)) }
     if (!expanded) return
     val locale = LocalContext.current.resources.configuration.locales[0]
-    val start = WeekFields.of(locale).firstDayOfWeek
+    val start = DayOfWeek.SATURDAY
     for (day in (0L..6L).map(start::plus)) {
         SectionHeader(day.getDisplayName(java.time.format.TextStyle.FULL, locale))
         for (slot in snapshot.rota.weekly[day].orEmpty().sortedBy(Slot::start)) {
@@ -403,24 +494,31 @@ internal fun TelegramDemoPanel(model: TelegramModel, view: TelegramView, onEnrol
     val connection = view.workspace.connection
     val current = view.workspace.published
     GroupCard(stringResource(R.string.tg_your_role)) {
-        if (connection != null && current != null) TelegramChoice(stringResource(R.string.tg_your_role),
-            listOf("" to stringResource(R.string.tg_reader), ownerId to stringResource(R.string.tg_owner)) +
-                current.editors.map { it.id to it.name }, connection.actor.orEmpty()) { key ->
-            model.execute { session.demoActor(key.takeIf(String::isNotBlank)) }
+        if (connection != null && current != null) GroupCardBody {
+            TelegramChoice(stringResource(R.string.tg_your_role),
+                listOf("" to stringResource(R.string.tg_reader), ownerId to stringResource(R.string.tg_owner)) +
+                    current.editors.map { it.id to it.name }, connection.actor.orEmpty()) { key ->
+                model.execute { session.demoActor(key.takeIf(String::isNotBlank)) }
+            }
         }
     }
     GroupCard(stringResource(R.string.tg_demo_time_connection)) {
-        Text(telegramDate(model.now()))
-        for ((action, title) in listOf(DemoAction.ADVANCE to R.string.tg_demo_advance, DemoAction.OFFLINE to R.string.tg_demo_offline))
-            OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
+        GroupCardBody {
+            Text(telegramDate(model.now()))
+            for ((action, title) in listOf(DemoAction.ADVANCE to R.string.tg_demo_advance, DemoAction.OFFLINE to R.string.tg_demo_offline))
+                OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
+        }
     }
     GroupCard(stringResource(R.string.tg_demo_failures)) {
-        for ((action, title) in listOf(DemoAction.RACE to R.string.tg_demo_race, DemoAction.INTERRUPT to R.string.tg_demo_interrupt,
-            DemoAction.RESET to R.string.tg_demo_reset)) {
-            OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
-        }
-        OutlinedButton(enabled = !view.busy, onClick = { model.execute(onEnrollment) { demoEnrollment() } }) {
-            Text(stringResource(R.string.tg_demo_enroll))
+        GroupCardBody {
+            for ((action, title) in listOf(DemoAction.RACE to R.string.tg_demo_race, DemoAction.INTERRUPT to R.string.tg_demo_interrupt,
+                DemoAction.RESET to R.string.tg_demo_reset)) {
+                OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
+                if (action == DemoAction.INTERRUPT) Text(stringResource(R.string.tg_demo_interrupt_help))
+            }
+            OutlinedButton(enabled = !view.busy, onClick = { model.execute(onEnrollment) { demoEnrollment() } }) {
+                Text(stringResource(R.string.tg_demo_enroll))
+            }
         }
     }
     LaunchedEffect(view.simulated) { if (view.simulated != null) feedback(R.string.tg_demo_applied) }

@@ -13,8 +13,13 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.res.stringResource
+import org.munassiq.app.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,16 +43,16 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 @Composable fun toneContainer(tone: Tone): Color = when (tone) {
     Tone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHigh
     Tone.Info -> MaterialTheme.colorScheme.secondaryContainer
-    Tone.Success -> MaterialTheme.colorScheme.primaryContainer
-    Tone.Warning -> MaterialTheme.colorScheme.tertiaryContainer
+    Tone.Success -> if (LocalCatalogDark.current) Color(0xFF174E35) else Color(0xFFD8F4E0)
+    Tone.Warning -> if (LocalCatalogDark.current) Color(0xFF503300) else Color(0xFFFFE9C0)
     Tone.Error -> MaterialTheme.colorScheme.errorContainer
 }
 
 @Composable fun toneContent(tone: Tone): Color = when (tone) {
     Tone.Neutral -> MaterialTheme.colorScheme.onSurface
     Tone.Info -> MaterialTheme.colorScheme.onSecondaryContainer
-    Tone.Success -> MaterialTheme.colorScheme.onPrimaryContainer
-    Tone.Warning -> MaterialTheme.colorScheme.onTertiaryContainer
+    Tone.Success -> if (LocalCatalogDark.current) Color(0xFFB7F1CC) else Color(0xFF0C462C)
+    Tone.Warning -> if (LocalCatalogDark.current) Color(0xFFFFDDB0) else Color(0xFF4A2D00)
     Tone.Error -> MaterialTheme.colorScheme.onErrorContainer
 }
 
@@ -75,6 +80,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
     actionLabel: String? = null, onAction: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null, dismissDescription: String = "", live: Boolean = false
 ) {
+    val dismissLabel = if (dismissDescription.isBlank()) stringResource(R.string.close) else dismissDescription
     val content = toneContent(tone)
     val announce = if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
     Surface(modifier.fillMaxWidth().then(announce), shape = RoundedCornerShape(18.dp), color = toneContainer(tone), contentColor = content) {
@@ -88,7 +94,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
             Text(text, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
             if (actionLabel != null && onAction != null) TextButton(onClick = onAction) { Text(actionLabel, color = content) }
             if (onDismiss != null) IconButton(onClick = onDismiss) {
-                AppGlyph("close", Modifier.size(18.dp).semantics { contentDescription = dismissDescription }, content)
+                AppGlyph("close", Modifier.size(18.dp).semantics { contentDescription = dismissLabel }, content)
             }
         }
     }
@@ -145,8 +151,11 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 }
 
 /** Full-width primary button that shows progress and ignores taps while busy. */
-@Composable fun ProgressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
-    Button(onClick = onClick, modifier = modifier.heightIn(min = 52.dp), enabled = enabled && !busy) {
+@Composable fun ProgressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, destructive: Boolean = false) {
+    val colors = if (destructive) androidx.compose.material3.ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError
+    ) else androidx.compose.material3.ButtonDefaults.buttonColors()
+    Button(onClick = onClick, modifier = modifier.heightIn(min = 52.dp), enabled = enabled && !busy, colors = colors) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
             Spacer(Modifier.width(10.dp))
@@ -164,6 +173,61 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(content = content)
         }
+    }
+}
+
+@Composable
+fun GroupCardBody(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(CatalogGutter),
+        verticalArrangement = Arrangement.spacedBy(CatalogGap), content = content)
+}
+
+@Composable
+internal fun CatalogConfirmation(
+    title: String, message: String, action: String, onDismiss: () -> Unit,
+    destructive: Boolean = false, dismiss: String = stringResource(R.string.cancel),
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = if (destructive) ({ AppGlyph("alert", color = MaterialTheme.colorScheme.error) }) else null,
+        title = { Text(title) }, text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(dismiss) } }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CatalogDropdown(
+    caption: String, value: String, choices: List<Pair<String, String>>, onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val current = choices.firstOrNull { it.first == value }?.second ?: value
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = current, onValueChange = {}, readOnly = true, maxLines = 2,
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            label = { Text(caption) }, placeholder = { Text(stringResource(R.string.choose)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) }
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            choices.forEach { (key, title) ->
+                DropdownMenuItem(text = { Text(title) }, onClick = { expanded = false; onSelect(key) })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
+    val action = stringResource(if (visible) R.string.hide_password else R.string.show_password)
+    IconButton(onClick = onToggle, modifier = Modifier.semantics { contentDescription = action }) {
+        AppGlyph(if (visible) "eye_off" else "eye")
     }
 }
 

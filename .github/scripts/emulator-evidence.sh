@@ -13,8 +13,32 @@ test_apk=android/app/build/outputs/apk/androidTest/telegramDemo/debug/app-telegr
 live_package=org.munassiq.app.telegram.preview
 live_apk=android/app/build/outputs/apk/telegramLive/debug/app-telegram-live-debug.apk
 live_test_apk=android/app/build/outputs/apk/androidTest/telegramLive/debug/app-telegram-live-debug-androidTest.apk
+backend_package=org.munassiq.app
+backend_apk=android/app/build/outputs/apk/backendLive/debug/app-backend-live-debug.apk
+backend_test_apk=android/app/build/outputs/apk/androidTest/backendLive/debug/app-backend-live-debug-androidTest.apk
+backend_cases=(
+  org.munassiq.app.ui.BackendPresentationTest#validationSettingsShowsCreditsAndReturnsToBrowse
+  org.munassiq.app.ui.BackendPresentationTest#listingCardKeepsOpenAndOrganizerEditIndependent
+  org.munassiq.app.ui.BackendPresentationTest#submitLabelsDistinguishAccountActionsFromEdits
+)
 cases=(
   org.munassiq.app.telegram.DemoDeviceTest#offlineCatalogAndHandoff
+  org.munassiq.app.telegram.DemoDeviceTest#catalogStateSurvivesNavigationAndTabs
+  org.munassiq.app.telegram.DemoDeviceTest#damascusWeekAndDisplayStatusBoundaries
+  org.munassiq.app.telegram.DemoDeviceTest#mapPinProjectsBackIntoTheDisplayedViewport
+  org.munassiq.app.telegram.DemoDeviceTest#mapFilterHidesUnmappedEventsAndClearingRestoresThem
+  org.munassiq.app.telegram.DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved
+  org.munassiq.app.telegram.DemoDeviceTest#cancellingDiscardKeepsEditsAndConfirmingReturnsToCatalog
+  org.munassiq.app.telegram.SharedComposeTest#cancellingTimeDoesNotCommitDate
+  org.munassiq.app.telegram.SharedComposeTest#manualDateEntrySurvivesSwitchingBackToPicker
+  org.munassiq.app.telegram.SharedComposeTest#searchImeKeepsQueryAndClearResetsIt
+  org.munassiq.app.telegram.SharedComposeTest#warningCanBeDismissedAndBusySubmitCannotRun
+  org.munassiq.app.telegram.SharedComposeTest#dismissingAConfirmationDoesNotInvokeItsAction
+  org.munassiq.app.telegram.SharedComposeTest#dropdownSelectionAndPasswordVisibilityExposeCurrentState
+  org.munassiq.app.telegram.DemoEditorPresentationTest#malformedCoordinatesBlockSaveAndClearingThemRecovers
+  org.munassiq.app.telegram.DemoEditorPresentationTest#contactAndDescriptionLineBreaksSurviveSave
+  org.munassiq.app.telegram.DemoEditorPresentationTest#filteringOfflinePlacesHandlesNoMatchesAndLeavesPinUnchanged
+  org.munassiq.app.telegram.DemoEditorPresentationTest#endBeforeStartCannotSaveAnEvent
   org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
   org.munassiq.app.telegram.WorkspaceFileTest#failedCommitPreservesDraftAfterRestart
   org.munassiq.app.telegram.WorkspaceFileTest#legacyBackupTakesPrecedenceOverAnUnfinishedWrite
@@ -24,9 +48,9 @@ live_cases=(
   org.munassiq.app.telegram.LiveFixturesTest#tileResponseIsCachedWithinItsFreshnessWindow
 )
 selected=$(IFS=,; printf '%s' "${cases[*]}")
-printf '%s\n' "$((${#cases[@]} + ${#live_cases[@]}))" > "$out/expected-tests.txt"
-printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nDemo cases %s\nLive cases %s\n' \
-  "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" "${live_cases[*]}" > "$out/source.txt"
+printf '%s\n' "$((${#cases[@]} + ${#live_cases[@]} + ${#backend_cases[@]}))" > "$out/expected-tests.txt"
+printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nDemo cases %s\nLive cases %s\nBackend cases %s\n' \
+  "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$serial" "$api" "$selected" "${live_cases[*]}" "${backend_cases[*]}" > "$out/source.txt"
 [[ "$api" == "$EXPECTED_API" ]]
 
 capture() {
@@ -42,7 +66,7 @@ finish_evidence() {
 }
 trap finish_evidence EXIT
 
-sha256sum "$apk" "$test_apk" "$live_apk" "$live_test_apk" > "$out/SHA256SUMS"
+sha256sum "$apk" "$test_apk" "$live_apk" "$live_test_apk" "$backend_apk" "$backend_test_apk" > "$out/SHA256SUMS"
 python3 -B .github/scripts/android-artifact.py inspect telegramDemo "$apk" > "$out/apk.json"
 python3 -B .github/scripts/android-artifact.py inspect telegramLive "$live_apk" preview > "$out/live-apk.json"
 
@@ -152,6 +176,9 @@ run_suite() {
 device install "$live_apk"
 device install -t "$live_test_apk"
 run_suite "$live_package" "$out/live-instrumentation.txt" "${live_cases[@]}"
+device install "$backend_apk"
+device install -t "$backend_test_apk"
+run_suite "$backend_package" "$out/backend-instrumentation.txt" "${backend_cases[@]}"
 device install "$apk"
 device install -t "$test_apk"
 device shell pm path "$package" > "$out/installation.txt"

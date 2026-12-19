@@ -23,7 +23,7 @@
     <string name="tg_save_draft">حفظ المسودة</string>
     <string name="tg_conflict">تغيرت النسخة المشتركة. راجعها قبل تطبيق مسودتك.</string>
     <string name="tg_current_version">النسخة المنشورة الحالية</string>
-    <string name="tg_reapply">تطبيق المسودة المراجعة على النسخة الحالية</string>
+    <string name="tg_reapply">إعادة تطبيق المسودة</string>
     <string name="tg_publish">نشر</string>
     <string name="tg_discard">تجاهل المسودة</string>
     <string name="tg_setup">ربط دليل</string>
@@ -31,7 +31,7 @@
     <string name="tg_setup_hint">أنشئ مجموعة فائقة خاصة مخصصة. أضف البوت مديرًا مع إذن التثبيت، واترك التثبيت فارغًا، وقيّد نشر الأعضاء وتثبيتهم، وأبقِ الحذف التلقائي متوقفًا. يمكن للقراء استخدام الدعوة دون الانضمام إلى المجموعة.</string>
     <string name="tg_token">رمز البوت</string>
     <string name="tg_group">معرّف مجموعة تيليغرام</string>
-    <string name="tg_invite_password">كلمة مرور الدعوة · ١٢ محرفاً على الأقل</string>
+    <string name="tg_invite_password">كلمة مرور الدعوة</string>
     <string name="tg_join_or_recover">فتح دعوة أو نسخة احتياطية للمشرف العام</string>
     <string name="tg_demo_join_admin">انضمام بدعوة مدير تجريبية</string>
     <string name="tg_demo_join_reader">انضمام بدعوة قارئ تجريبية</string>
@@ -47,7 +47,7 @@
     <string name="tg_demo_advance">الانتقال إلى المناوبة التالية</string>
     <string name="tg_demo_offline">تبديل حالة الاتصال التجريبي</string>
     <string name="tg_demo_race">محاكاة نشر متزامن</string>
-    <string name="tg_demo_interrupt">محاكاة انقطاع النشر بعد الإرسال</string>
+    <string name="tg_demo_interrupt">محاكاة انقطاع النشر</string>
     <string name="tg_demo_reset">إعادة ضبط العرض التجريبي</string>
     <string name="tg_demo_applied">تم تطبيق الإجراء التجريبي</string>
     <string name="tg_demo_enroll">تجربة الإعداد أو الدعوة</string>
@@ -61,7 +61,7 @@
     <string name="tg_weekly">الجدول الأسبوعي</string>
     <string name="tg_dated">استثناءات حسب التاريخ</string>
     <string name="tg_override_date">تاريخ الاستثناء</string>
-    <string name="tg_copy_day">إنشاء استثناء من الجدول الأسبوعي</string>
+    <string name="tg_copy_day">نسخ ساعات الأسبوع</string>
     <string name="tg_block_day">عدم إسناد مناوبة لهذا اليوم</string>
     <string name="tg_remove_override">استخدام الجدول الأسبوعي في هذا اليوم</string>
     <string name="tg_start_hour">البداية · HH:MM</string>
@@ -82,7 +82,7 @@
     <string name="tg_map_open">فتح في OpenStreetMap</string>
     <string name="tg_map_latitude">خط عرض دبوس الخريطة · اختياري</string>
     <string name="tg_map_longitude">خط طول دبوس الخريطة · اختياري</string>
-    <string name="tg_map_coordinates_invalid">أدخل الإحداثيين بالدرجات العشرية أو اترك الحقلين فارغين. مجال خط العرض ±٨٥٫٠٥° وخط الطول ±١٨٠°.</string>
+    <string name="tg_map_coordinates_invalid">أدخل الإحداثيين بالدرجات العشرية أو اترك الحقلين فارغين. مجال خط العرض ±85.05° وخط الطول ±180°.</string>
     <string name="tg_map_pin_at">دبوس الخريطة %1$s، %2$s</string>
     <string name="tg_invite_warning">تنبيه: كل دعوة، حتى دعوة القارئ، تحمل رمز البوت. من يملكها يستطيع تعديل الدليل مباشرة عبر تيليغرام وتجاوز الجدول. لا ترسلها إلا لمن تثق به.</string>
     <string name="tg_reset_local">حذف البيانات المحلية</string>
@@ -141,7 +141,7 @@
     <string name="tg_copy_coordinates">نسخ الإحداثيات</string>
     <string name="tg_copy_diagnostics">نسخ بيانات التشخيص</string>
     <string name="tg_created">تم إنشاء الدليل</string>
-    <string name="tg_currency">رمز العملة · SYP أو USD أو EUR</string>
+    <string name="tg_currency">رمز العملة</string>
     <string name="tg_damascus">توقيت دمشق</string>
     <string name="tg_date_pattern">توقيت دمشق · YYYY-MM-DD HH:MM</string>
     <string name="tg_demo_badge">تجريبي</string>
@@ -176,7 +176,7 @@
     <string name="tg_group_setup">تجهيز مجموعة تيليغرام</string>
     <string name="tg_has_map">له خريطة</string>
     <string name="tg_hijri">عرض التاريخ الهجري أيضًا</string>
-    <string name="tg_hours_timezone">المنطقة الزمنية للخدمة · اسم IANA</string>
+    <string name="tg_hours_timezone">المنطقة الزمنية للخدمة</string>
     <string name="tg_hours_windows">ساعات العمل · HH:MM–HH:MM</string>
     <string name="tg_import_catalog">إنشاء دليل من ملف تصدير</string>
     <string name="tg_import_notice">سيحصل الدليل الجديد على دعوات جديدة. لا يشمل الاستيراد مسودات مساحة العمل القديمة. يبقى جدول المناوبات المستورد مسودة حتى يتحقق المشرف من النسخة الجديدة وينشر الجدول.</string>
@@ -233,10 +233,10 @@
     <string name="tg_remove_category">هل تريد إزالة هذه الفئة من الدليل وعناصره؟</string>
     <string name="tg_removed">محذوف</string>
     <string name="tg_rename_admin">حفظ اسم المدير</string>
-    <string name="tg_repair_pin">إصلاح التثبيت المفقود</string>
-    <string name="tg_repair_pin_question">هل تريد استعادة التثبيت المفقود باستخدام آخر دليل تم التحقق منه على هذا الجهاز؟</string>
-    <string name="tg_replace_pin">استبدال تثبيت دليل قديم</string>
-    <string name="tg_replace_pin_question">استبدل فقط تثبيتًا ثبت أنه أقدم وينتمي إلى هذا الدليل، باستخدام آخر نسخة محلية تم التحقق منها. راجع البيانات وأكّد قبل المتابعة.</string>
+    <string name="tg_repair_pin">استعادة رسالة الدليل المثبتة</string>
+    <string name="tg_repair_pin_question">استعادة رسالة الدليل المثبتة باستخدام آخر نسخة متحقَّق منها على هذا الجهاز؟</string>
+    <string name="tg_replace_pin">استبدال رسالة الدليل المثبتة</string>
+    <string name="tg_replace_pin_question">استبدل فقط رسالة دليل مثبتة أقدم من النسخة المحلية المتحقَّق منها. راجع البيانات وأكّد المتابعة.</string>
     <string name="tg_results_count">عدد العناصر المعروضة: %1$d</string>
     <string name="tg_rota_changed">تغيّر الدليل المشترك. راجع جدول المناوبات الحالي قبل تطبيق هذه المسودة المحلية.</string>
     <string name="tg_rota_has_admins">تمت إضافة المديرين</string>
@@ -247,7 +247,7 @@
     <string name="tg_service_hours">ساعات العمل</string>
     <string name="tg_service_note">ملاحظات نوع الخدمة</string>
     <string name="tg_service_type">نوع الخدمة</string>
-    <string name="tg_setup_checklist">خطوات إعداد المشرف العام</string>
+    <string name="tg_setup_checklist">مهام إعداد المشرف العام</string>
     <string name="tg_snapshot_info">مراجعة الدليل %1$d · %2$s</string>
     <string name="tg_speaker">المتحدث</string>
     <string name="tg_starts">البداية</string>
@@ -273,4 +273,100 @@
     <string name="tg_your_role">دورك</string>
     <string name="tg_yours">مسودتك</string>
     <string name="tg_already_connected">هذا الجهاز متصل بدليل بالفعل. راجع بيانات الجهاز في الإعدادات قبل الاتصال بدليل آخر.</string>
+  <string name="tg_filters">عوامل التصفية</string>
+  <string name="tg_filters_count">عوامل التصفية (%1$d)</string>
+  <string name="tg_clear_filters">مسح عوامل التصفية</string>
+  <string name="tg_verified_at">تم التحقق · %1$s</string>
+  <string name="tg_just_now">الآن</string>
+  <string name="tg_every_hour">كل ساعة</string>
+  <string name="tg_every_day">كل يوم</string>
+  <string name="tg_one_day_before">قبل يوم واحد</string>
+  <string name="tg_one_hour_before">قبل ساعة واحدة</string>
+  <string name="tg_work_in_progress">انتظر حتى تكتمل العملية الحالية.</string>
+  <string name="tg_move_blocks_draft">أكمل نقل الدليل قبل إنشاء مسودة.</string>
+  <string name="tg_closed_day">مغلق</string>
+  <string name="tg_copy_hours">نسخ الساعات إلى أيام أخرى</string>
+  <string name="tg_add_time_range">إضافة فترة</string>
+  <string name="tg_remove_time_range">إزالة الفترة</string>
+  <string name="tg_from_time">من</string>
+  <string name="tg_until_time">إلى</string>
+  <string name="tg_choose_existing_place">اختيار مكان من الدليل</string>
+  <string name="tg_current_value_missing">لا توجد قيمة</string>
+  <string name="tg_unchanged_fields">الحقول غير المتغيرة</string>
+  <string name="tg_settings_appearance">المظهر والدليل</string>
+  <string name="tg_settings_notifications">الإشعارات</string>
+  <string name="tg_settings_support">حول التطبيق والمساعدة</string>
+  <string name="tg_reminders_section">تذكيرات الفعاليات</string>
+  <string name="tg_saved_empty">ستظهر الإدراجات المحفوظة هنا.</string>
+  <string name="tg_reminders_empty">لا توجد تذكيرات للفعاليات.</string>
+  <string name="tg_welcome_title">مرحبًا بك في مُنسِّق</string>
+  <string name="tg_setup_group_instruction">أنشئ مجموعة فائقة خاصة مخصصة واترك الرسائل المثبتة فارغة.</string>
+  <string name="tg_setup_bot_instruction">أنشئ بوتًا عبر BotFather وأضفه مديرًا مع إذن تثبيت الرسائل.</string>
+  <string name="tg_setup_permissions_instruction">قيّد نشر الأعضاء وتثبيتهم وأوقف الحذف التلقائي.</string>
+  <string name="tg_setup_help">مساعدة في الإعداد</string>
+
+
+  <string name="tg_kb_refresh">تحديث الدليل</string>
+  <string name="tg_registration_action">التسجيل</string>
+
+  <string name="tg_no_places">لا توجد أماكن مطابقة.</string>
+  <string name="tg_compact_today">اليوم</string>
+  <plurals name="tg_minutes_ago">
+    <item quantity="zero">الآن</item>
+    <item quantity="one">قبل دقيقة واحدة</item>
+    <item quantity="two">قبل دقيقتين</item>
+    <item quantity="few">قبل %1$d دقائق</item>
+    <item quantity="many">قبل %1$d دقيقة</item>
+    <item quantity="other">قبل %1$d دقيقة</item>
+  </plurals>
+  <plurals name="tg_listing_count">
+    <item quantity="zero">لا توجد نتائج</item>
+    <item quantity="one">نتيجة واحدة</item>
+    <item quantity="two">نتيجتان</item>
+    <item quantity="few">%1$d نتائج</item>
+    <item quantity="many">%1$d نتيجة</item>
+    <item quantity="other">%1$d نتيجة</item>
+  </plurals>
+  <plurals name="tg_reminder_minutes">
+    <item quantity="zero">عند البدء</item>
+    <item quantity="one">قبل دقيقة واحدة</item>
+    <item quantity="two">قبل دقيقتين</item>
+    <item quantity="few">قبل %1$d دقائق</item>
+    <item quantity="many">قبل %1$d دقيقة</item>
+    <item quantity="other">قبل %1$d دقيقة</item>
+  </plurals>
+  <plurals name="tg_alert_hours">
+    <item quantity="zero">متوقف</item>
+    <item quantity="one">كل ساعة</item>
+    <item quantity="two">كل ساعتين</item>
+    <item quantity="few">كل %1$d ساعات</item>
+    <item quantity="many">كل %1$d ساعة</item>
+    <item quantity="other">كل %1$d ساعة</item>
+  </plurals>
+  <plurals name="tg_archive_days">
+    <item quantity="zero">بلا أيام إضافية</item>
+    <item quantity="one">يوم إضافي واحد</item>
+    <item quantity="two">يومان إضافيان</item>
+    <item quantity="few">%1$d أيام إضافية</item>
+    <item quantity="many">%1$d يومًا إضافيًا</item>
+    <item quantity="other">%1$d يوم إضافي</item>
+  </plurals>
+  <plurals name="tg_new_listings">
+    <item quantity="zero">لا توجد فعاليات جديدة</item>
+    <item quantity="one">فعالية جديدة واحدة</item>
+    <item quantity="two">فعاليتان جديدتان</item>
+    <item quantity="few">%1$d فعاليات جديدة</item>
+    <item quantity="many">%1$d فعالية جديدة</item>
+    <item quantity="other">%1$d فعالية جديدة</item>
+  </plurals>
+  <plurals name="tg_expired_overrides">
+    <item quantity="zero">لا توجد استثناءات منتهية</item>
+    <item quantity="one">إزالة استثناء تاريخ منتهٍ واحد</item>
+    <item quantity="two">إزالة استثناءي تاريخ منتهيين</item>
+    <item quantity="few">إزالة %1$d استثناءات تاريخ منتهية</item>
+    <item quantity="many">إزالة %1$d استثناء تاريخ منتهيًا</item>
+    <item quantity="other">إزالة %1$d استثناء تاريخ منتهٍ</item>
+  </plurals>
+  <string name="tg_demo_interrupt_help">تحدث محاكاة الانقطاع بعد إرسال النشر.</string>
+  <string name="tg_copy_hours_replace">سيؤدي النسخ إلى استبدال ساعات الأيام المحددة.</string>
 </resources>

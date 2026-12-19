@@ -74,6 +74,12 @@ internal data class MapViewport(val left: Int, val top: Int, val x: Double, val 
             px * 360 / tileWorld - 180)
     }
 
+    fun position(pin: MapPin): Pair<Double, Double> {
+        val point = around(pin)
+        val wrappingX = (point.x - left + tileWorld / 2.0).mod(tileWorld.toDouble()) - tileWorld / 2.0
+        return wrappingX / mapPreviewWidth to (point.y - top) / mapPreviewHeight
+    }
+
     companion object {
         fun around(pin: MapPin): MapViewport {
             val radians = Math.toRadians(pin.latitude)

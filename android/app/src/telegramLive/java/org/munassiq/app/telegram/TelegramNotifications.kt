@@ -147,7 +147,7 @@ class TelegramWorker(context: Context, parameters: WorkerParameters) : Coroutine
             persisted.edit().putStringSet("seen-events", events.map(Listing::id).toSet()).apply()
             if (news.isNotEmpty()) {
                 show(context, alertsChannel, alertsChannel.hashCode(), context.getString(R.string.tg_new_events),
-                    context.getString(R.string.tg_new_events_count, news.size))
+                    context.resources.getQuantityString(R.plurals.tg_new_listings, news.size, news.size))
             }
             mode.updateNotifications()
             Result.success()

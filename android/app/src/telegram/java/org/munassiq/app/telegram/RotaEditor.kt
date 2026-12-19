@@ -2,7 +2,6 @@ package org.munassiq.app.telegram
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,17 +12,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.UUID
-import kotlin.math.roundToInt
 
 internal data class RotaDraft(val base: String, val editors: List<Editor>, val rota: Rota, val dirty: Boolean = false)
 
@@ -37,10 +35,11 @@ internal fun RotaEditor(model: TelegramModel, snapshot: Snapshot, now: Instant, 
     val context = LocalContext.current
     val locale = context.resources.configuration.locales[0]
     val today = now.atZone(catalogZone).toLocalDate()
-    val first = WeekFields.of(locale).firstDayOfWeek
+    val first = DayOfWeek.SATURDAY
     var weekday by rememberSaveable { mutableStateOf(first.name) }
     var dateText by rememberSaveable { mutableStateOf(today.toString()) }
     var chooseDate by rememberSaveable { mutableStateOf(false) }
+    var dateDialog by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
     var renameId by rememberSaveable { mutableStateOf<String?>(null) }
     var invalid by rememberSaveable { mutableStateOf(false) }
@@ -75,8 +74,11 @@ internal fun RotaEditor(model: TelegramModel, snapshot: Snapshot, now: Instant, 
     if (chooseDate) {
         val existing = schedule.overrides.keys.sorted()
         if (existing.isNotEmpty()) TelegramChoice(stringResource(R.string.tg_dated), existing.map { it.toString() to it.toString() }, dateText) { dateText = it }
-        OutlinedButton(onClick = { pickDate(context, date ?: today) { dateText = it.toString() } }) {
+        OutlinedButton(onClick = { dateDialog = true }) {
             Text(stringResource(R.string.tg_override_date) + " · " + dateText)
+        }
+        if (dateDialog) CatalogDateDialog(date ?: today, { dateDialog = false }) {
+            dateText = it.toString(); dateDialog = false
         }
         if (date != null) {
             if (date !in schedule.overrides) {
@@ -99,13 +101,24 @@ internal fun RotaEditor(model: TelegramModel, snapshot: Snapshot, now: Instant, 
                 drawRect(if (slot.editor == ownerId) tone.primary else tone.tertiary, Offset(begin, 0f), Size(span, size.height))
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("00:00"); Text("12:00"); Text("24:00") }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("00:00"); Text("12:00"); Text("24:00")
+            }
+        }
         current.forEachIndexed { index, slot ->
             CatalogCard {
                 fun update(value: Slot) = setSlots(current.toMutableList().apply { set(index, value) })
                 TelegramChoice(stringResource(R.string.tg_admin_name), names, slot.editor) { update(slot.copy(editor = it)) }
-                SlotField(stringResource(R.string.tg_start_hour), slot.start) { update(slot.copy(start = it)) }
-                SlotField(stringResource(R.string.tg_end_hour), slot.end) { update(slot.copy(end = it)) }
+                CatalogTimeRange(start = { modifier ->
+                    CatalogTimeButton(stringResource(R.string.tg_start_hour), slot.start, modifier, halfHour = true) {
+                        update(slot.copy(start = it))
+                    }
+                }, end = { modifier ->
+                    CatalogTimeButton(stringResource(R.string.tg_end_hour), slot.end, modifier, halfHour = true, endOfDay = true) {
+                        update(slot.copy(end = it))
+                    }
+                })
                 TextButton(onClick = { setSlots(current.filterIndexed { position, _ -> position != index }) }) {
                     Text(stringResource(R.string.tg_remove))
                 }
@@ -154,7 +167,7 @@ internal fun RotaEditor(model: TelegramModel, snapshot: Snapshot, now: Instant, 
             val message = buildList {
                 add(context.getString(R.string.tg_publish_rota_question))
                 if (removed) add(context.getString(R.string.tg_remove_admin_warning))
-                if (expired > 0) add(context.getString(R.string.tg_prune_overrides, expired))
+                if (expired > 0) add(context.resources.getQuantityString(R.plurals.tg_expired_overrides, expired, expired))
                 if (preserve) add(context.getString(R.string.tg_preserve_today))
                 if (snapshot.schema < catalogSchema && snapshot.copy(rota = proposed).schema == catalogSchema)
                     add(context.getString(R.string.tg_confirm_updated))
@@ -162,21 +175,4 @@ internal fun RotaEditor(model: TelegramModel, snapshot: Snapshot, now: Instant, 
             ask(TelegramPrompt(message, context.getString(R.string.tg_publish)) { onSave(draft.base, editors, proposed) })
         }
     })
-}
-
-@Composable
-private fun SlotField(caption: String, value: Int, onChange: (Int) -> Unit) {
-    var display by rememberSaveable { mutableStateOf(if (value >= 0) clockMinutes(value) else "") }
-    LaunchedEffect(value) {
-        if (value >= 0 && runCatching { parseClock(display) }.getOrNull() != value) display = clockMinutes(value)
-    }
-    CatalogField(caption, display, { input ->
-        display = input
-        onChange(runCatching { parseClock(input) }.getOrDefault(-1))
-    }, ltr = true, keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
-    Slider(value.coerceIn(0, minutesPerDay).toFloat() / 30f, onValueChange = { step ->
-        val minute = step.roundToInt() * 30
-        display = clockMinutes(minute)
-        onChange(minute)
-    }, valueRange = 0f..48f, steps = 47, modifier = Modifier.semantics { contentDescription = caption })
 }

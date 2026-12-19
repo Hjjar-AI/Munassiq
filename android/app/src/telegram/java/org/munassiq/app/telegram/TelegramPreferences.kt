@@ -60,7 +60,7 @@ internal fun archiveAt(listing: Listing, days: Int): Instant? = (listing.end ?: 
 }
 
 internal fun sameCatalogWeek(date: LocalDate, today: LocalDate): Boolean {
-    val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
     return date >= start && date < start.plusDays(7)
 }
 

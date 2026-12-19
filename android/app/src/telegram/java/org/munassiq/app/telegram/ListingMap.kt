@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -21,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.munassiq.app.R
 import org.munassiq.app.ui.AppGlyph
+import org.munassiq.app.ui.QuickAction
+import org.munassiq.app.ui.mapTileTint
 
 @Composable
 internal fun ListingMap(
@@ -32,9 +35,10 @@ internal fun ListingMap(
     var attempt by remember(pin) { mutableIntStateOf(0) }
     val preview = stringResource(R.string.tg_map_named_preview, place)
     val sample = stringResource(R.string.tg_map_sample)
+    val directions = stringResource(R.string.tg_directions)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (demo) {
-            Box(Modifier.clickable(onClick = onDirections)) { SampleMap(preview) }
+            Box(Modifier.clickable(onClickLabel = directions, role = Role.Button, onClick = onDirections)) { SampleMap(preview) }
             Text(sample, style = MaterialTheme.typography.labelSmall)
         } else {
             LaunchedEffect(pin, attempt) {
@@ -52,8 +56,8 @@ internal fun ListingMap(
                 Box(Modifier.fillMaxSize()) {
                     val ready = image
                     if (ready != null) {
-                        Box(Modifier.fillMaxSize().clickable(onClick = onDirections)) {
-                            Image(ready, contentDescription = preview, modifier = Modifier.fillMaxSize())
+                        Box(Modifier.fillMaxSize().clickable(onClickLabel = directions, role = Role.Button, onClick = onDirections)) {
+                            Image(ready, contentDescription = preview, modifier = Modifier.fillMaxSize(), colorFilter = mapTileTint())
                             MapMarker(pin)
                         }
                     } else Column(Modifier.align(Alignment.Center).semantics { liveRegion = LiveRegionMode.Polite },
@@ -71,18 +75,19 @@ internal fun ListingMap(
                 }
             }
         }
-        OutlinedButton(onClick = onDirections) { Text(stringResource(R.string.tg_directions)) }
+        QuickAction("map", directions, onClick = onDirections)
     }
 }
 
 @Composable
-internal fun MapMarker(pin: MapPin) {
-    val viewport = remember(pin) { MapViewport.around(pin) }
+internal fun MapMarker(pin: MapPin, displayedViewport: MapViewport? = null) {
+    val viewport = displayedViewport ?: remember(pin) { MapViewport.around(pin) }
+    val (x, y) = viewport.position(pin)
     val color = MaterialTheme.colorScheme.primary
     val rim = MaterialTheme.colorScheme.surface
     Canvas(Modifier.fillMaxSize()) {
-        val at = Offset((viewport.x - viewport.left).toFloat() / mapPreviewWidth * size.width,
-            ((viewport.y - viewport.top).toFloat() / mapPreviewHeight * size.height).coerceIn(12.dp.toPx(), size.height - 12.dp.toPx()))
+        if (x !in 0.0..1.0 || y !in 0.0..1.0) return@Canvas
+        val at = Offset(x.toFloat() * size.width, y.toFloat() * size.height)
         drawCircle(rim, 9.dp.toPx(), at)
         drawCircle(color, 6.dp.toPx(), at)
         drawLine(color, at, at.copy(y = at.y + 13.dp.toPx()), 3.dp.toPx())

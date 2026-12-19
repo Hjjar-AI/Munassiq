@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.Font
+import org.munassiq.app.R
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,10 +40,23 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+internal val CatalogWidth = 640.dp
+internal val CatalogGutter = 16.dp
+internal val CatalogGap = 12.dp
+internal val CatalogDarkBackground = Color(0xFF101512)
+internal val CatalogLightBackground = Color(0xFFF6F8F3)
+
+@Composable
+internal fun CatalogArabicFont(): FontFamily = remember {
+    FontFamily(Font(R.font.noto_sans_arabic_regular), Font(R.font.noto_sans_arabic_bold, FontWeight.Bold))
+}
+
+internal val LocalCatalogDark = compositionLocalOf { false }
+
 /** Shared native tokens inspired by the user's local Material You/One UI examples. */
 @Composable fun MunassiqTheme(
     dark: Boolean, dynamic: Boolean = false, font: FontFamily = FontFamily.SansSerif,
-    compactEnglish: Boolean = false, content: @Composable () -> Unit
+    compactEnglish: Boolean = false, arabic: Boolean = false, content: @Composable () -> Unit
 ) {
     val colors = if (dark) darkColorScheme(
         primary=Color(0xFF9BD5C5), onPrimary=Color(0xFF00382C),
@@ -47,7 +65,7 @@ import kotlin.math.sin
         secondaryContainer=Color(0xFF354D43), onSecondaryContainer=Color(0xFFD6E8DF),
         tertiary=Color(0xFFFFB95D), onTertiary=Color(0xFF492900),
         tertiaryContainer=Color(0xFF4F3300), onTertiaryContainer=Color(0xFFFFDDB8),
-        background=Color(0xFF101512), onBackground=Color(0xFFE0E7E1),
+        background=CatalogDarkBackground, onBackground=Color(0xFFE0E7E1),
         surface=Color(0xFF151C18), onSurface=Color(0xFFE0E7E1),
         surfaceContainerLowest=Color(0xFF0C110E),surfaceContainerLow=Color(0xFF19211B),
         surfaceContainer=Color(0xFF1E2721),surfaceContainerHigh=Color(0xFF28322B),surfaceContainerHighest=Color(0xFF333D35),
@@ -61,7 +79,7 @@ import kotlin.math.sin
         secondaryContainer=Color(0xFFE0EADF), onSecondaryContainer=Color(0xFF263D31),
         tertiary=Color(0xFF8A5100), onTertiary=Color.White,
         tertiaryContainer=Color(0xFFFFE9CC), onTertiaryContainer=Color(0xFF2E1800),
-        background=Color(0xFFF6F8F3), onBackground=Color(0xFF1B2821),
+        background=CatalogLightBackground, onBackground=Color(0xFF1B2821),
         surface=Color(0xFFFCFDF9), onSurface=Color(0xFF1B2821),
         surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F4ED),
         surfaceContainer=Color(0xFFE9EFE7),surfaceContainerHigh=Color(0xFFE3EAE0),surfaceContainerHighest=Color(0xFFDDE5D9),
@@ -87,23 +105,25 @@ import kotlin.math.sin
         val context = LocalContext.current
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else colors
-    MaterialTheme(colorScheme=dynamicScheme,
-        shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),
-            large=RoundedCornerShape(26.dp),extraLarge=RoundedCornerShape(28.dp)),
-        typography=base.copy(
-            headlineLarge=base.headlineLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=44.sp),
-            headlineMedium=base.headlineMedium.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=40.sp),
-            headlineSmall=base.headlineSmall.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=36.sp),
-            titleLarge=base.titleLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=32.sp),
-            titleMedium=base.titleMedium.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=28.sp),
-            titleSmall=base.titleSmall.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=24.sp),
-            bodyLarge=base.bodyLarge.copy(fontFamily=sans,lineHeight=if (compactEnglish) 24.sp else 28.sp),
-            bodyMedium=base.bodyMedium.copy(fontFamily=sans,lineHeight=if (compactEnglish) 21.sp else 25.sp),
-            bodySmall=base.bodySmall.copy(fontFamily=sans,lineHeight=if (compactEnglish) 18.sp else 20.sp),
-            labelLarge=base.labelLarge.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=22.sp),
-            labelMedium=base.labelMedium.copy(fontFamily=sans,fontWeight=FontWeight.Medium,lineHeight=20.sp),
-            labelSmall=base.labelSmall.copy(fontFamily=sans,lineHeight=18.sp)
-        ),content=content)
+    CompositionLocalProvider(LocalCatalogDark provides dark) {
+        MaterialTheme(colorScheme=dynamicScheme,
+            shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),
+                large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp)),
+            typography=base.copy(
+                headlineLarge=base.headlineLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=44.sp),
+                headlineMedium=base.headlineMedium.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=40.sp),
+                headlineSmall=base.headlineSmall.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=36.sp),
+                titleLarge=base.titleLarge.copy(fontFamily=sans,fontWeight=FontWeight.Bold,lineHeight=32.sp),
+                titleMedium=base.titleMedium.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=28.sp),
+                titleSmall=base.titleSmall.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=24.sp),
+                bodyLarge=base.bodyLarge.copy(fontFamily=sans,lineHeight=if (compactEnglish) 24.sp else 28.sp),
+                bodyMedium=base.bodyMedium.copy(fontFamily=sans,lineHeight=if (compactEnglish) 21.sp else 25.sp),
+                bodySmall=base.bodySmall.copy(fontFamily=sans,fontSize=if (arabic) 13.sp else base.bodySmall.fontSize,lineHeight=if (compactEnglish) 18.sp else 20.sp),
+                labelLarge=base.labelLarge.copy(fontFamily=sans,fontWeight=FontWeight.SemiBold,lineHeight=22.sp),
+                labelMedium=base.labelMedium.copy(fontFamily=sans,fontWeight=FontWeight.Medium,lineHeight=20.sp),
+                labelSmall=base.labelSmall.copy(fontFamily=sans,fontSize=if (arabic) 12.sp else base.labelSmall.fontSize,lineHeight=18.sp)
+            ),content=content)
+    }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -116,7 +136,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 private val directionalGlyphs = setOf("back", "forward", "backward", "logout")
 
 /** Decorative vector-like glyphs; neighboring text provides accessible labels. */
-@Composable fun AppGlyph(kind:String, modifier:Modifier=Modifier.size(24.dp), color:Color=MaterialTheme.colorScheme.primary) {
+@Composable fun AppGlyph(kind:String, modifier:Modifier=Modifier.size(24.dp), color:Color=LocalContentColor.current) {
     val mirrored = kind in directionalGlyphs && LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier) {
         if (mirrored) withTransform({ scale(scaleX = -1f, scaleY = 1f) }) { drawGlyph(kind, color) }
@@ -182,9 +202,30 @@ private fun DrawScope.drawGlyph(kind: String, color: Color) {
             line(12f, 3.5f, 21.5f, 20f); line(21.5f, 20f, 2.5f, 20f); line(2.5f, 20f, 12f, 3.5f)
             line(12f, 9.5f, 12f, 14f); dot(12f, 17f)
         }
-        "user" -> {
+        "user", "profile" -> {
             ring(12f, 8f, 4f)
             drawArc(color, 180f, 180f, false, point(4f, 14f), Size(16f * unit, 16f * unit), style = stroke)
+        }
+        "tag" -> {
+            line(3f, 4f, 12f, 4f); line(12f, 4f, 21f, 13f); line(21f, 13f, 13f, 21f)
+            line(13f, 21f, 3f, 12f); line(3f, 12f, 3f, 4f); ring(8f, 8.5f, 1.4f)
+        }
+        "eye", "eye_off" -> {
+            drawOval(color, point(2f, 6f), Size(20f * unit, 12f * unit), style = stroke)
+            ring(12f, 12f, 3f)
+            if (kind == "eye_off") line(3f, 3f, 21f, 21f)
+        }
+        "policies" -> {
+            box(5f, 3f, 14f, 18f, 2f)
+            line(8f, 8f, 16f, 8f); line(8f, 12f, 16f, 12f); line(8f, 16f, 13f, 16f)
+        }
+        "requests" -> {
+            box(4f, 5f, 16f, 16f, 2f); box(9f, 2f, 6f, 5f, 1f)
+            line(8f, 12f, 11f, 15f); line(11f, 15f, 16f, 10f)
+        }
+        "dashboard" -> {
+            box(3f, 3f, 7f, 7f, 1f); box(14f, 3f, 7f, 7f, 1f)
+            box(3f, 14f, 7f, 7f, 1f); box(14f, 14f, 7f, 7f, 1f)
         }
         "filter" -> { line(4f, 7f, 20f, 7f); line(7f, 12f, 17f, 12f); line(10f, 17f, 14f, 17f) }
         "bell" -> {
@@ -250,7 +291,7 @@ private fun DrawScope.drawGlyph(kind: String, color: Color) {
     Card(colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer),shape=RoundedCornerShape(28.dp)) {
         Row(Modifier.fillMaxWidth().padding(22.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
             Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.65f)) {
-                AppGlyph(kind,Modifier.padding(14.dp).size(30.dp))
+                AppGlyph(kind,Modifier.padding(14.dp).size(30.dp), MaterialTheme.colorScheme.primary)
             }
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 Text(title,style=MaterialTheme.typography.titleLarge,

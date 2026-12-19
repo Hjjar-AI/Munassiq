@@ -1,4 +1,4 @@
-name: 03 - Verify Telegram on Android
+name: 03 - Verify Android on emulators
 'on':
   workflow_dispatch:
 permissions:
@@ -15,23 +15,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-android
-      - name: Build the Telegram APKs and fixture tests once
+      - name: Build Android validation APKs and fixture tests once
         run: >-
           bash .github/scripts/run-android-gradle.sh --build-cache
           :app:assembleTelegramDemoDebug :app:assembleTelegramDemoDebugAndroidTest
           :app:assembleTelegramLiveDebug :app:assembleTelegramLiveDebugAndroidTest
+          :app:assembleBackendLiveDebug :app:assembleBackendLiveDebugAndroidTest
       - name: Enable the hosted KVM device
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Verify Telegram on API 24
+      - name: Verify Android on API 24
         id: api24
         continue-on-error: true
         uses: ./.github/actions/run-demo-emulator
         with:
           api: '24'
-      - name: Verify Telegram on API 35
+      - name: Verify Android on API 35
         id: api35
         continue-on-error: true
         uses: ./.github/actions/run-demo-emulator

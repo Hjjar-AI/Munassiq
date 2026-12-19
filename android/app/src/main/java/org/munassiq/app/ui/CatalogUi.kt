@@ -4,6 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import org.munassiq.app.R
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,8 +21,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
@@ -26,15 +37,32 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CatalogHeader(
+    title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}
+) {
+    val back = stringResource(R.string.back)
+    TopAppBar(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        navigationIcon = {
+            if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
+                AppGlyph("back")
+            }
+        },
+        actions = actions
+    )
+}
+
 /** Rounded list/detail card. Pass [onClick] to make the whole card tappable. */
 @Composable
 fun CatalogCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = MaterialTheme.shapes.large
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    val elevation = CardDefaults.cardElevation(defaultElevation = if (onClick == null) 0.dp else 1.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        Column(Modifier.padding(CatalogGutter), verticalArrangement = Arrangement.spacedBy(CatalogGap)) { content() }
     }
     if (onClick == null) Card(modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation, border = border, content = body)
     else Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation, border = border, content = body)
@@ -45,7 +73,7 @@ fun CatalogCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
 fun CatalogDetailTitle(kind: String, title: String, extra: @Composable () -> Unit = {}) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppGlyph(kind, Modifier.size(28.dp))
+            AppGlyph(kind, Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimaryContainer)
             Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
             extra()
         }
@@ -55,13 +83,14 @@ fun CatalogDetailTitle(kind: String, title: String, extra: @Composable () -> Uni
 @Composable
 fun CatalogSearch(query: String, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
-    val clear = label("clear_search")
+    val clear = stringResource(R.string.clear_search)
+    val search = stringResource(R.string.search)
     val trailing: (@Composable () -> Unit)? = if (query.isNotEmpty()) ({
-        IconButton(onClick = { onChange("") }) {
-            AppGlyph("close", Modifier.size(18.dp).semantics { contentDescription = clear }, MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = { onChange("") }, modifier = Modifier.semantics { contentDescription = clear }) {
+            AppGlyph("close", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }) else null
-    OutlinedTextField(query, onChange, label = { Text(label("search")) }, modifier = Modifier.fillMaxWidth(),
+    OutlinedTextField(query, onChange, placeholder = { Text(search) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = search },
         shape = RoundedCornerShape(28.dp), singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -81,13 +110,37 @@ fun CatalogField(
     error: String? = null,
     supporting: String? = null,
     trailing: (@Composable () -> Unit)? = null,
-    minLines: Int = 1
+    minLines: Int = 1,
+    example: String? = null
 ) {
     val hint = error ?: supporting
     val supportingText: (@Composable () -> Unit)? = if (hint == null) null else ({ Text(hint) })
+    val placeholder: (@Composable () -> Unit)? = if (example == null) null else ({ Text(example) })
     OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
         singleLine = singleLine, minLines = minLines, keyboardOptions = keyboard,
         visualTransformation = transformation, isError = error != null,
         textStyle = MaterialTheme.typography.bodyLarge.let { if (ltr) it.copy(textDirection = TextDirection.Ltr) else it },
+        placeholder = placeholder,
         supportingText = supportingText, trailingIcon = trailing)
 }
+
+
+@Composable
+internal fun CatalogContent(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = CatalogWidth).fillMaxWidth()) { content() }
+    }
+}
+
+internal fun technicalText(value: String): String = "\u2066$value\u2069"
+
+
+@Composable
+internal fun mapTileTint(): ColorFilter? = if (LocalCatalogDark.current) {
+    ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+        0.72f, 0f, 0f, 0f, 0f,
+        0f, 0.72f, 0f, 0f, 0f,
+        0f, 0f, 0.72f, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f
+    )))
+} else null

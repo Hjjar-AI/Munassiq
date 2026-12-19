@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,13 +30,13 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.WeekFields
+
 import java.util.Locale
 import java.util.UUID
 
 @Composable
 internal fun TelegramListingEditor(
-    listing: Listing?, kind: ListingKind, duplicate: Boolean, categories: List<Category>, busy: Boolean, canSave: Boolean,
+    listing: Listing?, kind: ListingKind, duplicate: Boolean, categories: List<Category>, busy: Boolean, canSave: Boolean, places: List<String>,
     map: suspend (MapPin) -> ImageBitmap?, demo: Boolean, onDirty: (Boolean) -> Unit, onSave: (Listing) -> Unit
 ) {
     val source = remember { listing }
@@ -99,9 +101,7 @@ internal fun TelegramListingEditor(
     LaunchedEffect(dirty) { onDirty(dirty) }
     val context = LocalContext.current
     val locale = context.resources.configuration.locales[0]
-    val days = (0L..6L).map(WeekFields.of(locale).firstDayOfWeek::plus)
-    var hoursDay by rememberSaveable { mutableStateOf(days.first().name) }
-    val pickedDay = DayOfWeek.valueOf(hoursDay)
+    var choosePlace by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxSize().imePadding()) {
@@ -130,6 +130,9 @@ internal fun TelegramListingEditor(
                 }
                 SectionHeader(stringResource(R.string.tg_place))
                 BoundedField(R.string.tg_place, location, { location = it }, 300, showErrors)
+                if (places.any { it.isNotBlank() }) OutlinedButton(onClick = { choosePlace = true }) {
+                    Text(stringResource(R.string.tg_choose_existing_place))
+                }
                 CatalogField(stringResource(R.string.tg_pin_input), pinText, { pinText = it }, ltr = true,
                     keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
                     error = stringResource(R.string.tg_map_coordinates_invalid).takeIf { showErrors && pin.isFailure })
@@ -139,7 +142,7 @@ internal fun TelegramListingEditor(
                 if (showMap) MapPicker(pin.getOrNull(), demo, map) { pinText = it.coordinateText(); showMap = false }
                 SectionHeader(stringResource(R.string.tg_contacts))
                 CatalogField(stringResource(R.string.tg_contacts_hint), contacts, { contacts = it }, singleLine = false, ltr = true,
-                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next), minLines = 2,
+                    keyboard = KeyboardOptions(imeAction = ImeAction.Default), minLines = 2,
                     error = stringResource(R.string.tg_invalid_contact).takeIf { showErrors && (contactList.size > 8 || contactList.any { !validContact(it) }) })
                 if (kind == ListingKind.SERVICE) {
                     SectionHeader(stringResource(R.string.tg_service_details))
@@ -149,17 +152,16 @@ internal fun TelegramListingEditor(
                     ToggleRow(stringResource(R.string.tg_service_hours), showHours) { showHours = it }
                     if (showHours) {
                         CatalogField(stringResource(R.string.tg_hours_timezone), hoursZone, { hoursZone = it }, ltr = true,
+                            example = "Asia/Damascus",
                             error = error.takeIf { showErrors && hoursZone.trim() !in ZoneId.getAvailableZoneIds() })
-                        TelegramChoice(stringResource(R.string.tg_weekly), days.map { it.name to it.getDisplayName(java.time.format.TextStyle.FULL, locale) },
-                            hoursDay) { hoursDay = it }
-                        CatalogField(stringResource(R.string.tg_hours_windows), hours[pickedDay.ordinal], { value ->
-                            hours = ArrayList(hours).apply { set(pickedDay.ordinal, value) }
-                        }, ltr = true, supporting = "09:00–13:00; 14:00–18:00", error = error.takeIf { showErrors && workHours.isFailure })
+                        WeeklyHoursEditor(hours, locale) { hours = it }
+                        if (showErrors && workHours.isFailure) Text(error, color = MaterialTheme.colorScheme.error)
                     }
                     CatalogField(stringResource(R.string.tg_price), price, { price = it }, ltr = true,
                         keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         error = error.takeIf { showErrors && price.isNotBlank() && !price.asciiDigits().trim().matches(Regex("[0-9]{1,9}(\\.[0-9]{1,2})?")) })
                     CatalogField(stringResource(R.string.tg_currency), currency, { currency = it }, ltr = true,
+                        example = "SYP, USD, EUR",
                         keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                         error = error.takeIf { showErrors && (price.isNotBlank() != currency.isNotBlank() || currency.isNotBlank() &&
                             runCatching { java.util.Currency.getInstance(currency.trim().uppercase(Locale.ROOT)) }.isFailure) })
@@ -190,30 +192,122 @@ internal fun TelegramListingEditor(
             }
         }
     }
+    if (choosePlace) CatalogPlaces(places, { choosePlace = false }) {
+        location = it
+        choosePlace = false
+    }
 }
 
 @Composable
 private fun BoundedField(caption: Int, value: String, edit: (String) -> Unit, max: Int, showErrors: Boolean,
                          required: Boolean = false, multiline: Boolean = false) {
     CatalogField(stringResource(caption), value, edit, singleLine = !multiline,
-        minLines = if (multiline) 3 else 1, keyboard = KeyboardOptions(imeAction = ImeAction.Next),
+        minLines = if (multiline) 3 else 1, keyboard = KeyboardOptions(imeAction = if (multiline) ImeAction.Default else ImeAction.Next),
         error = stringResource(R.string.tg_field_invalid, max).takeIf { showErrors && (value.length > max || required && value.isBlank()) },
         supporting = if (value.length >= max * 4 / 5) "${value.length} / $max" else null)
 }
 
 @Composable
 private fun ListingDateField(caption: String, value: String, error: String?, change: (String) -> Unit) {
-    val context = LocalContext.current
-    CatalogField(caption, value, change, error = error, ltr = true, supporting = stringResource(R.string.tg_date_pattern),
-        keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next), trailing = {
-            GlyphAction("events", R.string.choose_date_time) {
-                val initial = runCatching { formInstant(value)?.atZone(catalogZone)?.toLocalDateTime() }.getOrNull()
-                    ?: LocalDateTime.now(catalogZone)
-                pickDate(context, initial.toLocalDate()) { chosen ->
-                    pickTime(context, initial.toLocalTime()) { time -> change(LocalDateTime.of(chosen, time).format(listingInputFormat)) }
+    val locale = LocalContext.current.resources.configuration.locales[0]
+    val date = runCatching { formInstant(value)?.atZone(catalogZone)?.toLocalDateTime() }.getOrNull()
+    CatalogDateTimeField(caption, value, date ?: LocalDateTime.now(catalogZone),
+        date?.let { catalogDateTime(it, locale) } ?: value, "2026-12-20 18:30",
+        error = error, onManual = change, onPick = { change(it.format(listingInputFormat)) })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CatalogPlaces(places: List<String>, close: () -> Unit, select: (String) -> Unit) {
+    var search by rememberSaveable { mutableStateOf("") }
+    val distinct = remember(places) {
+        places.map(String::trim).filter(String::isNotEmpty).distinctBy(::catalogSearchKey).sorted()
+    }
+    val matching = remember(distinct, search) {
+        val key = catalogSearchKey(search)
+        distinct.filter { catalogSearchKey(it).contains(key) }
+    }
+    ModalBottomSheet(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().padding(CatalogGutter), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
+            SectionHeader(stringResource(R.string.tg_choose_existing_place))
+            CatalogSearch(search) { search = it }
+            if (matching.isEmpty()) Text(stringResource(R.string.tg_no_places))
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(matching, key = { it }) { place ->
+                    ActionRow("map", place) { select(place) }
                 }
             }
-        })
+        }
+    }
+}
+
+@Composable
+private fun WeeklyHoursEditor(hours: List<String>, locale: Locale, change: (ArrayList<String>) -> Unit) {
+    var copyDay by rememberSaveable { mutableStateOf<String?>(null) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    val days = (0L..6L).map(DayOfWeek.SATURDAY::plus)
+    fun update(day: DayOfWeek, ranges: List<HoursWindow>) = change(ArrayList(hours).apply {
+        set(day.ordinal, ranges.joinToString("; ") { "${clockMinutes(it.start)}–${clockMinutes(it.end)}" })
+    })
+    GroupCard {
+        for ((position, day) in days.withIndex()) key(day) {
+            if (position > 0) RowDivider()
+            val ranges = remember(hours[day.ordinal]) {
+                hours[day.ordinal].split(';').filter(String::isNotBlank).mapNotNull { range ->
+                    val values = range.split('–')
+                    runCatching { HoursWindow(parseClock(values[0]), parseClock(values[1])) }.getOrNull()
+                }
+            }
+            val summary = if (ranges.isEmpty()) stringResource(R.string.tg_closed_day) else
+                ranges.joinToString { technicalText("${clockMinutes(it.start)}–${clockMinutes(it.end)}") }
+            val expanded = editing == day.name
+            CatalogScheduleDay(day.getDisplayName(java.time.format.TextStyle.FULL, locale), summary, expanded,
+                onToggle = { editing = if (expanded) null else day.name }) {
+                ranges.forEachIndexed { index, range ->
+                    fun set(value: HoursWindow) = update(day, ranges.toMutableList().apply { set(index, value) })
+                    CatalogTimeRange(start = { modifier ->
+                        CatalogTimeButton(stringResource(R.string.tg_from_time), range.start, modifier) { set(range.copy(start = it)) }
+                    }, end = { modifier ->
+                        CatalogTimeButton(stringResource(R.string.tg_until_time), range.end, modifier, endOfDay = true) { set(range.copy(end = it)) }
+                    })
+                    TextButton(onClick = { update(day, ranges.filterIndexed { position, _ -> position != index }) }) {
+                        Text(stringResource(R.string.tg_remove_time_range))
+                    }
+                }
+                val start = ((9 * 60 until 1440 step 30) + (0 until 9 * 60 step 30)).firstOrNull { minute ->
+                    ranges.none { minute < it.end && minute + 30 > it.start }
+                }
+                if (ranges.size < 12 && start != null) OutlinedButton(onClick = {
+                    update(day, ranges + HoursWindow(start, start + 30))
+                }) { Text(stringResource(R.string.tg_add_time_range)) }
+                if (ranges.isNotEmpty()) TextButton(onClick = { copyDay = day.name }) {
+                    Text(stringResource(R.string.tg_copy_hours))
+                }
+            }
+        }
+    }
+    copyDay?.let { name ->
+        val source = DayOfWeek.valueOf(name)
+        var selected by remember(name) { mutableStateOf(emptySet<String>()) }
+        AlertDialog(onDismissRequest = { copyDay = null },
+            title = { Text(stringResource(R.string.tg_copy_hours)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
+                    Text(stringResource(R.string.tg_copy_hours_replace))
+                    MultiChoiceChips(days.filter { it != source }.map {
+                        it.name to it.getDisplayName(java.time.format.TextStyle.FULL, locale)
+                    }, selected) { item, enabled -> selected = if (enabled) selected + item else selected - item }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = selected.isNotEmpty(), onClick = {
+                    change(ArrayList(hours).apply {
+                        selected.forEach { set(DayOfWeek.valueOf(it).ordinal, hours[source.ordinal]) }
+                    })
+                    copyDay = null
+                }) { Text(stringResource(R.string.confirm)) }
+            }, dismissButton = { TextButton(onClick = { copyDay = null }) { Text(stringResource(R.string.cancel)) } })
+    }
 }
 
 private val listingInputFormat = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT)
@@ -236,46 +330,59 @@ private fun MapPin.coordinateText() = "$latitudeText, $longitudeText"
 private fun MapPicker(initial: MapPin?, demo: Boolean, load: suspend (MapPin) -> ImageBitmap?, select: (MapPin) -> Unit) {
     var lat by rememberSaveable { mutableDoubleStateOf(initial?.latitude ?: 33.5138) }
     var lon by rememberSaveable { mutableDoubleStateOf(initial?.longitude ?: 36.2765) }
-    val center = MapPin(lat, lon)
-    val viewport = remember(center) { MapViewport.around(center) }
-    fun move(pin: MapPin) { lat = pin.latitude; lon = pin.longitude }
-    var image by remember(center) { mutableStateOf<ImageBitmap?>(null) }
-    var failure by remember(center) { mutableStateOf(false) }
+    var centerLat by rememberSaveable { mutableDoubleStateOf(lat) }
+    var centerLon by rememberSaveable { mutableDoubleStateOf(lon) }
+    val pin = MapPin(lat, lon)
+    val center = MapPin(centerLat, centerLon)
+    fun move(value: MapPin) { lat = value.latitude; lon = value.longitude }
+    fun pan(value: MapPin) { centerLat = value.latitude; centerLon = value.longitude }
+    var frame by remember { mutableStateOf<Pair<MapPin, ImageBitmap>?>(null) }
+    var failure by remember { mutableStateOf(false) }
     var request by remember { mutableIntStateOf(0) }
     val mapDescription = stringResource(R.string.tg_pick_map)
     LaunchedEffect(center, request) {
+        failure = false
         if (!demo) try {
-            image = load(center)
-            failure = image == null
+            val image = load(center)
+            if (image == null) failure = true else frame = center to image
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             failure = true
         }
     }
+    val currentFrame = frame
+    val viewport = MapViewport.around(currentFrame?.first ?: center)
     Surface(Modifier.fillMaxWidth().aspectRatio(2f), color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.medium) {
-        Box(Modifier.fillMaxSize().pointerInput(center) {
-            detectTapGestures { point -> move(viewport.pin(point.x.toDouble() / size.width, point.y.toDouble() / size.height)) }
+        Box(Modifier.fillMaxSize().pointerInput(viewport, demo, currentFrame != null) {
+            if (demo || currentFrame != null) detectTapGestures { point ->
+                move(viewport.pin(point.x.toDouble() / size.width, point.y.toDouble() / size.height))
+            }
         }) {
-            if (demo) SampleMap(mapDescription)
-            else if (image != null) {
-                Image(requireNotNull(image), mapDescription, Modifier.fillMaxSize())
-                MapMarker(center)
+            if (demo) {
+                SampleMap(mapDescription)
+                MapMarker(pin, viewport)
+            } else if (currentFrame != null) {
+                Image(currentFrame.second, mapDescription, Modifier.fillMaxSize(), colorFilter = mapTileTint())
+                MapMarker(pin, viewport)
                 Surface(Modifier.align(Alignment.BottomEnd), color = MaterialTheme.colorScheme.surface) {
-                    Text("© OpenStreetMap contributors", Modifier.padding(4.dp), style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.map_credits_osm), Modifier.padding(4.dp), style = MaterialTheme.typography.labelSmall)
                 }
-            } else if (failure) TextButton(onClick = { failure = false; request++ }, modifier = Modifier.align(Alignment.Center)) {
-                Text(stringResource(R.string.tg_map_retry))
-            } else CircularProgressIndicator(Modifier.align(Alignment.Center))
+                if (!failure && currentFrame.first != center)
+                    CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(8.dp).size(24.dp))
+            } else if (!failure) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
     }
+    if (failure) InlineBanner(stringResource(R.string.tg_map_unavailable), Tone.Warning,
+        actionLabel = stringResource(R.string.tg_map_retry), onAction = { failure = false; request++ })
+    val controls = MapViewport.around(center)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((key, offset) in listOf(R.string.tg_map_north to (0.5 to -0.5), R.string.tg_map_south to (0.5 to 1.5),
             R.string.tg_map_west to (-0.5 to 0.5), R.string.tg_map_east to (1.5 to 0.5))) {
-            TextButton(onClick = { move(viewport.pin(offset.first, offset.second)) }) { Text(stringResource(key)) }
+            TextButton(onClick = { pan(controls.pin(offset.first, offset.second)) }) { Text(stringResource(key)) }
         }
     }
-    Text(center.coordinateText())
-    Button(onClick = { select(center) }) { Text(stringResource(R.string.tg_use_pin)) }
+    Text(technicalText(pin.coordinateText()))
+    Button(onClick = { select(pin) }) { Text(stringResource(R.string.tg_use_pin)) }
 }

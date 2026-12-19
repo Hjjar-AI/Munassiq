@@ -31,7 +31,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -39,10 +38,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.json.JSONArray
 import org.json.JSONObject
 import org.munassiq.app.BuildConfig
+import org.munassiq.app.R
+import androidx.compose.ui.res.stringResource
 import org.munassiq.app.notifications.DeviceSync
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private fun destination(key: String) = when (key) {
     "map" -> Screen("map/services/", "map", "map")
@@ -72,7 +72,9 @@ private fun destination(key: String) = when (key) {
     }
     fun confirm(title:String,action:()->Unit){confirmation=title to action}
     val dark=when(prefs.getString("theme","system")){"dark"->true;"light"->false;else->isSystemInDarkTheme()}
-    MunassiqTheme(dark){
+    val arabic = isArabic()
+    MunassiqTheme(dark, font = if (arabic) CatalogArabicFont() else androidx.compose.ui.text.font.FontFamily.SansSerif,
+        compactEnglish = !arabic, arabic = arabic) {
         // Back leaves the app from a top-level destination; it only needs intercepting when something is on top.
         BackHandler(enabled=editor!=null||state.depth>0){if(editor!=null)editor=null else model.back()}
         val form=editor
@@ -90,7 +92,7 @@ private fun destination(key: String) = when (key) {
                 AppHeader(headerTitle,showBack,
                     onBack={if(editor!=null)editor=null else model.back()},
                     onSettings={editor=null;if(state.screen.kind!="settings")model.open(Screen("","settings","settings"))})
-                if(showChips)LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                if(showChips)LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=CatalogGutter),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     items(listOf("categories","mine")){key->
                         FilterChip(selected=state.screen.title==key,onClick={model.openTop(destination(key))},label={Text(label(key))},
                             leadingIcon={AppGlyph(if(key=="categories")"filter" else "registrations",Modifier.size(16.dp),MaterialTheme.colorScheme.onSurfaceVariant)})
@@ -109,27 +111,38 @@ private fun destination(key: String) = when (key) {
                 }
             }}
         ){padding->Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()){
-            if(BuildConfig.IS_VALIDATION)InlineBanner(label("validation_build"),Tone.Warning,Modifier.padding(horizontal=20.dp,vertical=4.dp))
+            if(BuildConfig.IS_VALIDATION)InlineBanner(label("validation_build"),Tone.Warning,Modifier.padding(horizontal=CatalogGutter,vertical=4.dp))
             state.error?.let{message->
                 InlineBanner(if(message in listOf("session_expired","request_failed","connection_failed"))label(message) else message,Tone.Error,
-                    Modifier.padding(horizontal=20.dp,vertical=4.dp),live=true,onDismiss={model.clearError()},dismissDescription=label("close"))
+                    Modifier.padding(horizontal=CatalogGutter,vertical=4.dp),live=true,onDismiss={model.clearError()},dismissDescription=label("close"))
             }
-            if(state.offline)InlineBanner(label("offline"),Tone.Warning,Modifier.padding(horizontal=20.dp,vertical=4.dp),glyph="alert",
+            if(state.offline)InlineBanner(label("offline"),Tone.Warning,Modifier.padding(horizontal=CatalogGutter,vertical=4.dp),glyph="alert",
                 actionLabel=label("retry"),onAction={model.refresh()})
             if(state.busy&&state.screen.kind!="list")LinearProgressIndicator(Modifier.fillMaxWidth())
-            if(form!=null){FormsScreen(model,form){editor=null;model.refresh()}}
-            else when(state.screen.kind){
-                "login"->LoginScreen(model,state.busy){editor=NativeForms.account(it)}
-                "settings"->SettingsScreen(model,{editor=it})
-                "map"->MapScreen(model)
-                "detail"->DetailScreen(model,state,{editor=it},{title,act->confirm(title,act)},{withNotificationPermission(it)})
-                "occurrence"->OccurrenceScreen(model,state,{editor=it},{title,act->confirm(title,act)},{withNotificationPermission(it)})
-                "policies"->PoliciesScreen(state.data as? JSONObject)
-                "follows"->FollowsScreen(model,state,{title,act->confirm(title,act)})
-                else->ListScreen(model,state,banners,{editor=it},{title,act->confirm(title,act)})
+            if (form == null && state.screen.kind == "map") MapScreen(model)
+            else CatalogContent(Modifier.weight(1f)) {
+                if (form != null) FormsScreen(model, form) { editor = null; model.refresh() }
+                else when (state.screen.kind) {
+                    "login" -> LoginScreen(model, state.busy) { editor = NativeForms.account(it) }
+                    "settings" -> SettingsScreen(model) { editor = it }
+                    "detail" -> DetailScreen(model, state, { editor = it }, ::confirm, ::withNotificationPermission)
+                    "occurrence" -> OccurrenceScreen(model, state, { editor = it }, ::confirm, ::withNotificationPermission)
+                    "policies" -> PoliciesScreen(state.data as? JSONObject)
+                    "follows" -> FollowsScreen(model, state, ::confirm)
+                    else -> ListScreen(model, state, banners, { editor = it }, ::confirm)
+                }
             }
-        }}
-        confirmation?.let{(title,action)->AlertDialog(onDismissRequest={confirmation=null},title={Text(title)},text={Text(label("confirm_action"))},confirmButton={TextButton(onClick={confirmation=null;action()}){Text(label("confirm"))}},dismissButton={TextButton(onClick={confirmation=null}){Text(label("back"))}})}
+        } }
+        confirmation?.let { (title, action) ->
+            val cancelling = title == stringResource(R.string.cancel_registration)
+            CatalogConfirmation(title,
+                stringResource(if (cancelling) R.string.registration_cancellation_message else R.string.confirm_action),
+                title, onDismiss = { confirmation = null }, destructive = cancelling || title == label("cancel_event"),
+                dismiss = stringResource(if (cancelling) R.string.keep_registration else R.string.cancel)) {
+                confirmation = null
+                action()
+            }
+        }
         if(onboarding){
             val finish={onboarding=false;prefs.edit().putBoolean("onboarding_seen",true).apply()}
             AlertDialog(onDismissRequest=finish,
@@ -144,18 +157,12 @@ private fun destination(key: String) = when (key) {
     }
 }
 
-@Composable private fun AppHeader(title:String,showBack:Boolean,onBack:()->Unit,onSettings:()->Unit){
-    val back=label("back");val settings=label("settings")
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start=if(showBack)8.dp else 20.dp,end=8.dp,top=8.dp,bottom=4.dp),verticalAlignment=Alignment.CenterVertically){
-        if(showBack)IconButton(onClick=onBack){
-            AppGlyph("back",Modifier.size(24.dp).semantics{contentDescription=back},MaterialTheme.colorScheme.onSurface)
-        }
-        Column(Modifier.weight(1f)){
-            if(!showBack)Text(label("app_name"),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelLarge)
-            Text(title,style=if(showBack)MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
-        }
-        IconButton(onClick=onSettings){
-            AppGlyph("settings",Modifier.size(24.dp).semantics{contentDescription=settings},MaterialTheme.colorScheme.onSurfaceVariant)
+@Composable
+private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onSettings: () -> Unit) {
+    val settings = label("settings")
+    CatalogHeader(title, onBack.takeIf { showBack }) {
+        IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settings }) {
+            AppGlyph("settings")
         }
     }
 }
@@ -174,7 +181,7 @@ private fun destination(key: String) = when (key) {
         }
     }
     PullToRefreshBox(isRefreshing=state.busy,onRefresh={model.refresh()},modifier=Modifier.fillMaxSize()){
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal=20.dp),contentPadding=PaddingValues(top=8.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(top=8.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
             if(title in listOf("events","services"))item{BrowseIntro(title)}
             if(title=="events")items(banners){banner->
                 AnnouncementCard(banner.optString(if(arabic)"title_ar" else "title_en"),banner.optString(if(arabic)"body_ar" else "body_en"))
@@ -208,8 +215,6 @@ private fun destination(key: String) = when (key) {
                 else EmptyState(if(title=="registrations")"registrations" else "search",label("empty"),
                     body=label(when(title){"registrations"->"empty_registrations";"mine"->"empty_mine";else->"no_results_hint"}))
             }
-            item{Text("GeoNames · CC BY 4.0",Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelSmall,
-                color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)}
         }
     }
 }
@@ -260,7 +265,7 @@ private fun rowHeading(row:JSONObject,payload:JSONObject?,arabic:Boolean,fallbac
     val arabic=isArabic()
     val terms=value?.optString(if(arabic)"terms_ar" else "terms_en").orEmpty()
     val privacy=value?.optString(if(arabic)"privacy_ar" else "privacy_en").orEmpty()
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=20.dp),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
         if(terms.isBlank()&&privacy.isBlank())items(2){SkeletonCard()}
         else{
             item{CatalogCard{Text(label("terms_title"),style=MaterialTheme.typography.titleMedium);Text(terms,style=MaterialTheme.typography.bodyMedium)}}
@@ -286,7 +291,7 @@ private fun rowHeading(row:JSONObject,payload:JSONObject?,arabic:Boolean,fallbac
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email,imeAction=ImeAction.Next))
         OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text(label("password"))},singleLine=true,
             visualTransformation=if(visible)VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon={TextButton(onClick={visible=!visible}){Text(label(if(visible)"hide_password" else "show_password"))}},
+            trailingIcon={PasswordVisibility(visible) { visible = !visible }},
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,imeAction=ImeAction.Done),
             keyboardActions=KeyboardActions(onDone={if(ready&&!busy)model.login(email,password)}))
         ProgressButton(label("login"),{model.login(email,password)},Modifier.fillMaxWidth(),enabled=ready,busy=busy)
@@ -312,7 +317,7 @@ private fun rowHeading(row:JSONObject,payload:JSONObject?,arabic:Boolean,fallbac
         }
         AnimatedVisibility(expanded){
             Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
-                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
                     Selection(label("country_id"),country,listOf("" to label("all"))+options["countries"].orEmpty()){country=it;city=""}
                     ReferencePicker(model,label("city_id"),city,"cities/"+(if(country.isBlank())"" else "?country=$country"),true){city=it}
                     Selection(label("category_ids"),category,listOf("" to label("all"))+options["categories"].orEmpty()){category=it}
@@ -337,12 +342,19 @@ private fun rowHeading(row:JSONObject,payload:JSONObject?,arabic:Boolean,fallbac
     }
 }
 
-fun formatTime(context:Context,value:String):String = runCatching{
-    val date=OffsetDateTime.parse(value)
-    val hijri=context.getSharedPreferences("display",Context.MODE_PRIVATE).getBoolean("hijri",false)
-    val formatter=DateTimeFormatter.ofPattern("yyyy/MM/dd HH:mm",context.resources.configuration.locales[0]).withDecimalStyle(java.time.format.DecimalStyle.of(android.content.res.Resources.getSystem().configuration.locales[0]))
-    if(hijri)formatter.withChronology(java.time.chrono.HijrahChronology.INSTANCE).format(date) else formatter.format(date)
+fun formatTime(context: Context, value: String): String = runCatching {
+    catalogDateTime(OffsetDateTime.parse(value), context.resources.configuration.locales[0])
 }.getOrDefault(value)
+
+@Composable
+internal fun EventHijriCaption(value: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (context.getSharedPreferences("display", 0).getBoolean("hijri", false)) {
+        val date = runCatching { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
+        val caption = date?.let { catalogHijri(it, context.resources.configuration.locales[0]) }.orEmpty()
+        if (caption.isNotBlank()) Text(caption, style = MaterialTheme.typography.labelMedium)
+    }
+}
 
 @Composable private fun FollowsScreen(model:AppViewModel,state:UiState,confirm:(String,()->Unit)->Unit){
     val context=LocalContext.current
@@ -363,7 +375,7 @@ fun formatTime(context:Context,value:String):String = runCatching{
         followed=result
     }
     val caption=label("unfollow")
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=20.dp),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
         if(followed.isEmpty())item{EmptyState("star",label("empty"))}
         items(followed){(kind,id,name)->
             CatalogCard{

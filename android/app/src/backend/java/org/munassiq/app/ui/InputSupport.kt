@@ -9,6 +9,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -124,35 +126,30 @@ fun localizedError(context: Context, error: Exception): String {
         else fallback
 }
 
-@Composable fun DateTimeEntry(caption: String, value: String, zone: String, onChange: (String) -> Unit) {
+@Composable
+fun DateTimeEntry(caption: String, value: String, zone: String, onChange: (String) -> Unit) {
     val context = LocalContext.current
-    val pick = label("choose_date_time")
-    OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-        trailingIcon = {
-            IconButton(onClick = {
-                val selectedZone = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
-                val normalized = normalizedInput(value).replace(' ', 'T')
-                val initial = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
-                    .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrDefault(LocalDateTime.now(selectedZone)) }
-                pickDate(context, initial.toLocalDate()) { date ->
-                    pickTime(context, initial.toLocalTime()) { time -> onChange(LocalDateTime.of(date, time).toString()) }
-                }
-            }) { AppGlyph("events", Modifier.size(22.dp).semantics { contentDescription = pick }) }
-        },
-        supportingText = { Text(label("date_hint")) })
+    val selectedZone = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
+    val normalized = normalizedInput(value).replace(' ', 'T')
+    val parsed = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
+        .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrNull() }
+    val display = parsed?.let { catalogDateTime(it, context.resources.configuration.locales[0]) } ?: value
+    CatalogDateTimeField(caption, value, parsed ?: LocalDateTime.now(selectedZone), display, "2026-12-20 18:30",
+        onManual = onChange, onPick = { onChange(it.toString()) })
 }
 
-@Composable fun TimeEntry(caption: String, value: String, onChange: (String) -> Unit) {
-    val context = LocalContext.current
-    val pick = label("choose_time")
-    OutlinedTextField(value, onChange, label = { Text(caption) }, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-        trailingIcon = {
-            IconButton(onClick = {
-                val time = runCatching { java.time.LocalTime.parse(normalizedInput(value)) }.getOrDefault(java.time.LocalTime.of(9, 0))
-                pickTime(context, time) { onChange(it.toString()) }
-            }) { AppGlyph("clock", Modifier.size(22.dp).semantics { contentDescription = pick }) }
-        },
-        supportingText = { Text(label("time_hint")) })
+@Composable
+fun TimeEntry(caption: String, value: String, onChange: (String) -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    CatalogField(caption, value, onChange, ltr = true, example = "09:00",
+        keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii), trailing = {
+            val pick = label("choose_time")
+            IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = pick }) {
+                AppGlyph("clock", Modifier.size(22.dp))
+            }
+        })
+    if (open) {
+        val time = runCatching { LocalTime.parse(normalizedInput(value)) }.getOrDefault(LocalTime.of(9, 0))
+        CatalogTimeDialog(time, { open = false }) { open = false; onChange(it.toString()) }
+    }
 }

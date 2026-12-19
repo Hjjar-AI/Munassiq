@@ -3,7 +3,6 @@ package org.munassiq.app.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -17,8 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import org.munassiq.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -33,26 +33,9 @@ fun rows(value: Any?): List<JSONObject> {
     return (0 until array.length()).mapNotNull{array.optJSONObject(it)}
 }
 
-/** Dropdown field: caption above a rounded, outlined button-like box that opens a menu of choices. */
-@Composable fun Selection(caption: String,value: String,choices: List<Pair<String,String>>,onSelect:(String)->Unit) {
-    var expanded by remember{mutableStateOf(false)}
-    val current=choices.firstOrNull{it.first==value}?.second ?: if(value.isNotBlank()) value else label("choose")
-    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Text(caption,style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        Box {
-            Surface(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surface,
-                border=BorderStroke(1.dp,MaterialTheme.colorScheme.outline)) {
-                Row(Modifier.padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically) {
-                    Text(current,Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis)
-                    AppGlyph("chevron_down",Modifier.size(18.dp),MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
-                choices.forEach{(key,title)->DropdownMenuItem(text={Text(title)},onClick={onSelect(key);expanded=false})}
-            }
-        }
-    }
-}
+@Composable
+fun Selection(caption: String, value: String, choices: List<Pair<String, String>>, onSelect: (String) -> Unit) =
+    CatalogDropdown(caption, value, choices, onSelect)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun FormsScreen(model: AppViewModel,spec: FormSpec,done:()->Unit) {
@@ -106,7 +89,7 @@ fun rows(value: Any?): List<JSONObject> {
     val optionalText=label("optional")
     val missing=label("check_required")
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=CatalogGutter,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
             policy?.let{row->CatalogCard{Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"terms_ar" else "terms_en"),style=MaterialTheme.typography.bodyMedium);Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"privacy_ar" else "privacy_en"),style=MaterialTheme.typography.bodyMedium)}}
             for(field in spec.fields){
                 val caption=label(field.key)+if(field.optional)" · $optionalText" else ""
@@ -149,6 +132,13 @@ fun rows(value: Any?): List<JSONObject> {
                     }
                     "text"->if(field.key in listOf("quiet_start","quiet_end"))TimeEntry(caption,values[field.key].orEmpty()){values[field.key]=it}
                         else CatalogField(caption, values[field.key].orEmpty(), { values[field.key] = it }, keyboard = KeyboardOptions(keyboardType = when (field.key) {"email" -> KeyboardType.Email; "phone" -> KeyboardType.Phone; else -> KeyboardType.Text}))
+                    "password" -> key(spec.path, field.key) {
+                        var visible by remember { mutableStateOf(false) }
+                        CatalogField(caption, values[field.key].orEmpty(), { values[field.key] = it },
+                            keyboard = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            transformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailing = { PasswordVisibility(visible) { visible = !visible } })
+                    }
                     "hours"->HoursEditor(values[field.key].orEmpty()){values[field.key]=it}
                     else->OutlinedTextField(values[field.key].orEmpty(),{values[field.key]=it},label={Text(caption)},modifier=Modifier.fillMaxWidth(),
                         keyboardOptions=KeyboardOptions(keyboardType=when{field.type=="password"->KeyboardType.Password;field.type=="number"->KeyboardType.Decimal;field.key=="email"->KeyboardType.Email;field.key=="phone"->KeyboardType.Phone;else->KeyboardType.Text}),
@@ -163,7 +153,7 @@ fun rows(value: Any?): List<JSONObject> {
         }
         // Save area stays visible while the form scrolls, so validation messages are never off-screen.
         Surface(tonalElevation=3.dp,shadowElevation=8.dp){
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Column(Modifier.fillMaxWidth().padding(horizontal=CatalogGutter,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 error?.let{message->
                     Box(Modifier.heightIn(max=180.dp).verticalScroll(rememberScrollState())){
                         InlineBanner(message,Tone.Error,live=true,onDismiss={error=null},dismissDescription=label("close"))
@@ -172,7 +162,8 @@ fun rows(value: Any?): List<JSONObject> {
                 if(showDuplicate)Surface(shape=RoundedCornerShape(16.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
                     ToggleRow(label("confirm_duplicate"),duplicateConfirm){duplicateConfirm=it}
                 }
-                ProgressButton(label("save"),modifier=Modifier.fillMaxWidth(),busy=working,onClick={scope.launch{
+                ProgressButton(formSubmitLabel(spec),modifier=Modifier.fillMaxWidth(),busy=working,
+                    destructive=spec.title == "delete_account",onClick={scope.launch{
             working=true;error=null
             try{
                 val body=JSONObject()
@@ -225,23 +216,58 @@ fun rows(value: Any?): List<JSONObject> {
 
 private suspend fun AppViewModel.lookupDuplicate(name:String)= (repository.api.request("services/duplicate-check/","POST",JSONObject().put("name",name)) as JSONObject).optBoolean("similar_name_exists")
 
-@Composable private fun HoursEditor(raw:String,onChange:(String)->Unit){
-    val values=runCatching{JSONArray(raw)}.getOrDefault(JSONArray())
-    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-        Text(label("hours"),style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        for(index in 0 until values.length()){
-            val row=values.getJSONObject(index)
-            Surface(shape=RoundedCornerShape(20.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
-                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Selection(label("day"),row.optInt("day").toString(),(0..6).map{it.toString() to label("weekday_$it")}){day->row.put("day",day.toInt());onChange(values.toString())}
-                    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                        Box(Modifier.weight(1f)){TimeEntry(label("from"),row.optString("start")){row.put("start",normalizedInput(it));onChange(values.toString())}}
-                        Box(Modifier.weight(1f)){TimeEntry(label("until"),row.optString("end")){row.put("end",normalizedInput(it));onChange(values.toString())}}
+@Composable
+private fun HoursEditor(raw: String, onChange: (String) -> Unit) {
+    val values = remember(raw) { runCatching { JSONArray(raw) }.getOrDefault(JSONArray()) }
+    var activeDay by remember { mutableStateOf<Int?>(null) }
+    val days = (0..6).toList()
+    GroupCard(label("hours")) {
+        for ((position, day) in days.withIndex()) key(day) {
+            if (position > 0) RowDivider()
+            val ranges = (0 until values.length()).filter { values.optJSONObject(it)?.optInt("day", -1) == day }
+            val summary = ranges.joinToString { index ->
+                val row = values.getJSONObject(index)
+                technicalText(row.optString("start") + "–" + row.optString("end"))
+            }
+            CatalogScheduleDay(label("weekday_$day"), if (summary.isBlank()) label("none") else summary, expanded = activeDay == day,
+                onToggle = { activeDay = day.takeUnless { activeDay == day } }) {
+                for (index in ranges) key(index) {
+                    val row = values.getJSONObject(index)
+                    fun update(field: String, value: String) {
+                        val changed = JSONArray(raw)
+                        changed.getJSONObject(index).put(field, value)
+                        onChange(changed.toString())
                     }
-                    TextButton(onClick={values.remove(index);onChange(values.toString())},colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.error)){Text(label("remove"))}
+                    Selection(label("day"), day.toString(), days.map { it.toString() to label("weekday_$it") }) {
+                        activeDay = it.toInt()
+                        val changed = JSONArray(raw)
+                        changed.getJSONObject(index).put("day", it.toInt())
+                        onChange(changed.toString())
+                    }
+                    CatalogTimeRange(start = { modifier ->
+                        Box(modifier) {
+                            TimeEntry(label("from"), row.optString("start")) { update("start", normalizedInput(it)) }
+                        }
+                    }, end = { modifier ->
+                        Box(modifier) {
+                            TimeEntry(label("until"), row.optString("end")) { update("end", normalizedInput(it)) }
+                        }
+                    })
+                    TextButton(onClick = {
+                        val changed = JSONArray(raw)
+                        changed.remove(index)
+                        onChange(changed.toString())
+                    }) { Text(label("remove"), color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
-        OutlinedButton(onClick={values.put(JSONObject().put("day",0).put("start","09:00").put("end","17:00"));onChange(values.toString())}){Text(label("add_hours"))}
+        GroupCardBody {
+            OutlinedButton(onClick = {
+                activeDay = 0
+                val changed = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+                changed.put(JSONObject().put("day", 0).put("start", "09:00").put("end", "17:00"))
+                onChange(changed.toString())
+            }) { Text(label("add_hours")) }
+        }
     }
 }

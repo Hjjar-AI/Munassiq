@@ -1,5 +1,9 @@
 package org.munassiq.app.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import org.munassiq.app.R
+
 /** Native fields for existing endpoints; never an editable JSON/API console. */
 data class Field(val key: String, val type: String = "text", val choices: List<String> = emptyList(), val optional: Boolean = false)
 data class FormSpec(val path: String, val method: String, val title: String, val fields: List<Field>, val initial: org.json.JSONObject = org.json.JSONObject())
@@ -24,4 +28,20 @@ object NativeForms {
         else listOf(Field("name"),Field("type","choice",listOf("clinic","center","contact_office","service_at_place")),Field("address"),Field("hours","hours",optional=true),Field("price","number",optional=true),Field("currency_id","currencies",optional=true))
         return FormSpec("${kind}s/"+(id?.let{"$it/"}?:""),if(id==null)"POST" else "PATCH",if(kind=="event")"edit_event" else "edit_service",specific+common,initial)
     }
+}
+
+
+@Composable
+internal fun formSubmitLabel(spec: FormSpec): String = when {
+    spec.title == "signup" -> stringResource(R.string.create_account_action)
+    spec.title == "report" -> stringResource(R.string.send_report_action)
+    spec.title == "feedback" -> stringResource(R.string.send_feedback_action)
+    spec.title == "reminder" -> stringResource(R.string.set_reminder_action)
+    spec.title == "delete_account" -> stringResource(R.string.delete_my_account_action)
+    spec.title == "apply" -> stringResource(R.string.send_request_action)
+    spec.title in setOf("forgot", "verify") -> stringResource(R.string.send_link_action)
+    spec.title == "duplicate" -> stringResource(R.string.duplicate_listing_action)
+    spec.title in setOf("edit_event", "edit_service") && spec.method == "POST" -> stringResource(R.string.new_listing_action)
+    spec.method == "POST" -> label(spec.title)
+    else -> stringResource(R.string.save_changes)
 }
