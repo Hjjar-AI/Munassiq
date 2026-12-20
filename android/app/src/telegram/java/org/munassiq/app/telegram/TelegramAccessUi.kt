@@ -169,7 +169,7 @@ internal enum class AccessSection(val title: Int, val glyph: String) {
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun TelegramAccess(
-    model: TelegramModel, view: TelegramView, owner: Boolean, onDuty: Boolean, dark: String,
+    model: TelegramModel, view: TelegramView, owner: Boolean, onDuty: Boolean, themePreference: String,
     preferences: TelegramPreferences, preferenceVersion: Int, section: AccessSection?,
     onSection: (AccessSection) -> Unit, onPreference: () -> Unit, onLanguage: (String) -> Unit,
     onTheme: (String) -> Unit, onRota: () -> Unit, onMove: () -> Unit, onReset: () -> Unit,
@@ -271,8 +271,7 @@ internal fun TelegramAccess(
                 SectionHeader(stringResource(R.string.language))
                 ChoiceChips(listOf("ar" to "العربية", "en" to "English"), language, onSelect = { if (language != it) onLanguage(it) })
                 SectionHeader(stringResource(R.string.tg_theme))
-                ChoiceChips(listOf("system" to stringResource(R.string.tg_system), "light" to stringResource(R.string.tg_light),
-                    "dark" to stringResource(R.string.tg_dark)), dark, onSelect = onTheme)
+                CatalogThemeChoices(themePreference, onSelect = onTheme)
             }
             RowDivider()
             val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }

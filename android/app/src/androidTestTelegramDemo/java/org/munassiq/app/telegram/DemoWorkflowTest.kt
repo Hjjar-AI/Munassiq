@@ -29,7 +29,19 @@ class DemoWorkflowTest {
             val pin = MapPin(33.5138, 36.2765)
             val ownerListing = Listing("owner-service", ListingKind.SERVICE, title = "An owner listing", mapPin = pin)
             val original = mode.session.state.published!!
-            val ordinary = original.copy(listings = original.listings.filterNot(Listing::hasExtendedFields), categories = emptyList(), schemaFloor = 1)
+            original.validate()
+            val lectures = seeded.filter { it.kind == ListingKind.EVENT }
+            val services = seeded.filter { it.kind == ListingKind.SERVICE }
+            assertEquals(12, lectures.size)
+            assertEquals(8, services.size)
+            assertEquals(setOf("psychiatry", "psychology", "clinical-training"), original.categories.map(Category::id).toSet())
+            assertTrue(lectures.all { it.description.isNotBlank() && it.speaker.isNotBlank() && it.end != null })
+            assertTrue(lectures.any { it.online.isNotBlank() && it.mapPin == null })
+            assertTrue(lectures.any { it.registration.isNotBlank() && it.mapPin != null && it.pdf.isNotBlank() })
+            assertEquals(2, lectures.count { it.end!! < mode.session.now() })
+            assertTrue(services.all { it.hours != null && it.contactLinks.isNotEmpty() })
+            assertTrue(services.any { it.price.isNotEmpty() && it.currency == "USD" })
+            val ordinary = original.copy(listings = listOf(ownerListing), categories = emptyList(), schemaFloor = 1)
             val legacy = ordinary.copy(listings = ordinary.listings.map { it.copy(mapPin = null) }).encode()
             assertEquals(1, legacy.getInt("schema"))
             assertTrue(snapshot(legacy).listings.none { it.mapPin != null })

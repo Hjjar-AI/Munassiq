@@ -43,8 +43,31 @@ import kotlin.math.sin
 internal val CatalogWidth = 640.dp
 internal val CatalogGutter = 16.dp
 internal val CatalogGap = 12.dp
-internal val CatalogDarkBackground = Color(0xFF101512)
-internal val CatalogLightBackground = Color(0xFFF6F8F3)
+private val CatalogDarkBackground = Color(0xFF1D2621)
+private val CatalogLightBackground = Color(0xFFE4EBE4)
+
+internal enum class CatalogThemeMode(val preference: String, val label: Int) {
+    SYSTEM("system", R.string.system),
+    LIGHT("light", R.string.light),
+    DARK("dark", R.string.dark),
+    BLACK("black", R.string.theme_black);
+
+    fun isDark(systemDark: Boolean) = when (this) {
+        SYSTEM -> systemDark
+        LIGHT -> false
+        DARK, BLACK -> true
+    }
+
+    fun background(systemDark: Boolean) = when {
+        this == BLACK -> Color.Black
+        isDark(systemDark) -> CatalogDarkBackground
+        else -> CatalogLightBackground
+    }
+
+    companion object {
+        fun fromPreference(preference: String?) = entries.firstOrNull { it.preference == preference } ?: SYSTEM
+    }
+}
 
 @Composable
 internal fun CatalogArabicFont(): FontFamily = remember {
@@ -56,7 +79,8 @@ internal val LocalCatalogDark = compositionLocalOf { false }
 /** Shared native tokens inspired by the user's local Material You/One UI examples. */
 @Composable fun MunassiqTheme(
     dark: Boolean, dynamic: Boolean = false, font: FontFamily = FontFamily.SansSerif,
-    compactEnglish: Boolean = false, arabic: Boolean = false, content: @Composable () -> Unit
+    compactEnglish: Boolean = false, arabic: Boolean = false, black: Boolean = false,
+    content: @Composable () -> Unit
 ) {
     val colors = if (dark) darkColorScheme(
         primary=Color(0xFF9BD5C5), onPrimary=Color(0xFF00382C),
@@ -66,12 +90,12 @@ internal val LocalCatalogDark = compositionLocalOf { false }
         tertiary=Color(0xFFFFB95D), onTertiary=Color(0xFF492900),
         tertiaryContainer=Color(0xFF4F3300), onTertiaryContainer=Color(0xFFFFDDB8),
         background=CatalogDarkBackground, onBackground=Color(0xFFE0E7E1),
-        surface=Color(0xFF151C18), onSurface=Color(0xFFE0E7E1),
-        surfaceContainerLowest=Color(0xFF0C110E),surfaceContainerLow=Color(0xFF19211B),
-        surfaceContainer=Color(0xFF1E2721),surfaceContainerHigh=Color(0xFF28322B),surfaceContainerHighest=Color(0xFF333D35),
-        surfaceDim=Color(0xFF101512),surfaceBright=Color(0xFF354037),
-        surfaceVariant=Color(0xFF25342D), onSurfaceVariant=Color(0xFFBFCDC3),
-        outline=Color(0xFF89998E), outlineVariant=Color(0xFF3F4D44)
+        surface=Color(0xFF2A352F), onSurface=Color(0xFFE0E7E1),
+        surfaceContainerLowest=Color(0xFF19211C),surfaceContainerLow=Color(0xFF242E28),
+        surfaceContainer=Color(0xFF2C3830),surfaceContainerHigh=Color(0xFF354138),surfaceContainerHighest=Color(0xFF3D4A40),
+        surfaceDim=CatalogDarkBackground,surfaceBright=Color(0xFF465449),
+        surfaceVariant=Color(0xFF35443A), onSurfaceVariant=Color(0xFFBFCDC3),
+        outline=Color(0xFF89998E), outlineVariant=Color(0xFF4E5D53)
     ) else lightColorScheme(
         primary=Color(0xFF216B56), onPrimary=Color.White,
         primaryContainer=Color(0xFFD5EDE1), onPrimaryContainer=Color(0xFF073C2D),
@@ -80,13 +104,20 @@ internal val LocalCatalogDark = compositionLocalOf { false }
         tertiary=Color(0xFF8A5100), onTertiary=Color.White,
         tertiaryContainer=Color(0xFFFFE9CC), onTertiaryContainer=Color(0xFF2E1800),
         background=CatalogLightBackground, onBackground=Color(0xFF1B2821),
-        surface=Color(0xFFFCFDF9), onSurface=Color(0xFF1B2821),
-        surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F4ED),
-        surfaceContainer=Color(0xFFE9EFE7),surfaceContainerHigh=Color(0xFFE3EAE0),surfaceContainerHighest=Color(0xFFDDE5D9),
-        surfaceDim=Color(0xFFD8E1D5),surfaceBright=Color(0xFFFCFDF9),
-        surfaceVariant=Color(0xFFE9EFE7), onSurfaceVariant=Color(0xFF4A5D50),
-        outline=Color(0xFF75857A), outlineVariant=Color(0xFFD1DBD0)
+        surface=Color(0xFFF4F6F0), onSurface=Color(0xFF1B2821),
+        surfaceContainerLowest=Color(0xFFF6F7F2),surfaceContainerLow=Color(0xFFEFF3EC),
+        surfaceContainer=Color(0xFFE9EFE7),surfaceContainerHigh=Color(0xFFE1E9DF),surfaceContainerHighest=Color(0xFFD8E2D6),
+        surfaceDim=Color(0xFFD5E0D3),surfaceBright=Color(0xFFF6F7F2),
+        surfaceVariant=Color(0xFFE5ECE3), onSurfaceVariant=Color(0xFF4A5D50),
+        outline=Color(0xFF75857A), outlineVariant=Color(0xFFBFCBBF)
     )
+    val surfaces = if (black) colors.copy(
+        background=Color.Black, surface=Color(0xFF171C19), surfaceDim=Color.Black,
+        surfaceContainerLowest=Color.Black, surfaceContainerLow=Color(0xFF101511),
+        surfaceContainer=Color(0xFF1A211C), surfaceContainerHigh=Color(0xFF232B25),
+        surfaceContainerHighest=Color(0xFF2C362E), surfaceBright=Color(0xFF354238),
+        surfaceVariant=Color(0xFF263329), outlineVariant=Color(0xFF3F4D44)
+    ) else colors
     // Keep system-bar icon contrast in step with the app's own theme choice (not only the device's).
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -101,12 +132,20 @@ internal val LocalCatalogDark = compositionLocalOf { false }
     }
     val base=Typography()
     val sans=font
-    val dynamicScheme = if (dynamic && Build.VERSION.SDK_INT >= 31) {
+    val scheme = if (dynamic && Build.VERSION.SDK_INT >= 31) {
         val context = LocalContext.current
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else colors
+        val accents = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        surfaces.copy(
+            primary=accents.primary, onPrimary=accents.onPrimary, primaryContainer=accents.primaryContainer,
+            onPrimaryContainer=accents.onPrimaryContainer, surfaceTint=accents.surfaceTint,
+            secondary=accents.secondary, onSecondary=accents.onSecondary, secondaryContainer=accents.secondaryContainer,
+            onSecondaryContainer=accents.onSecondaryContainer,
+            tertiary=accents.tertiary, onTertiary=accents.onTertiary, tertiaryContainer=accents.tertiaryContainer,
+            onTertiaryContainer=accents.onTertiaryContainer
+        )
+    } else surfaces
     CompositionLocalProvider(LocalCatalogDark provides dark) {
-        MaterialTheme(colorScheme=dynamicScheme,
+        MaterialTheme(colorScheme=scheme,
             shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),
                 large=RoundedCornerShape(24.dp),extraLarge=RoundedCornerShape(28.dp)),
             typography=base.copy(
@@ -264,6 +303,17 @@ private fun DrawScope.drawGlyph(kind: String, color: Color) {
             dot(12f, 16f, 1.4f)
         }
         "phone" -> { box(7f, 2f, 10f, 20f, 2.5f); line(10.5f, 18.5f, 13.5f, 18.5f) }
+        "heart", "heart_filled" -> {
+            val path = Path().apply {
+                moveTo(12f * unit, 21f * unit)
+                cubicTo(10f * unit, 19f * unit, 3f * unit, 14f * unit, 3f * unit, 8.5f * unit)
+                cubicTo(3f * unit, 4f * unit, 8.5f * unit, 3f * unit, 12f * unit, 7f * unit)
+                cubicTo(15.5f * unit, 3f * unit, 21f * unit, 4f * unit, 21f * unit, 8.5f * unit)
+                cubicTo(21f * unit, 14f * unit, 14f * unit, 19f * unit, 12f * unit, 21f * unit)
+                close()
+            }
+            if (kind == "heart_filled") drawPath(path, color) else drawPath(path, color, style = stroke)
+        }
         "star" -> {
             val path = Path()
             for (i in 0 until 10) {

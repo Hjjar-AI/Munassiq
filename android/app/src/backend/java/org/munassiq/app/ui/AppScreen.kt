@@ -71,10 +71,11 @@ private fun destination(key: String) = when (key) {
         else{DeviceSync.enqueue(context);action()}
     }
     fun confirm(title:String,action:()->Unit){confirmation=title to action}
-    val dark=when(prefs.getString("theme","system")){"dark"->true;"light"->false;else->isSystemInDarkTheme()}
+    val theme = CatalogThemeMode.fromPreference(prefs.getString("theme", null))
     val arabic = isArabic()
-    MunassiqTheme(dark, font = if (arabic) CatalogArabicFont() else androidx.compose.ui.text.font.FontFamily.SansSerif,
-        compactEnglish = !arabic, arabic = arabic) {
+    MunassiqTheme(theme.isDark(isSystemInDarkTheme()),
+        font = if (arabic) CatalogArabicFont() else androidx.compose.ui.text.font.FontFamily.SansSerif,
+        compactEnglish = !arabic, arabic = arabic, black = theme == CatalogThemeMode.BLACK) {
         // Back leaves the app from a top-level destination; it only needs intercepting when something is on top.
         BackHandler(enabled=editor!=null||state.depth>0){if(editor!=null)editor=null else model.back()}
         val form=editor

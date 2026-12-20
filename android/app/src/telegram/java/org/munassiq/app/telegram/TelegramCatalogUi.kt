@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,7 +46,7 @@ import java.util.Locale
 internal fun TelegramCatalogList(
     view: TelegramView, kind: ListingKind, turn: Turn?, now: Instant, trusted: Boolean, draft: Draft?,
     archiveDelay: Int, archiveVisible: Boolean, onArchive: (Boolean) -> Unit, preferenceVersion: Int,
-    onRefresh: () -> Unit, onDetails: (String) -> Unit, onReview: () -> Unit,
+    onRefresh: () -> Unit, onDetails: (String) -> Unit, onBookmark: (String) -> Unit, onReview: () -> Unit,
     onVerify: () -> Unit, onAbandon: () -> Unit
 ) {
     var query by rememberSaveable(kind) { mutableStateOf("") }
@@ -182,9 +183,11 @@ internal fun TelegramCatalogList(
                             }
                         }
                         items(entries, key = { "listing:" + it.id }) { listing ->
+                            val unpublished = draft?.changes?.containsKey(listing.id) == true
                             ListingCard(listing, listing.isOngoing(now), listing.hours?.isOpen(now) == true,
-                                listing.id in workspace.bookmarks, draft?.changes?.containsKey(listing.id) == true,
-                                groupedDay = date != null) { onDetails(listing.id) }
+                                listing.id in workspace.bookmarks, unpublished, groupedDay = date != null,
+                                bookmarkEnabled = !view.busy,
+                                onBookmark = if (unpublished) null else ({ onBookmark(listing.id) })) { onDetails(listing.id) }
                         }
                     }
                 } else items(visible, key = { "listing:" + it.id }) { listing ->
@@ -227,9 +230,14 @@ internal fun TelegramCatalogList(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, saved: Boolean,
-                         unpublished: Boolean, groupedDay: Boolean = false, open: () -> Unit) {
+                         unpublished: Boolean, groupedDay: Boolean = false, bookmarkEnabled: Boolean = true,
+                         onBookmark: (() -> Unit)? = null, open: () -> Unit) {
     CatalogCard(onClick = open) {
-        Text(listing.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Text(listing.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (onBookmark != null) ListingFavorite(saved, bookmarkEnabled, onBookmark)
+        }
         if (listing.location.isNotBlank()) InfoLine("map", listing.location)
         listing.start?.let { start ->
             val startText = if (groupedDay) telegramTime(start) else telegramDate(start)
@@ -243,9 +251,22 @@ internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, s
             if (ongoing)
                 StatusPill(stringResource(R.string.tg_ongoing), Tone.Success)
             if (openNow) StatusPill(stringResource(R.string.tg_open_now), Tone.Success)
-            if (saved) StatusPill(stringResource(R.string.tg_saved))
+            if (saved && onBookmark == null) StatusPill(stringResource(R.string.tg_saved))
             if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), Tone.Warning)
         }
+    }
+}
+
+@Composable
+private fun ListingFavorite(saved: Boolean, enabled: Boolean, onBookmark: () -> Unit, inHeader: Boolean = false) {
+    val action = stringResource(if (saved) R.string.tg_remove_bookmark else R.string.tg_bookmark)
+    val scheme = MaterialTheme.colorScheme
+    val color = if (inHeader) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    val checkedColor = if (inHeader) color else scheme.primary
+    IconToggleButton(checked = saved, onCheckedChange = { onBookmark() }, enabled = enabled,
+        modifier = Modifier.semantics { contentDescription = action },
+        colors = IconButtonDefaults.iconToggleButtonColors(contentColor = color, checkedContentColor = checkedColor)) {
+        AppGlyph(if (saved) "heart_filled" else "heart")
     }
 }
 
@@ -262,7 +283,10 @@ internal fun ListingDetail(
 ) {
     val context = LocalContext.current
     val saved = listing.id in view.workspace.bookmarks
-    CatalogDetailTitle(listing.kind.glyph(), listing.title) {
+    val favoriteAction: (@Composable () -> Unit)? = if (listing.kind == ListingKind.EVENT && !unpublished) ({
+        ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
+    }) else null
+    CatalogDetailTitle(listing.kind.glyph(), listing.title, titleAction = favoriteAction) {
         if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), Tone.Warning)
         listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
     }
@@ -373,7 +397,7 @@ internal fun ListingDetail(
             })
         }
     }
-    if (!unpublished) OutlinedButton(enabled = !view.busy, onClick = onBookmark) {
+    if (!unpublished && listing.kind != ListingKind.EVENT) OutlinedButton(enabled = !view.busy, onClick = onBookmark) {
         Text(stringResource(if (saved) R.string.tg_remove_bookmark else R.string.tg_bookmark))
     }
     val project = view.workspace.connection?.project

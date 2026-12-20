@@ -60,7 +60,8 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
     val context = LocalContext.current
     val display = remember(context) { context.getSharedPreferences("display", 0) }
     val preferences = remember(context) { TelegramPreferences(context) }
-    var dark by rememberSaveable { mutableStateOf(display.getString("theme", "system") ?: "system") }
+    var themePreference by rememberSaveable { mutableStateOf(display.getString("theme", "system") ?: "system") }
+    val theme = CatalogThemeMode.fromPreference(themePreference)
     var preferenceVersion by remember { mutableIntStateOf(0) }
     val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
     var stack by rememberSaveable { mutableStateOf(arrayListOf(TelegramPage.CATALOG.name)) }
@@ -168,8 +169,9 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
     val arabic = context.resources.configuration.locales[0].language == "ar"
     val arabicFont = CatalogArabicFont()
     CompositionLocalProvider(LocalTelegramHijri provides appearance.second) {
-        MunassiqTheme(dark == "dark" || dark == "system" && isSystemInDarkTheme(), dynamic = appearance.first,
-            font = if (arabic) arabicFont else FontFamily.SansSerif, compactEnglish = !arabic, arabic = arabic) {
+        MunassiqTheme(theme.isDark(isSystemInDarkTheme()), dynamic = appearance.first,
+            font = if (arabic) arabicFont else FontFamily.SansSerif, compactEnglish = !arabic, arabic = arabic,
+            black = theme == CatalogThemeMode.BLACK) {
             Scaffold(
                 topBar = {
                     CatalogHeader(
@@ -280,6 +282,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                     preferences.archiveDelay, preferences.archiveVisible, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
                                     preferenceVersion = preferenceVersion, onRefresh = { model.refresh() },
                                     onDetails = { selection = it; push(TelegramPage.DETAILS) },
+                                    onBookmark = { id -> model.execute { session.bookmark(id) } },
                                     onReview = { push(TelegramPage.REVIEW) },
                                     onVerify = { model.execute { session.releaseAttempt() } }, onAbandon = {
                                         ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
@@ -310,23 +313,28 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                     stringResource(if (reminders) R.string.tg_reminders_empty else R.string.tg_saved_empty))
                                 entries.forEach { entry ->
                                     ListingCard(entry, entry.isOngoing(tick),
-                                        entry.hours?.isOpen(tick) == true, entry.id in workspace.bookmarks, false) {
+                                        entry.hours?.isOpen(tick) == true, entry.id in workspace.bookmarks, false,
+                                        bookmarkEnabled = !view.busy,
+                                        onBookmark = if (entry.kind != ListingKind.EVENT) null else ({
+                                            model.execute { session.bookmark(entry.id) }
+                                        })) {
                                         selection = entry.id
                                         push(TelegramPage.DETAILS)
                                     }
                                 }
                             }
                             TelegramPage.SETTINGS -> TelegramPane {
-                                TelegramAccess(model, view, owner, allowPublication, dark, preferences, preferenceVersion,
+                                TelegramAccess(model, view, owner, allowPublication, themePreference, preferences, preferenceVersion,
                                     section = settingsSection?.let { AccessSection.valueOf(it) },
                                     onSection = { settingsSection = it.name },
                                     onPreference = ::changePreference, onLanguage = onLanguageChange,
                                     onTheme = { selected ->
-                                        dark = selected; display.edit().putString("theme", selected).apply()
+                                        themePreference = selected
+                                        display.edit().putString("theme", selected).apply()
                                         if (Build.VERSION.SDK_INT >= 31) context.getSystemService(UiModeManager::class.java)
                                             .setApplicationNightMode(when (selected) {
                                                 "light" -> UiModeManager.MODE_NIGHT_NO
-                                                "dark" -> UiModeManager.MODE_NIGHT_YES
+                                                "dark", "black" -> UiModeManager.MODE_NIGHT_YES
                                                 else -> UiModeManager.MODE_NIGHT_AUTO
                                             })
                                     }, onRota = {

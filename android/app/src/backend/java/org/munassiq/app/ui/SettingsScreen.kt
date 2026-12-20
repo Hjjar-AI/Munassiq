@@ -127,7 +127,7 @@ private class SettingsEntry(val glyph: String, val title: String, val destructiv
                     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         AppGlyph("theme",Modifier.size(20.dp));Text(label("theme"),style=MaterialTheme.typography.labelLarge)
                     }
-                    ChoiceChips(listOf("system","light","dark").map{it to label(it)},prefs.getString("theme","system").orEmpty()){value->
+                    CatalogThemeChoices(prefs.getString("theme", null)) { value ->
                         prefs.edit().putString("theme",value).apply();(context as? Activity)?.recreate()
                     }
                 }

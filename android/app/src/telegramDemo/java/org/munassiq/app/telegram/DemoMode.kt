@@ -41,25 +41,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
         val sample = Snapshot(project = sampleConnection.project, published = sampleTime,
             editors = listOf(Editor(editorId, strings.getString(R.string.demo_admin))),
             rota = Rota(DayOfWeek.values().associateWith { listOf(hourSlot(ownerId, 0, 9), hourSlot(editorId, 9, 24)) }),
-            listings = listOf(
-                Listing("event-1", ListingKind.EVENT, strings.getString(R.string.demo_workshop_title),
-                    strings.getString(R.string.demo_workshop_description), strings.getString(R.string.demo_workshop_place),
-                    sampleTime.plusSeconds(5 * 3600), sampleTime.plusSeconds(7 * 3600), "https://example.com",
-                    mapPin = MapPin(33.5138, 36.2765)),
-                Listing("event-2", ListingKind.EVENT, strings.getString(R.string.demo_meetup_title),
-                    strings.getString(R.string.demo_meetup_description), strings.getString(R.string.demo_meetup_place),
-                    sampleTime.plusSeconds(29 * 3600)),
-                Listing("service-1", ListingKind.SERVICE, strings.getString(R.string.demo_library_title),
-                    strings.getString(R.string.demo_library_description), strings.getString(R.string.demo_library_place),
-                    mapPin = MapPin(33.515, 36.279)),
-                Listing("service-2", ListingKind.SERVICE, strings.getString(R.string.demo_meeting_room_title),
-                    strings.getString(R.string.demo_meeting_room_description), strings.getString(R.string.demo_meeting_room_place)),
-                Listing("event-archive", ListingKind.EVENT, strings.getString(R.string.demo_previous_workshop),
-                    start = sampleTime.minusSeconds(72 * 3600), end = sampleTime.minusSeconds(70 * 3600)),
-                Listing("event-long", ListingKind.EVENT, strings.getString(R.string.demo_long_workshop),
-                    start = sampleTime.plusSeconds(8 * 86400), speaker = "Sam", topic = strings.getString(R.string.demo_learning),
-                    online = "https://example.com/events", categoryIds = setOf("learning"))
-            ), categories = listOf(Category("learning", strings.getString(R.string.demo_learning))))
+            listings = demoListings(strings, sampleTime), categories = demoCategories(strings))
         remote.write(Workspace(published = sample))
         workspace.write(Workspace(sampleConnection, sample, sampleTime))
         check(preferences.edit().remove("clock").commit())

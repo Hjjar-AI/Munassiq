@@ -3,6 +3,7 @@ package org.munassiq.app.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
@@ -70,14 +71,27 @@ fun CatalogCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
 
 /** Tonal title card at the top of detail screens; [extra] can hold pills or other metadata. */
 @Composable
-fun CatalogDetailTitle(kind: String, title: String, extra: @Composable () -> Unit = {}) {
+fun CatalogDetailTitle(
+    kind: String, title: String, titleAction: (@Composable () -> Unit)? = null,
+    extra: @Composable () -> Unit = {}
+) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AppGlyph(kind, Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer)
+                titleAction?.invoke()
+            }
             extra()
         }
     }
+}
+
+@Composable
+internal fun CatalogThemeChoices(preference: String?, onSelect: (String) -> Unit) {
+    val choices = CatalogThemeMode.entries.map { it.preference to stringResource(it.label) }
+    ChoiceChips(choices, CatalogThemeMode.fromPreference(preference).preference, onSelect = onSelect)
 }
 
 @Composable

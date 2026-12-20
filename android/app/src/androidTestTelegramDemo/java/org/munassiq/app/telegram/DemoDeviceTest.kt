@@ -8,7 +8,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
@@ -84,7 +88,7 @@ class DemoDeviceTest {
         val configuration = app.activity.resources.configuration
         assertEquals("ar", configuration.locales[0].language)
         assertEquals(View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)
-        val title = "ورشة تصميم المبادرات المجتمعية"
+        val title = string(R.string.demo_workshop_title)
         waitForCatalog()
         app.onNode(catalog).performScrollToNode(hasText(title))
         app.onNodeWithText(title).assertIsDisplayed()
@@ -107,12 +111,14 @@ class DemoDeviceTest {
         app.awaitText("اللغة")
         assertEquals("ar", app.activity.resources.configuration.locales[0].language)
         app.onNodeWithText("اللغة").assertIsDisplayed()
+        app.onNodeWithText(string(R.string.theme_black)).performScrollTo().performClick()
+        assertEquals("black", context.getSharedPreferences("display", Context.MODE_PRIVATE).getString("theme", null))
     }
 
     @Test
     fun catalogStateSurvivesNavigationAndTabs() {
-        val title = "ورشة تصميم المبادرات المجتمعية"
-        val query = "المبادرات"
+        val title = string(R.string.demo_workshop_title)
+        val query = "الاكتئاب"
         waitForCatalog()
         val search = app.onNode(hasSetTextAction())
         search.performTextInput(query)
@@ -154,19 +160,21 @@ class DemoDeviceTest {
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
         app.onNode(catalog).performScrollToNode(hasText(title))
-        app.onNodeWithText(title).performClick()
         val bookmark = string(R.string.tg_bookmark)
         val remove = string(R.string.tg_remove_bookmark)
-        if (app.onAllNodesWithText(bookmark).fetchSemanticsNodes().isNotEmpty()) {
-            app.onNodeWithText(bookmark).performScrollTo().performClick()
-        }
-        app.waitUntil(10_000) { app.onAllNodesWithText(remove).fetchSemanticsNodes().isNotEmpty() }
-        back()
+        val unsavedCard = hasContentDescription(bookmark) and hasAnyAncestor(hasText(title))
+        val savedCard = hasContentDescription(remove) and hasAnyAncestor(hasText(title))
+        app.onNode(unsavedCard).assertIsOff().performClick()
+        app.waitUntil(10_000) { app.onAllNodes(savedCard).fetchSemanticsNodes().isNotEmpty() }
+        app.onNode(savedCard).assertIsOn()
         app.onNodeWithText(string(R.string.you_tab)).performClick()
         app.onNodeWithText(string(R.string.tg_saved)).performClick()
         app.onNodeWithText(title).performScrollTo().performClick()
-        app.onNodeWithText(remove).performScrollTo().performClick()
-        app.waitUntil(10_000) { app.onAllNodesWithText(bookmark).fetchSemanticsNodes().isNotEmpty() }
+        app.onNodeWithContentDescription(remove).assertIsOn().performClick()
+        app.waitUntil(10_000) {
+            app.onAllNodes(hasContentDescription(bookmark)).fetchSemanticsNodes().isNotEmpty()
+        }
+        app.onNodeWithContentDescription(bookmark).assertIsOff()
         back()
         app.onNodeWithText(string(R.string.tg_saved_empty)).assertIsDisplayed()
     }

@@ -5,8 +5,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.ui.graphics.toArgb
-import org.munassiq.app.ui.CatalogDarkBackground
-import org.munassiq.app.ui.CatalogLightBackground
+import org.munassiq.app.ui.CatalogThemeMode
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -50,12 +49,9 @@ class TelegramActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveInvite(intent)
         enableEdgeToEdge()
-        val dark = when (getSharedPreferences("display", MODE_PRIVATE).getString("theme", "system")) {
-            "dark" -> true
-            "light" -> false
-            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        }
-        window.setBackgroundDrawable(ColorDrawable((if (dark) CatalogDarkBackground else CatalogLightBackground).toArgb()))
+        val theme = CatalogThemeMode.fromPreference(getSharedPreferences("display", MODE_PRIVATE).getString("theme", null))
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        window.setBackgroundDrawable(ColorDrawable(theme.background(systemDark).toArgb()))
         val telegramModel = model
         // Start Compose with the loaded workspace so the first frame uses the correct destination.
         var waitingForContent = true
