@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -208,21 +207,6 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                             icon = { AppGlyph("user") }, label = { Text(stringResource(R.string.you_tab)) })
                     }
                 },
-                floatingActionButton = {
-                    if (page == TelegramPage.CATALOG && current != null && editor) {
-                        val modifier = Modifier.testTag(telegramNewListingTag)
-                        if (allowDraft && !view.busy) {
-                            ExtendedFloatingActionButton(onClick = ::startNew, modifier = modifier,
-                                icon = { AppGlyph("plus") }, text = { Text(stringResource(selectedKind.newLabel())) })
-                        } else {
-                            FilledTonalButton(onClick = {}, enabled = false, modifier = modifier) {
-                                AppGlyph("plus")
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(selectedKind.newLabel()))
-                            }
-                        }
-                    }
-                },
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -286,7 +270,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                     onReview = { push(TelegramPage.REVIEW) },
                                     onVerify = { model.execute { session.releaseAttempt() } }, onAbandon = {
                                         ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
-                                    }) }
+                                    }, onNewListing = if (editor) ::startNew else null, canCreateDraft = allowDraft) }
                             }
                             TelegramPage.YOU -> TelegramPane {
                                 GroupCard(stringResource(R.string.you_tab)) {

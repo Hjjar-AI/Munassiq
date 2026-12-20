@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
@@ -26,7 +27,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -182,7 +182,10 @@ class DemoDeviceTest {
     @Test
     fun cancellingDiscardKeepsEditsAndConfirmingReturnsToCatalog() {
         waitForCatalog()
-        app.onNodeWithTag(telegramNewListingTag, useUnmergedTree = true).assertIsEnabled().performClick()
+        val creationTag = hasTestTag(telegramNewListingTag)
+        val catalogAction = app.onNode(creationTag and hasAnyAncestor(catalog))
+        app.onNode(catalog).performScrollToNode(creationTag)
+        catalogAction.assertIsDisplayed().assertIsEnabled().assertTextContains(string(R.string.new_event)).performClick()
         app.onNode(hasSetTextAction() and hasText(string(R.string.title))).performTextInput("Unsaved work")
         back()
         app.onNodeWithText(string(R.string.tg_leave_changes)).assertIsDisplayed()
@@ -192,6 +195,9 @@ class DemoDeviceTest {
         app.onNode(hasText(string(R.string.tg_discard)) and hasClickAction()).performClick()
         waitForCatalog()
         app.onNodeWithText("Unsaved work").assertDoesNotExist()
+        app.onNodeWithText(string(R.string.services)).performClick()
+        app.onNode(catalog).performScrollToNode(creationTag)
+        catalogAction.assertIsDisplayed().assertTextContains(string(R.string.new_service))
     }
 
     private fun waitForCatalog() {

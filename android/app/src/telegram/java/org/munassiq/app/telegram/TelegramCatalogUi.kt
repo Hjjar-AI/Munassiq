@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -47,7 +48,7 @@ internal fun TelegramCatalogList(
     view: TelegramView, kind: ListingKind, turn: Turn?, now: Instant, trusted: Boolean, draft: Draft?,
     archiveDelay: Int, archiveVisible: Boolean, onArchive: (Boolean) -> Unit, preferenceVersion: Int,
     onRefresh: () -> Unit, onDetails: (String) -> Unit, onBookmark: (String) -> Unit, onReview: () -> Unit,
-    onVerify: () -> Unit, onAbandon: () -> Unit
+    onVerify: () -> Unit, onAbandon: () -> Unit, onNewListing: (() -> Unit)?, canCreateDraft: Boolean
 ) {
     var query by rememberSaveable(kind) { mutableStateOf("") }
     var filter by rememberSaveable(kind) { mutableStateOf("all") }
@@ -101,7 +102,7 @@ internal fun TelegramCatalogList(
             customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
         }) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = CatalogGutter), state = listState,
-            contentPadding = PaddingValues(top = CatalogGap, bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
+            contentPadding = PaddingValues(vertical = CatalogGap), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
             if (offline) item {
                 val date = workspace.refreshed?.let { telegramDate(it) } ?: current?.let { telegramDate(it.published) }.orEmpty()
                 InlineBanner(stringResource(R.string.tg_saved_copy, date), Tone.Info, actionLabel = stringResource(R.string.retry),
@@ -160,6 +161,14 @@ internal fun TelegramCatalogList(
                                 Spacer(Modifier.width(6.dp))
                                 Text(if (filterCount == 0) stringResource(R.string.tg_filters)
                                     else stringResource(R.string.tg_filters_count, filterCount))
+                            }
+                            if (onNewListing != null) {
+                                Button(onClick = onNewListing, enabled = canCreateDraft && !view.busy,
+                                    modifier = Modifier.testTag(telegramNewListingTag)) {
+                                    AppGlyph("plus", Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(kind.newLabel()))
+                                }
                             }
                             if (filterCount > 0) TextButton(onClick = ::clearFilters) {
                                 Text(stringResource(R.string.tg_clear_filters))
