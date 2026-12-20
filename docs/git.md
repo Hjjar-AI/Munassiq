@@ -76,9 +76,11 @@ The Live suite uses offline fixtures for workspace recovery, reset, and tile reu
 The backend suite exercises offline presentation and confirms validation mode.
 Each emulator uses two virtual CPUs and 2 GiB
 of guest RAM. If one API fails, the workflow still attempts the other and records
-their evidence separately. Gradle user-home state uses GitHub's cache and emulator
-images have separate cache entries by API. Default-branch runs can save and other
-refs restore only. Job summaries report the commit, Gradle duration and task-cache
+their evidence separately. Android workflows restore Gradle state saved by a successful
+default-branch Android review. Emulator images have separate cache entries by API
+and only successful default-branch runs save them. Hosted Gradle invocations retry
+once with refreshed dependencies if plugin resolution fails before any tasks start.
+Job summaries report the commit, Gradle duration and task-cache
 hits, and emulator pass counts and image cache results. CI artifacts expire after
 one day. Download any evidence you need to keep while it is available.
 Maintenance previews by default and takes up to 20 explicit completed run IDs

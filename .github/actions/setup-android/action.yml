@@ -1,5 +1,12 @@
 name: Prepare Munassiq Android
 description: Verify the wrapper, select JDK 21, and restore shared hosted caches
+outputs:
+  gradle-cache-key:
+    description: Key for saving Gradle state after a successful review
+    value: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+  gradle-cache-hit:
+    description: Whether the exact Gradle cache key was restored
+    value: ${{ steps.gradle-cache.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -11,10 +18,19 @@ runs:
       with:
         distribution: temurin
         java-version: '21'
+    - name: Restore Gradle state from a successful review
+      id: gradle-cache
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2
+          ~/.gradle/caches/build-cache-1
+        key: munassiq-gradle-review-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle.properties', 'android/**/*.gradle.kts') }}
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
       with:
-        cache-provider: basic
+        cache-provider: external
         cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
         validate-wrappers: true
     - name: Verify or provision Android SDK packages

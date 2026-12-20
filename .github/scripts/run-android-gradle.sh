@@ -10,6 +10,13 @@ trap 'rm -f -- "$gradle_log"' EXIT
 start=$SECONDS
 status=0
 "${gradle_command[@]}" 2>&1 | tee "$gradle_log" || status=$?
+if (( status != 0 )) && ! grep -q '^> Task ' "$gradle_log" &&
+   grep -Eq 'could not resolve plugin artifact|Received status code (429|502|503|504)' "$gradle_log"; then
+  printf 'Dependency resolution failed before any Gradle task. Retrying once with refreshed dependencies.\n'
+  sleep 15
+  status=0
+  "${gradle_command[@]}" --refresh-dependencies 2>&1 | tee -a "$gradle_log" || status=$?
+fi
 duration=$((SECONDS - start))
 restored_tasks=$(awk '/^> Task .* FROM-CACHE[[:space:]]*$/ {hits++} END {print hits+0}' "$gradle_log")
 {

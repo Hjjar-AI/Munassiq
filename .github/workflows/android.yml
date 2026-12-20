@@ -27,6 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-android
+        id: setup
       - name: Verify selected target
         id: android
         env:
@@ -58,6 +59,15 @@ jobs:
           esac
           printf 'Source %s · run %s · attempt %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > ci-output/source.txt
           bash .github/scripts/run-android-gradle.sh --build-cache "${tasks[@]}" 2>&1 | tee ci-output/gradle.log
+      - name: Save Gradle state after successful review
+        if: ${{ success() && inputs.selection == 'review' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.setup.outputs.gradle-cache-hit != 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/build-cache-1
+          key: ${{ steps.setup.outputs.gradle-cache-key }}
       - name: Verify and package signed debug previews
         if: ${{ inputs.selection == 'preview' }}
         env:

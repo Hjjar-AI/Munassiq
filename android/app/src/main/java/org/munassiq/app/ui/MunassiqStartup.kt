@@ -27,11 +27,18 @@ internal fun Activity.showMunassiqStartup(systemSplash: SplashScreen, playIntro:
     val dark = mode.isDark(night)
     val background = mode.background(night).toArgb()
     window.setBackgroundDrawable(ColorDrawable(background))
-    WindowCompat.getInsetsController(window, window.decorView).apply {
-        isAppearanceLightStatusBars = !dark
-        isAppearanceLightNavigationBars = !dark
+    fun applySystemBarAppearance() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
     }
-    systemSplash.setOnExitAnimationListener { it.remove() }
+    applySystemBarAppearance()
+    systemSplash.setOnExitAnimationListener {
+        it.remove()
+        // The platform can restore theme defaults when handing control back to the app window.
+        window.decorView.post { applySystemBarAppearance() }
+    }
     return if (playIntro) {
         MunassiqStartupView(this, background, dark).also { setContentView(it) }
     } else null

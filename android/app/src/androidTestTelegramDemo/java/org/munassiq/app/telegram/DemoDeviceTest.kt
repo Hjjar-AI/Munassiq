@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.view.View
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
@@ -63,7 +64,9 @@ class DemoDeviceTest {
                 runBlocking {
                     telegramOperationLock.withLock {
                         resetTelegramLocalData(context)
-                        check(context.getSharedPreferences("display", Context.MODE_PRIVATE).edit().clear().commit())
+                        val display = context.getSharedPreferences("display", Context.MODE_PRIVATE).edit().clear()
+                        if (description.methodName == "offlineCatalogAndHandoff") display.putString("theme", "black")
+                        check(display.commit())
                         TelegramPreferences(context).archiveVisible = false
                         if (description.methodName != "offlineCatalogAndHandoff") {
                             val seeded = createTelegramMode(context).session.state
@@ -90,6 +93,10 @@ class DemoDeviceTest {
         assertEquals(View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
+        val window = app.activity.window
+        app.runOnIdle {
+            assertFalse(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)
+        }
         app.onNode(catalog).performScrollToNode(hasText(title))
         app.onNodeWithText(title).assertIsDisplayed()
         app.onNodeWithText(app.activity.getString(R.string.tg_demo_badge)).performClick()
