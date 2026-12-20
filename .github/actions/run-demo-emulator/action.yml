@@ -68,8 +68,10 @@ runs:
           printf '### Android offline device checks on API %s\n\n' "$API_LEVEL"
           printf -- '- The emulator check reported **%s**.\n' "$RESULT"
           printf -- '- The AOSP image cache reported **%s**.\n' "$image_cache"
-          if [[ -f "$out/instrumentation.txt" && -f "$out/expected-tests.txt" ]]; then
-            passed=$(awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {passed++} END {print passed+0}' "$out/"*instrumentation.txt)
+          shopt -s nullglob
+          logs=("$out/"*instrumentation.txt)
+          if [[ ${#logs[@]} -gt 0 && -f "$out/expected-tests.txt" ]]; then
+            passed=$(awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {passed++} END {print passed+0}' "${logs[@]}")
             printf -- '- Passed %s of %s instrumentation tests.\n' "$passed" "$(< "$out/expected-tests.txt")"
           else
             printf -- '- Instrumentation results unavailable.\n'

@@ -2,10 +2,16 @@
 set -euo pipefail
 out=ci-output/emulator/api-${EXPECTED_API:?Expected Android API is required}
 mkdir -p "$out"
-mapfile -t serials < <(adb devices | awk '$2 == "device" {print $1}')
+adb_with_timeout() {
+  local limit=$1
+  shift
+  timeout --kill-after=5s "$limit" adb "$@"
+}
+devices=$(adb_with_timeout 15s devices)
+mapfile -t serials < <(awk '$2 == "device" {print $1}' <<< "$devices")
 [[ ${#serials[@]} == 1 && ${serials[0]} =~ ^emulator-[0-9]+$ ]]
 serial=${serials[0]}
-device() { adb -s "$serial" "$@"; }
+device() { adb_with_timeout 30s -s "$serial" "$@"; }
 api=$(device shell getprop ro.build.version.sdk | tr -d '\r')
 package=org.munassiq.app.telegram.demo
 apk=android/app/build/outputs/apk/telegramDemo/debug/app-telegram-demo-debug.apk
@@ -54,14 +60,14 @@ printf 'Source %s\nRun %s\nAttempt %s\nEmulator %s\nAPI %s\nDemo cases %s\nLive 
 [[ "$api" == "$EXPECTED_API" ]]
 
 capture() {
-  timeout 10s adb -s "$serial" exec-out screencap -p > "$out/demo.png" || true
-  timeout 10s adb -s "$serial" logcat -d -t 500 > "$out/logcat.txt" || true
+  adb_with_timeout 10s -s "$serial" exec-out screencap -p > "$out/demo.png" || true
+  adb_with_timeout 10s -s "$serial" logcat -d -t 500 > "$out/logcat.txt" || true
 }
 restore_adb_shell=false
 finish_evidence() {
   capture
   if [[ $restore_adb_shell == true ]]; then
-    timeout 10s adb -s "$serial" unroot || true
+    adb_with_timeout 10s -s "$serial" unroot || true
   fi
 }
 trap finish_evidence EXIT
@@ -156,33 +162,74 @@ prepare_offline() {
   return 1
 }
 prepare_offline
+
+install_apk() {
+  local file=$1 attempt status
+  shift
+  for attempt in 1 2; do
+    printf 'API %s installing %s (attempt %s).\n' "$api" "${file##*/}" "$attempt"
+    # Push the APK first so Package Manager does not depend on a live install stream.
+    if adb_with_timeout 90s -s "$serial" install --no-streaming -r "$@" "$file"; then
+      return 0
+    else
+      status=$?
+    fi
+    printf 'API %s install of %s exited %s.\n' "$api" "${file##*/}" "$status" >&2
+    if (( attempt == 2 || ( status != 124 && status != 137 ) )); then
+      return "$status"
+    fi
+    device wait-for-device || return
+  done
+}
+
 run_suite() {
-  local target=$1 log=$2 case selectors runner
+  local target=$1 log=$2 case selectors runner status
   shift 2
   selectors=$(IFS=,; printf '%s' "$*")
+  printf 'API %s running %s (%s tests).\n' "$api" "$target" "$#"
   runner=$(device shell pm list instrumentation | tr -d '\r' | awk -v target="(target=$target)" '
     $2 == target && $1 ~ /\/androidx.test.runner.AndroidJUnitRunner$/ {
       sub(/^instrumentation:/, "", $1); print $1
-    }')
-  [[ -n "$runner" && "$runner" != *$'\n'* ]]
-  device shell am instrument -w -r -e class "$selectors" "$runner" |
-    tee "$log"
-  for case in "$@"; do grep -Fq "INSTRUMENTATION_STATUS: test=${case##*#}" "$log"; done
-  grep -q 'INSTRUMENTATION_CODE: -1' "$log"
-  grep -Fq "OK ($# tests)" "$log"
+    }') || return
+  if [[ -z "$runner" || "$runner" == *$'\n'* ]]; then
+    printf 'API %s expected one instrumentation runner for %s.\n' "$api" "$target" >&2
+    return 1
+  fi
+  adb_with_timeout 300s -s "$serial" shell am instrument -w -r -e class "$selectors" "$runner" |
+    tee "$log" || {
+    status=$?
+    printf 'API %s instrumentation for %s exited %s.\n' "$api" "$target" "$status" >&2
+    return "$status"
+  }
+  for case in "$@"; do
+    grep -Fxq "INSTRUMENTATION_STATUS: test=${case##*#}" "$log" || return
+  done
+  grep -q 'INSTRUMENTATION_CODE: -1' "$log" || return
+  grep -Fq "OK ($# tests)" "$log" || return
   if grep -Eq 'FAILURES|INSTRUMENTATION_STATUS_CODE: -[1234]' "$log"; then return 1; fi
   test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$log")" -eq "$#"
 }
-device install "$live_apk"
-device install -t "$live_test_apk"
-run_suite "$live_package" "$out/live-instrumentation.txt" "${live_cases[@]}"
-device install "$backend_apk"
-device install -t "$backend_test_apk"
-run_suite "$backend_package" "$out/backend-instrumentation.txt" "${backend_cases[@]}"
-device install "$apk"
-device install -t "$test_apk"
-device shell pm path "$package" > "$out/installation.txt"
-run_suite "$package" "$out/instrumentation.txt" "${cases[@]}"
+
+suite_failed=0
+if ! (install_apk "$live_apk" &&
+      install_apk "$live_test_apk" -t &&
+      run_suite "$live_package" "$out/live-instrumentation.txt" "${live_cases[@]}"); then
+  printf 'API %s Telegram Live checks failed.\n' "$api" >&2
+  suite_failed=1
+fi
+if ! (install_apk "$backend_apk" &&
+      install_apk "$backend_test_apk" -t &&
+      run_suite "$backend_package" "$out/backend-instrumentation.txt" "${backend_cases[@]}"); then
+  printf 'API %s backend validation checks failed.\n' "$api" >&2
+  suite_failed=1
+fi
+if ! (install_apk "$apk" &&
+      install_apk "$test_apk" -t &&
+      device shell pm path "$package" > "$out/installation.txt" &&
+      run_suite "$package" "$out/instrumentation.txt" "${cases[@]}"); then
+  printf 'API %s Telegram demo checks failed.\n' "$api" >&2
+  exit 1
+fi
 device shell am start -W -n "$package/org.munassiq.app.telegram.TelegramActivity"
 package_process() {
   device shell ps | tr -d '\r' | awk -v package="$package" '$NF == package {print; found=1} END {exit !found}'
@@ -196,3 +243,4 @@ sleep 2
 capture
 python3 -B -c 'import sys; from pathlib import Path; p=Path(sys.argv[1]); assert p.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a")) and p.stat().st_size > 1000' "$out/demo.png"
 trap - EXIT
+exit "$suite_failed"
