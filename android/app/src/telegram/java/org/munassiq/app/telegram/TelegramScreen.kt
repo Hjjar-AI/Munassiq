@@ -27,12 +27,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.munassiq.app.R
@@ -41,13 +41,15 @@ import java.time.Duration
 import java.time.Instant
 
 internal const val telegramReleases = "https://github.com/Hjjar-AI/Munassiq/releases"
+internal const val telegramNewListingTag = "telegram-new-listing"
+
 private enum class TelegramPage { CATALOG, YOU, SAVED, REMINDERS, DETAILS, EDIT, REVIEW, ROTA, SETTINGS, CREATE, DEMO }
 internal data class TelegramPrompt(val text: String, val action: String, val destructive: Boolean = false, val run: () -> Unit)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
-    val view = model.state.collectAsStateWithLifecycle().value
+    val view = model.state.value
     val workspace = view.workspace
     val current = workspace.published
     val actor = workspace.connection?.actor
@@ -206,11 +208,12 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                 },
                 floatingActionButton = {
                     if (page == TelegramPage.CATALOG && current != null && editor) {
+                        val modifier = Modifier.testTag(telegramNewListingTag)
                         if (allowDraft && !view.busy) {
-                            ExtendedFloatingActionButton(onClick = ::startNew,
+                            ExtendedFloatingActionButton(onClick = ::startNew, modifier = modifier,
                                 icon = { AppGlyph("plus") }, text = { Text(stringResource(selectedKind.newLabel())) })
                         } else {
-                            FilledTonalButton(onClick = {}, enabled = false) {
+                            FilledTonalButton(onClick = {}, enabled = false, modifier = modifier) {
                                 AppGlyph("plus")
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(selectedKind.newLabel()))

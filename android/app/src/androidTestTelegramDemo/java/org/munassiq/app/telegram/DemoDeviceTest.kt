@@ -7,6 +7,7 @@ import android.view.View
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -168,7 +170,7 @@ class DemoDeviceTest {
     @Test
     fun cancellingDiscardKeepsEditsAndConfirmingReturnsToCatalog() {
         waitForCatalog()
-        app.onNodeWithText(string(ListingKind.EVENT.newLabel())).performClick()
+        app.onNodeWithTag(telegramNewListingTag, useUnmergedTree = true).assertIsEnabled().performClick()
         app.onNode(hasSetTextAction() and hasText(string(R.string.title))).performTextInput("Unsaved work")
         back()
         app.onNodeWithText(string(R.string.tg_leave_changes)).assertIsDisplayed()
