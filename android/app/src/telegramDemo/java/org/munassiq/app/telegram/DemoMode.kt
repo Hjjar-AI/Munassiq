@@ -5,6 +5,7 @@ import org.json.JSONObject
 import org.munassiq.app.R
 import org.munassiq.app.withDisplayLanguage
 import java.time.DayOfWeek
+import java.time.DateTimeException
 import java.time.Instant
 import java.util.UUID
 
@@ -15,10 +16,12 @@ internal suspend fun resetTelegramLocalData(context: Context) {
     WorkspaceFile(context.filesDir.resolve("demo-workspace")).reset()
     WorkspaceFile(context.filesDir.resolve("demo-remote")).reset()
     context.getSharedPreferences("demo-controls", Context.MODE_PRIVATE).edit().clear().commit()
+    clearDemoNotifications(context)
 }
 
 private val sampleTime = Instant.parse("2026-01-05T05:00:00Z")
 private const val editorId = "demo-editor"
+private const val demoBackupFormat = "munassiq-demo-catalog-backup-1"
 private val sampleConnection = Connection("munassiq-demo", "", -1, "", ownerId)
 
 private class DemoMode(private val context: Context) : TelegramMode {
@@ -27,6 +30,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
     private val workspace = WorkspaceFile(context.filesDir.resolve("demo-workspace"))
     private val remote = WorkspaceFile(context.filesDir.resolve("demo-remote"))
     private val transport = DemoTransport(remote)
+    private val notifications = DemoNotifications(context)
     override var session: CatalogSession
         private set
 
@@ -36,6 +40,8 @@ private class DemoMode(private val context: Context) : TelegramMode {
     }
 
     private fun clock() = Instant.ofEpochSecond(preferences.getLong("clock", sampleTime.epochSecond))
+    override fun updateNotifications() = notifications.sync(session.state, clock())
+
     private fun seed() {
         val strings = context.withDisplayLanguage(westernDigits = true).resources
         val sample = Snapshot(project = sampleConnection.project, published = sampleTime,
@@ -65,8 +71,59 @@ private class DemoMode(private val context: Context) : TelegramMode {
 
     override suspend fun importInvite(bytes: ByteArray, password: String) {
         val data = JSONObject(bytes.decodeToString(throwOnInvalidSequence = true))
+        if (data.getString("format") == demoBackupFormat) {
+            requireCatalog(session.state.connection == null, Problem.CONFLICT)
+            val (catalog, savedTime) = readDemoBackup(data)
+            val restored = catalog.copy(id = UUID.randomUUID().toString(), parent = null, sequence = 1)
+            val previousRemote = remote.read()
+            val previousTime = clock()
+            try {
+                requireCatalog(preferences.edit().putLong("clock", savedTime.epochSecond).commit(), Problem.STORAGE_WRITE)
+                remote.write(Workspace(published = restored))
+                try {
+                    workspace.write(Workspace(sampleConnection, restored, savedTime))
+                } catch (failure: CatalogFailure) {
+                    remote.write(previousRemote)
+                    throw failure
+                }
+            } catch (failure: CatalogFailure) {
+                preferences.edit().putLong("clock", previousTime.epochSecond).apply()
+                throw failure
+            }
+            transport.offline = false
+            transport.interrupt = false
+            transport.race = false
+            session = CatalogSession(workspace, transport, now = ::clock)
+            return
+        }
         requireCatalog(data.getString("format") == "munassiq-demo-invite-1", Problem.INVALID)
         session.join(sampleConnection.copy(actor = data.optional("actor")))
+    }
+
+    override suspend fun exportOwnerBackup(password: String): ByteArray {
+        val current = session.state
+        requireCatalog(current.connection?.actor == ownerId, Problem.ACCESS)
+        val catalog = current.published ?: throw CatalogFailure(Problem.EMPTY)
+        val file = json("format" to demoBackupFormat, "clock" to clock().toString(), "catalog" to catalog.encode())
+            .toString().encodeToByteArray()
+        requireCatalog(file.size <= workspaceLimit, Problem.FILE)
+        return file
+    }
+
+    override suspend fun verifyOwnerBackup(bytes: ByteArray, password: String) {
+        readDemoBackup(JSONObject(bytes.decodeToString(throwOnInvalidSequence = true)))
+    }
+
+    private fun readDemoBackup(value: JSONObject): Pair<Snapshot, Instant> {
+        requireCatalog(value.getString("format") == demoBackupFormat, Problem.FILE)
+        val catalog = snapshot(value.getJSONObject("catalog"))
+        requireCatalog(catalog.project == sampleConnection.project && catalog.ownerRecoveryHash == null, Problem.FILE)
+        val savedTime = try {
+            Instant.parse(value.getString("clock")).also { it.atZone(catalogZone) }
+        } catch (_: DateTimeException) {
+            throw CatalogFailure(Problem.FILE)
+        }
+        return catalog to savedTime
     }
 
     override suspend fun exportInvite(actor: String?, password: String): ByteArray {
@@ -85,6 +142,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
                 val rota = session.state.published?.rota
                 val time = rota?.active(current)?.until ?: rota?.next(current)?.from ?: current.plusSeconds(3600)
                 check(preferences.edit().putLong("clock", time.epochSecond).commit())
+                notifications.advance(session.state, current, time, online = !transport.offline)
             }
             DemoAction.OFFLINE -> transport.offline = !transport.offline
             DemoAction.RACE -> transport.race = true
@@ -92,6 +150,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
             DemoAction.RESET -> {
                 seed()
                 session = CatalogSession(workspace, transport, now = ::clock)
+                clearDemoNotifications(context)
             }
         }
     }
@@ -99,6 +158,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
     override fun demoEnrollment() {
         workspace.reset()
         session = CatalogSession(workspace, transport, now = ::clock)
+        clearDemoNotifications(context)
     }
 }
 

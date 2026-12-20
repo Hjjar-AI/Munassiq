@@ -46,6 +46,7 @@ cases=(
   org.munassiq.app.telegram.DemoEditorPresentationTest#filteringOfflinePlacesHandlesNoMatchesAndLeavesPinUnchanged
   org.munassiq.app.telegram.DemoEditorPresentationTest#endBeforeStartCannotSaveAnEvent
   org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
+  org.munassiq.app.telegram.DemoNotificationsTest#advancedClockPostsOfflineReminderAndChecksNewEventsOnReconnection
   org.munassiq.app.telegram.WorkspaceFileTest#failedCommitPreservesDraftAfterRestart
   org.munassiq.app.telegram.WorkspaceFileTest#legacyBackupTakesPrecedenceOverAnUnfinishedWrite
 )

@@ -46,7 +46,7 @@ def identity(path, variant, release=False, expected_code=None, *, preview=False)
         raise SystemExit('APK must have minSdk 24 and targetSdk 35')
     if ('android.permission.INTERNET' in permissions) != (variant != 'telegramDemo'):
         raise SystemExit(f'Unexpected INTERNET permission for {variant}')
-    if ('android.permission.POST_NOTIFICATIONS' in permissions) != (variant != 'telegramDemo'):
+    if 'android.permission.POST_NOTIFICATIONS' not in permissions:
         raise SystemExit(f'Unexpected POST_NOTIFICATIONS permission for {variant}')
     if release and re.search(r'^application-debuggable$', text, re.M):
         raise SystemExit('Release APK is debuggable')

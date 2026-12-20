@@ -374,6 +374,7 @@ private fun MapPicker(initial: MapPin?, demo: Boolean, load: suspend (MapPin) ->
             } else if (!failure) CircularProgressIndicator(Modifier.align(Alignment.Center))
         }
     }
+    if (demo) Text(stringResource(R.string.tg_map_sample), style = MaterialTheme.typography.labelSmall)
     if (failure) InlineBanner(stringResource(R.string.tg_map_unavailable), Tone.Warning,
         actionLabel = stringResource(R.string.tg_map_retry), onAction = { failure = false; request++ })
     val controls = MapViewport.around(center)

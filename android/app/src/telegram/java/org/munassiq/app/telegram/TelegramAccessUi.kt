@@ -82,6 +82,15 @@ internal fun TelegramEnrollment(model: TelegramModel, view: TelegramView, onCrea
             model.execute { importInvite(sampleInvite(admin), "") }
         }) { Text(stringResource(if (admin) R.string.tg_demo_join_admin else R.string.tg_demo_join_reader)) }
         OutlinedButton(enabled = !view.busy, onClick = { model.execute { create("", "") } }) { Text(stringResource(R.string.tg_create)) }
+        Button(enabled = !view.busy, onClick = { picker.launch(inviteTypes) }) {
+            Text(stringResource(R.string.tg_demo_open_file))
+        }
+        model.inviteUri?.let { uri ->
+            Button(enabled = !view.busy, onClick = { model.openInvite(uri, "") }) {
+                Text(stringResource(R.string.tg_demo_open_selected))
+            }
+            TextButton(onClick = { model.inviteUri = null }) { Text(stringResource(R.string.tg_cancel)) }
+        }
         return
     }
     Button(enabled = !view.busy, onClick = { picker.launch(inviteTypes) }) {
@@ -197,7 +206,7 @@ internal fun TelegramAccess(
         GroupCard {
             val available = AccessSection.entries.filter {
                 when (it) {
-                    AccessSection.NOTIFICATIONS -> current != null && !view.demo
+                    AccessSection.NOTIFICATIONS -> current != null
                     AccessSection.ADMIN -> editor && current != null
                     AccessSection.BACKUP -> owner && current != null
                     else -> true
@@ -215,14 +224,24 @@ internal fun TelegramAccess(
     val scrollScope = rememberCoroutineScope()
     var recipient by rememberSaveable { mutableStateOf<String?>(null) }
     var verificationUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    val file = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(telegramInviteMime)) { uri ->
+    var demoBackupVerified by rememberSaveable { mutableStateOf(false) }
+    val saveInviteFile: (Uri?) -> Unit = { uri ->
         val password = model.exportPassword
         model.clearExportPassword()
         if (uri != null && (view.demo || password.length in 12..256)) model.saveInvite(uri, recipient, password)
     }
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(telegramInviteMime), saveInviteFile)
+    val demoFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json"), saveInviteFile)
     val verify = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        verificationUri = uri
-        model.verificationPassword = ""
+        if (view.demo) {
+            if (uri != null) {
+                demoBackupVerified = false
+                model.verifyBackup(uri, "", after = { demoBackupVerified = true })
+            }
+        } else {
+            verificationUri = uri
+            model.verificationPassword = ""
+        }
     }
     val json = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) model.saveCatalog(uri, false)
@@ -233,9 +252,13 @@ internal fun TelegramAccess(
     fun prompt(message: Int, action: Int, destructive: Boolean = false, callback: () -> Unit) =
         ask(TelegramPrompt(context.getString(message), context.getString(action), destructive, callback))
     fun export(actorId: String?, name: String, share: Boolean) {
-        val filename = if (actorId == ownerId) "munassiq-owner-backup.mnsq" else "munassiq-invite-" +
-            (if (view.demo) "demo.json" else name.filter { it.isLetterOrDigit() || it == ' ' || it == '-' }
-                .trim().take(48).replace(' ', '-').ifBlank { "reader" } + ".mnsq")
+        val filename = when {
+            view.demo && actorId == ownerId -> "munassiq-demo-backup.json"
+            view.demo -> "munassiq-invite-demo.json"
+            actorId == ownerId -> "munassiq-owner-backup.mnsq"
+            else -> "munassiq-invite-" + name.filter { it.isLetterOrDigit() || it == ' ' || it == '-' }
+                .trim().take(48).replace(' ', '-').ifBlank { "reader" } + ".mnsq"
+        }
         val callback = {
             recipient = actorId
             if (share) {
@@ -250,11 +273,12 @@ internal fun TelegramAccess(
                     }
                     launch(Intent.createChooser(shareIntent, exportTitle))
                 }
-            } else file.launch(filename)
+            } else if (view.demo) demoFile.launch(filename) else file.launch(filename)
         }
         when {
+            view.demo -> callback()
             actorId == ownerId && current?.ownerRecoveryHash == null -> prompt(R.string.tg_confirm_updated, R.string.tg_owner_backup, callback = callback)
-            actorId != ownerId && !view.demo -> {
+            actorId != ownerId -> {
                 val warning = listOfNotNull(
                     context.getString(R.string.tg_invite_warning),
                     context.getString(R.string.tg_invite_without_backup).takeIf { needsBackup }
@@ -288,20 +312,18 @@ internal fun TelegramAccess(
             ToggleRow(stringResource(R.string.tg_archive_visible), archive.second) { preferences.archiveVisible = it; onPreference() }
         }
     }
-    if (current != null && section == AccessSection.NOTIFICATIONS && !view.demo) {
-        AlertPreferences(current, preferences, preferenceVersion, onPreference)
+    if (current != null && section == AccessSection.NOTIFICATIONS) {
+        AlertPreferences(current, preferences, preferenceVersion, view.demo, onPreference)
     }
     if (editor && current != null && section == AccessSection.ADMIN) {
         GroupCard(stringResource(R.string.tg_admin_tools)) {
             if (owner) ActionRow("clock", stringResource(R.string.tg_rota), onClick = onRota)
             GroupCardBody {
                 WeeklySchedule(current)
-                if (!view.demo) {
-                    Text(stringResource(R.string.tg_export_plaintext))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(enabled = !view.busy, onClick = { json.launch("munassiq-catalog.json") }) { Text(stringResource(R.string.tg_export_json)) }
-                        OutlinedButton(enabled = !view.busy, onClick = { csv.launch("munassiq-listings.csv") }) { Text(stringResource(R.string.tg_export_csv)) }
-                    }
+                Text(stringResource(R.string.tg_export_plaintext))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = !view.busy, onClick = { json.launch("munassiq-catalog.json") }) { Text(stringResource(R.string.tg_export_json)) }
+                    OutlinedButton(enabled = !view.busy, onClick = { csv.launch("munassiq-listings.csv") }) { Text(stringResource(R.string.tg_export_csv)) }
                 }
                 if (owner) {
                     OutlinedButton(enabled = onDuty && current.parent != null && !view.busy, onClick = {
@@ -350,7 +372,16 @@ internal fun TelegramAccess(
                 Text(stringResource(R.string.tg_owner_backup_hint), style = MaterialTheme.typography.bodySmall)
             }
             val validPassword = view.demo || model.exportPassword.length in 12..256 && model.exportPassword == model.exportConfirmation
-            if (!view.demo) {
+            if (view.demo) {
+                Text(stringResource(R.string.tg_demo_backup_hint), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = !view.busy, onClick = { export(ownerId, "owner", false) }) {
+                    Text(stringResource(R.string.tg_demo_save_backup))
+                }
+                OutlinedButton(enabled = !view.busy, onClick = { verify.launch(inviteTypes) }) {
+                    Text(stringResource(R.string.tg_verify_backup))
+                }
+                if (demoBackupVerified) StatusPill(stringResource(R.string.tg_demo_backup_verified), Tone.Success)
+            } else {
                 OutlinedButton(enabled = onDuty && validPassword && !view.busy, onClick = { export(ownerId, "owner", false) }) {
                     Text(stringResource(R.string.tg_owner_backup))
                 }
@@ -407,12 +438,12 @@ internal fun TelegramAccess(
 }
 
 @Composable
-private fun AlertPreferences(snapshot: Snapshot, prefs: TelegramPreferences, version: Int, changed: () -> Unit) {
+private fun AlertPreferences(snapshot: Snapshot, prefs: TelegramPreferences, version: Int, demo: Boolean, changed: () -> Unit) {
     val stored = remember(snapshot.project, version) { prefs.alertHours(snapshot.project) to prefs.alertCategories(snapshot.project) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { changed() }
     GroupCard(stringResource(R.string.tg_new_events)) {
         GroupCardBody {
-            Text(stringResource(R.string.tg_background_alert_hint))
+            Text(stringResource(if (demo) R.string.tg_demo_notifications_hint else R.string.tg_background_alert_hint))
             TelegramChoice(stringResource(R.string.tg_alert_frequency), listOf("0" to stringResource(R.string.tg_disabled)) +
                 listOf(1, 6, 24).map {
                     it.toString() to when (it) {

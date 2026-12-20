@@ -112,6 +112,12 @@
     <string name="tg_archive_visible">Remember Archive view</string>
     <string name="tg_at_place">Service at a place</string>
     <string name="tg_background_alert_hint">Enable notifications for verified new events. Android may delay background checks.</string>
+    <string name="tg_demo_notifications_hint">Advance the clock in Demo controls to check for new events and trigger due reminders.</string>
+    <string name="tg_demo_backup_hint">This unencrypted file contains the published Demo catalog and its clock. To practise recovery, choose Try setup or an invite in Demo controls, then open the saved file.</string>
+    <string name="tg_demo_save_backup">Save Demo backup</string>
+    <string name="tg_demo_backup_verified">Demo backup verified</string>
+    <string name="tg_demo_open_file">Open a Demo invite or backup</string>
+    <string name="tg_demo_open_selected">Open selected file</string>
     <string name="tg_backup_password">Backup password</string>
     <string name="tg_backup_pending">Backup needs verification</string>
     <string name="tg_backup_reminder">Verify a super-admin backup. If this device is lost, the backup file and its password are needed to recover administration.</string>

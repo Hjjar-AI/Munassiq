@@ -291,7 +291,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                             TelegramPage.YOU -> TelegramPane {
                                 GroupCard(stringResource(R.string.you_tab)) {
                                     ActionRow("star", stringResource(R.string.tg_saved)) { push(TelegramPage.SAVED) }
-                                    if (!view.demo && workspace.connection != null) {
+                                    if (workspace.connection != null) {
                                         RowDivider()
                                         ActionRow("bell", stringResource(R.string.tg_reminders_section)) { push(TelegramPage.REMINDERS) }
                                     }
@@ -306,7 +306,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                 val reminders = destination == TelegramPage.REMINDERS
                                 val reminderIds = remember(preferenceVersion, workspaceKey) { preferences.reminders(workspaceKey).keys }
                                 val entries = current?.listings.orEmpty().filter {
-                                    if (reminders) it.id in reminderIds && it.start?.isAfter(tick) == true
+                                    if (reminders) it.id in reminderIds && it.id in workspace.bookmarks && it.start?.isAfter(tick) == true
                                     else it.id in workspace.bookmarks
                                 }
                                 if (entries.isEmpty()) EmptyState(if (reminders) "bell" else "star",

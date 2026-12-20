@@ -96,9 +96,9 @@ internal fun TelegramCatalogList(
     val refreshLabel = stringResource(R.string.tg_kb_refresh)
     val offline = view.error == Problem.CONNECTION && current != null
     val pending = workspace.attempt != null || workspace.move != null
-    PullToRefreshBox(isRefreshing = view.refreshing && !view.demo, onRefresh = onRefresh,
+    PullToRefreshBox(isRefreshing = view.refreshing, onRefresh = onRefresh,
         modifier = Modifier.widthIn(max = CatalogWidth).fillMaxSize().semantics {
-            if (!view.demo) customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
+            customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
         }) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = CatalogGutter), state = listState,
             contentPadding = PaddingValues(top = CatalogGap, bottom = 90.dp), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
@@ -401,7 +401,7 @@ internal fun ListingDetail(
         Text(stringResource(if (saved) R.string.tg_remove_bookmark else R.string.tg_bookmark))
     }
     val project = view.workspace.connection?.project
-    if (saved && !view.demo && !unpublished && project != null && listing.kind == ListingKind.EVENT &&
+    if (saved && !unpublished && project != null && listing.kind == ListingKind.EVENT &&
         listing.start?.isAfter(now) == true) {
         val offset = remember(preferenceVersion, project, listing.id) { preferences.reminders(project)[listing.id] }
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onPreference() }

@@ -112,6 +112,12 @@
     <string name="tg_archive_visible">تذكّر عرض الأرشيف</string>
     <string name="tg_at_place">خدمة في موقع</string>
     <string name="tg_background_alert_hint">فعّل التنبيهات للفعاليات الجديدة التي تم التحقق منها. قد يؤخر أندرويد التحقق في الخلفية.</string>
+    <string name="tg_demo_notifications_hint">قدّم الوقت من أدوات الوضع التجريبي للتحقّق من الفعاليات الجديدة وإرسال التذكيرات المستحقة.</string>
+    <string name="tg_demo_backup_hint">يحتوي هذا الملف غير المشفّر على الكتالوج التجريبي المنشور والوقت التجريبي. لتجربة الاستعادة، اختر تجربة الإعداد أو الدعوة من أدوات الوضع التجريبي ثم افتح الملف المحفوظ.</string>
+    <string name="tg_demo_save_backup">حفظ نسخة احتياطية تجريبية</string>
+    <string name="tg_demo_backup_verified">تم التحقق من النسخة الاحتياطية التجريبية</string>
+    <string name="tg_demo_open_file">فتح دعوة أو نسخة احتياطية تجريبية</string>
+    <string name="tg_demo_open_selected">فتح الملف المحدد</string>
     <string name="tg_backup_password">كلمة مرور النسخة الاحتياطية</string>
     <string name="tg_backup_pending">النسخة الاحتياطية بانتظار التحقق</string>
     <string name="tg_backup_reminder">تحقّق من نسخة المشرف العام الاحتياطية. إذا فُقد الجهاز فستحتاج إلى الملف وكلمة مروره لاستعادة الإدارة.</string>

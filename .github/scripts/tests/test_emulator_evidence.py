@@ -99,7 +99,7 @@ class EmulatorEvidenceTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('app-backend-live-debug.apk (attempt 2)', result.stdout)
         for log, count in (('live-instrumentation.txt', 2), ('backend-instrumentation.txt', 3),
-                           ('instrumentation.txt', 20)):
+                           ('instrumentation.txt', 21)):
             self.assertIn(f'OK ({count} tests)', (self.evidence / log).read_text())
 
     def test_failed_install_keeps_demo_evidence_and_fails_the_job(self):
@@ -110,7 +110,7 @@ class EmulatorEvidenceTest(unittest.TestCase):
         self.assertEqual(installs.count('app-backend-live-debug.apk'), 2)
         self.assertNotIn('app-backend-live-debug-androidTest.apk', installs)
         self.assertFalse((self.evidence / 'backend-instrumentation.txt').exists())
-        self.assertIn('OK (20 tests)', (self.evidence / 'instrumentation.txt').read_text())
+        self.assertIn('OK (21 tests)', (self.evidence / 'instrumentation.txt').read_text())
 
     def test_timed_out_suite_preserves_its_partial_log_and_runs_demo(self):
         result = self.run_evidence(suite_timeout='yes')
@@ -119,4 +119,4 @@ class EmulatorEvidenceTest(unittest.TestCase):
         backend_log = (self.evidence / 'backend-instrumentation.txt').read_text()
         self.assertIn('validationSettingsShowsCreditsAndReturnsToBrowse', backend_log)
         self.assertNotIn('OK (', backend_log)
-        self.assertIn('OK (20 tests)', (self.evidence / 'instrumentation.txt').read_text())
+        self.assertIn('OK (21 tests)', (self.evidence / 'instrumentation.txt').read_text())

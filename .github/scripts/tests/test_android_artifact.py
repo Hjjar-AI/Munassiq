@@ -23,12 +23,15 @@ class AndroidArtifactTest(unittest.TestCase):
             self.identity = self.script['identity']
 
     def inspect(self, sdk_label='minSdkVersion', minimum=24, boolean='false',
-                *, package='org.munassiq.app.telegram.demo', variant='telegramDemo', preview=False, notifications=False):
+                *, package='org.munassiq.app.telegram.demo', variant='telegramDemo', preview=False,
+                notifications=True, internet=None):
         badging = (
             f"package: name='{package}' versionCode='1' versionName='0.1.0'\n"
             f"{sdk_label}:'{minimum}'\ntargetSdkVersion:'35'\n"
         )
-        if variant != 'telegramDemo':
+        if internet is None:
+            internet = variant != 'telegramDemo'
+        if internet:
             badging += "uses-permission: name='android.permission.INTERNET'\n"
         if notifications:
             badging += "uses-permission: name='android.permission.POST_NOTIFICATIONS'\n"
@@ -81,15 +84,17 @@ class AndroidArtifactTest(unittest.TestCase):
         self.assertEqual(receipt['commit'], source['commit'])
         self.assertEqual(receipt['sha256'], self.script['digest'](output))
 
-    def test_preview_identity_and_notification_permission_are_variant_specific(self):
+    def test_preview_identity_and_notification_and_internet_permissions(self):
         self.assertEqual(self.inspect(package='org.munassiq.app.telegram.preview', variant='telegramLive',
                                       preview=True, notifications=True)['package'], 'org.munassiq.app.telegram.preview')
         with self.assertRaisesRegex(SystemExit, 'Expected package'):
             self.inspect(package='org.munassiq.app.telegram.preview', variant='telegramLive', notifications=True)
         with self.assertRaisesRegex(SystemExit, 'POST_NOTIFICATIONS'):
-            self.inspect(package='org.munassiq.app.telegram', variant='telegramLive')
+            self.inspect(package='org.munassiq.app.telegram', variant='telegramLive', notifications=False)
         with self.assertRaisesRegex(SystemExit, 'POST_NOTIFICATIONS'):
-            self.inspect(notifications=True)
+            self.inspect(notifications=False)
+        with self.assertRaisesRegex(SystemExit, 'INTERNET'):
+            self.inspect(internet=True)
 
     def test_unsigned_bundle_has_distinct_filename_and_stays_readable(self):
         folder = self.apk.parent / 'unsigned'

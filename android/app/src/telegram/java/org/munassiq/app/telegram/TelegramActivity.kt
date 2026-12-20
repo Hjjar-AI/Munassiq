@@ -180,7 +180,7 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun preferencesChanged() {
-        if (!::mode.isInitialized || mode.demo) return
+        if (!::mode.isInitialized) return
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -224,7 +224,7 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun openInvite(uri: Uri, password: String) = execute(after = { inviteUri = null }) {
-        documentOperation { importInvite(readDocument(uri, 32 * 1024), password) }
+        documentOperation { importInvite(readDocument(uri, if (demo) workspaceLimit else 32 * 1024), password) }
     }
 
     internal fun saveInvite(uri: Uri, actor: String?, password: String) = execute {
@@ -234,8 +234,8 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         if (!ownerBackup) session.recordInviteExport()
     }
 
-    internal fun verifyBackup(uri: Uri, password: String) = execute {
-        documentOperation { verifyOwnerBackup(readDocument(uri, 32 * 1024), password) }
+    internal fun verifyBackup(uri: Uri, password: String, after: () -> Unit = {}) = execute(after) {
+        documentOperation { verifyOwnerBackup(readDocument(uri, if (demo) workspaceLimit else 32 * 1024), password) }
     }
 
     internal fun discover(token: String) {

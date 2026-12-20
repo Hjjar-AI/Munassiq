@@ -75,8 +75,24 @@ class DemoWorkflowTest {
             mode.session.demoActor(ownerId)
             mode.session.restore()
             assertEquals(seeded + ownerListing, mode.session.state.published!!.listings)
+            val backup = mode.exportOwnerBackup("")
+            val savedClock = mode.session.now()
+            mode.verifyOwnerBackup(backup, "")
+            val invite = mode.sampleInvite(admin = false)
+            expect(Problem.FILE) { mode.verifyOwnerBackup(invite, "") }
+            expect(Problem.CONFLICT) { mode.importInvite(backup, "") }
             mode.demoAction(DemoAction.RESET)
             assertEquals(seeded, mode.session.state.published!!.listings)
+            mode.demoEnrollment()
+            mode.importInvite(backup, "")
+            assertEquals(ownerId, mode.session.state.connection?.actor)
+            assertEquals(seeded + ownerListing, mode.session.state.published!!.listings)
+            assertEquals(savedClock, mode.session.now())
+            mode = createTelegramMode(context)
+            mode.session.refresh()
+            assertEquals(seeded + ownerListing, mode.session.state.published!!.listings)
+            mode.session.demoActor(null)
+            expect(Problem.ACCESS) { mode.exportOwnerBackup("") }
         } finally {
             app.deleteSharedPreferences(preferencesName)
             directory.deleteRecursively()

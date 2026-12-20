@@ -1,16 +1,7 @@
 package org.munassiq.app.telegram
 
-import android.Manifest
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -22,21 +13,14 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import kotlinx.coroutines.sync.withLock
-import org.munassiq.app.R
-import org.munassiq.app.withDisplayLanguage
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 private const val workTag = "telegram-catalog"
 private const val alertsWork = "telegram-catalog-alerts"
-private const val reminderChannel = "telegram-event-reminders"
-private const val alertsChannel = "telegram-new-events"
 
 private fun workerState(context: Context) = context.getSharedPreferences("telegram-work", Context.MODE_PRIVATE)
-private fun canNotify(context: Context) =
-    (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 internal fun cancelTelegramNotifications(context: Context) {
     WorkManager.getInstance(context).cancelAllWorkByTag(workTag)
@@ -110,7 +94,7 @@ internal fun syncTelegramNotifications(context: Context, workspace: Workspace) {
 class TelegramWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
     override suspend fun doWork(): Result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         telegramOperationLock.withLock {
-            val context = applicationContext.withDisplayLanguage(westernDigits = true)
+            val context = applicationContext
             val project = inputData.getString("project") ?: return@withLock Result.success()
             val mode = try {
                 createTelegramMode(applicationContext)
@@ -127,7 +111,7 @@ class TelegramWorker(context: Context, parameters: WorkerParameters) : Coroutine
                 if (listing != null && id in state.bookmarks && start != null && start > Instant.now() &&
                     start.toString() == inputData.getString("start") &&
                     preference.reminders(project)[id] == inputData.getInt("offset", 0)) {
-                    show(context, reminderChannel, id.hashCode(), context.getString(R.string.tg_event_reminder), listing.title)
+                    postTelegramReminder(context, listing)
                 }
                 return@withLock Result.success()
             }
@@ -142,35 +126,11 @@ class TelegramWorker(context: Context, parameters: WorkerParameters) : Coroutine
             val persisted = workerState(context)
             val seen = persisted.getStringSet("seen-events", emptySet()).orEmpty()
             val categories = preference.alertCategories(project)
-            val news = events.filter { it.id !in seen && (it.end ?: it.start)?.isAfter(Instant.now()) == true &&
-                (categories.isEmpty() || it.categoryIds.any(categories::contains)) }
+            val news = newTelegramEvents(events, seen, categories, Instant.now())
             persisted.edit().putStringSet("seen-events", events.map(Listing::id).toSet()).apply()
-            if (news.isNotEmpty()) {
-                show(context, alertsChannel, alertsChannel.hashCode(), context.getString(R.string.tg_new_events),
-                    context.resources.getQuantityString(R.plurals.tg_new_listings, news.size, news.size))
-            }
+            postTelegramNewEvents(context, news.size)
             mode.updateNotifications()
             Result.success()
         }
-    }
-}
-
-@android.annotation.SuppressLint("MissingPermission")
-private fun show(context: Context, channel: String, id: Int, title: String, text: String) {
-    if (!canNotify(context)) return
-    val name = context.getString(if (channel == alertsChannel) R.string.tg_new_events else R.string.tg_event_reminder)
-    if (Build.VERSION.SDK_INT >= 26) {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
-    }
-    val open = PendingIntent.getActivity(context, id, Intent(context, TelegramActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    val notification = NotificationCompat.Builder(context, channel).setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true)
-        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
-    try {
-        NotificationManagerCompat.from(context).notify(id, notification)
-    } catch (_: SecurityException) {
-        // Android permission may change between checking it and posting.
     }
 }

@@ -38,7 +38,11 @@ internal fun ListingMap(
     val directions = stringResource(R.string.tg_directions)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (demo) {
-            Box(Modifier.clickable(onClickLabel = directions, role = Role.Button, onClick = onDirections)) { SampleMap(preview) }
+            Box(Modifier.fillMaxWidth().aspectRatio(2f)
+                .clickable(onClickLabel = directions, role = Role.Button, onClick = onDirections)) {
+                SampleMap(preview)
+                MapMarker(pin)
+            }
             Text(sample, style = MaterialTheme.typography.labelSmall)
         } else {
             LaunchedEffect(pin, attempt) {
@@ -114,7 +118,5 @@ internal fun SampleMap(description: String) {
             drawLine(colors.surface, point(x, 0f), point(x - 0.12f, 1f), size.height * 0.025f)
         }
         drawLine(colors.secondary, point(0f, 0.8f), point(1f, 0.2f), size.height * 0.035f)
-        drawCircle(colors.surface, size.height * 0.053f)
-        drawCircle(colors.error, size.height * 0.035f)
     }
 }

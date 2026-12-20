@@ -52,6 +52,8 @@ def main():
                         raise SystemExit(f'{variant}: missing string {key} in {path.name}')
         if ('android.permission.INTERNET' in permissions) != (variant != 'telegramDemo'):
             raise SystemExit(f'{variant}: incorrect Internet permission')
+        if 'android.permission.POST_NOTIFICATIONS' not in permissions:
+            raise SystemExit(f'{variant}: missing notification permission')
         if any('LOCATION' in name for name in permissions):
             raise SystemExit(f'{variant}: unexpected location permission')
     ast.parse((ROOT / 'operations/scripts/prepare_android.py').read_text())
