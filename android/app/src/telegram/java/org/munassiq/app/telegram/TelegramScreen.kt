@@ -47,7 +47,7 @@ internal data class TelegramPrompt(val text: String, val action: String, val des
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
-    val view by model.state.collectAsStateWithLifecycle()
+    val view = model.state.collectAsStateWithLifecycle().value
     val workspace = view.workspace
     val current = workspace.published
     val actor = workspace.connection?.actor

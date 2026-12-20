@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.view.View
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -57,7 +58,8 @@ class DemoDeviceTest {
                         check(context.getSharedPreferences("display", Context.MODE_PRIVATE).edit().clear().commit())
                         TelegramPreferences(context).archiveVisible = false
                         if (description.methodName != "offlineCatalogAndHandoff") {
-                            check(createTelegramMode(context).session.state.published != null)
+                            val seeded = createTelegramMode(context).session.state
+                            check(seeded.published != null && seeded.connection != null)
                         }
                     }
                 }
@@ -182,8 +184,12 @@ class DemoDeviceTest {
         try {
             app.waitUntil(15_000) { app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty() }
         } catch (timeout: ComposeTimeoutException) {
+            val activity = app.activity
+            val state = app.runOnUiThread { ViewModelProvider(activity)[TelegramModel::class.java].state.value }
+            val status = "ready=${state.ready}, published=${state.workspace.published != null}, " +
+                "connected=${state.workspace.connection != null}, error=${state.error}"
             val root = runCatching { app.onRoot().printToString(maxDepth = 5) }.getOrNull()
-            throw AssertionError("The demo catalog did not appear. Compose tree:\n$root", timeout)
+            throw AssertionError("The demo catalog did not appear ($status). Compose tree:\n$root", timeout)
         }
     }
 
