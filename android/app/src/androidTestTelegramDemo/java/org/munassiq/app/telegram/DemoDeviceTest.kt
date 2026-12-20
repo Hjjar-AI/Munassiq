@@ -1,8 +1,10 @@
 package org.munassiq.app.telegram
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.view.View
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -13,12 +15,16 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
@@ -26,13 +32,42 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Rule
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.munassiq.app.R
 
 @RunWith(AndroidJUnit4::class)
 class DemoDeviceTest {
-    @get:Rule val app = createAndroidComposeRule<TelegramActivity>()
+    private val app = createAndroidComposeRule<TelegramActivity>()
+    private val catalog = hasScrollToIndexAction()
+
+    // Each UI case gets its own fictional starting state before ActivityScenario launches.
+    // The cold-start case lets the activity create the catalog from scratch.
+    private val fixture = TestRule { test, description ->
+        object : Statement() {
+            override fun evaluate() {
+                val context = InstrumentationRegistry.getInstrumentation().targetContext
+                check(context.packageName == "org.munassiq.app.telegram.demo")
+                runBlocking {
+                    telegramOperationLock.withLock {
+                        resetTelegramLocalData(context)
+                        check(context.getSharedPreferences("display", Context.MODE_PRIVATE).edit().clear().commit())
+                        TelegramPreferences(context).archiveVisible = false
+                        if (description.methodName != "offlineCatalogAndHandoff") {
+                            check(createTelegramMode(context).session.state.published != null)
+                        }
+                    }
+                }
+                test.evaluate()
+            }
+        }
+    }
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(fixture).around(app)
 
     @Test
     fun offlineCatalogAndHandoff() {
@@ -44,10 +79,7 @@ class DemoDeviceTest {
         assertEquals("ar", configuration.locales[0].language)
         assertEquals(View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)
         val title = "ورشة تصميم المبادرات المجتمعية"
-        val catalog = hasScrollToIndexAction()
-        app.waitUntil(15_000) {
-            app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty()
-        }
+        waitForCatalog()
         app.onNode(catalog).performScrollToNode(hasText(title))
         app.onNodeWithText(title).assertIsDisplayed()
         app.onNodeWithText(app.activity.getString(R.string.tg_demo_badge)).performClick()
@@ -71,10 +103,9 @@ class DemoDeviceTest {
 
     @Test
     fun catalogStateSurvivesNavigationAndTabs() {
-        val catalog = hasScrollToIndexAction()
         val title = "ورشة تصميم المبادرات المجتمعية"
         val query = "المبادرات"
-        app.waitUntil(15_000) { app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty() }
+        waitForCatalog()
         val search = app.onNode(hasSetTextAction())
         search.performTextInput(query)
         search.performImeAction()
@@ -95,7 +126,6 @@ class DemoDeviceTest {
 
     @Test
     fun mapFilterHidesUnmappedEventsAndClearingRestoresThem() {
-        val catalog = hasScrollToIndexAction()
         val withMap = string(R.string.demo_workshop_title)
         val withoutMap = string(R.string.demo_meetup_title)
         waitForCatalog()
@@ -113,7 +143,6 @@ class DemoDeviceTest {
 
     @Test
     fun savedListingOpensFromYouAndCanBeRemoved() {
-        val catalog = hasScrollToIndexAction()
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
         app.onNode(catalog).performScrollToNode(hasText(title))
@@ -150,7 +179,12 @@ class DemoDeviceTest {
     }
 
     private fun waitForCatalog() {
-        app.waitUntil(15_000) { app.onAllNodes(hasScrollToIndexAction()).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            app.waitUntil(15_000) { app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: ComposeTimeoutException) {
+            val root = runCatching { app.onRoot().printToString(maxDepth = 5) }.getOrNull()
+            throw AssertionError("The demo catalog did not appear. Compose tree:\n$root", timeout)
+        }
     }
 
     private fun back() = app.onNodeWithContentDescription(string(R.string.back)).performClick()
