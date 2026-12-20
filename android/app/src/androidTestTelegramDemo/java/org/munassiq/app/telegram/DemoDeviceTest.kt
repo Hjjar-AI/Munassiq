@@ -8,12 +8,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -98,10 +100,12 @@ class DemoDeviceTest {
         app.onNodeWithText(app.activity.getString(R.string.settings)).performClick()
         app.onNodeWithText(app.activity.getString(R.string.tg_settings_appearance)).performClick()
         app.onNodeWithText("English").performScrollTo().performClick()
-        app.waitUntil(10_000) { app.activity.resources.configuration.locales[0].language == "en" }
+        app.awaitText("Language")
+        assertEquals("en", app.activity.resources.configuration.locales[0].language)
         app.onNodeWithText("Language").assertIsDisplayed()
         app.onNodeWithText("العربية").performScrollTo().performClick()
-        app.waitUntil(10_000) { app.activity.resources.configuration.locales[0].language == "ar" }
+        app.awaitText("اللغة")
+        assertEquals("ar", app.activity.resources.configuration.locales[0].language)
         app.onNodeWithText("اللغة").assertIsDisplayed()
     }
 
@@ -177,14 +181,16 @@ class DemoDeviceTest {
         app.onNodeWithText(string(R.string.cancel)).performClick()
         app.onNode(hasSetTextAction() and hasText(string(R.string.title))).assertTextContains("Unsaved work")
         back()
-        app.onNodeWithText(string(R.string.tg_discard)).performClick()
+        app.onNode(hasText(string(R.string.tg_discard)) and hasClickAction()).performClick()
         waitForCatalog()
         app.onNodeWithText("Unsaved work").assertDoesNotExist()
     }
 
     private fun waitForCatalog() {
         try {
-            app.waitUntil(15_000) { app.onAllNodes(catalog).fetchSemanticsNodes().isNotEmpty() }
+            app.waitUntil(15_000) {
+                app.onAllNodes(catalog).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
         } catch (timeout: ComposeTimeoutException) {
             val activity = app.activity
             val state = app.runOnUiThread { ViewModelProvider(activity)[TelegramModel::class.java].state.value }
@@ -224,5 +230,11 @@ class DemoDeviceTest {
         val (x, y) = viewport.position(selected)
         assertEquals(0.75, x, 0.000001)
         assertEquals(0.25, y, 0.000001)
+    }
+}
+
+internal fun ComposeContentTestRule.awaitText(text: String) {
+    waitUntil(15_000) {
+        onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     }
 }

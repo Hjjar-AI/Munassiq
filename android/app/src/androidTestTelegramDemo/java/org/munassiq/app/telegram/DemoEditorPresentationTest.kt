@@ -98,6 +98,7 @@ class DemoEditorPresentationTest {
     }
 
     private fun render(original: Listing, places: List<String> = emptyList(), save: (Listing) -> Unit) {
+        app.awaitText(string(R.string.app_name))
         app.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 MunassiqTheme(dark = false) {

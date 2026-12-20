@@ -26,6 +26,7 @@ class SharedComposeTest {
     @get:Rule val app = createAndroidComposeRule<TelegramActivity>()
 
     private fun render(content: @Composable () -> Unit) {
+        app.awaitText(string(R.string.app_name))
         app.activityRule.scenario.onActivity { activity ->
             activity.setContent { MunassiqTheme(dark = true, content = content) }
         }

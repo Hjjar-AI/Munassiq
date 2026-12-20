@@ -18,12 +18,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,7 +46,7 @@ class TelegramActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveInvite(intent)
         enableEdgeToEdge()
@@ -54,11 +56,19 @@ class TelegramActivity : ComponentActivity() {
             else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         }
         window.setBackgroundDrawable(ColorDrawable((if (dark) CatalogDarkBackground else CatalogLightBackground).toArgb()))
-        setContent {
-            TelegramScreen(model) { language ->
-                getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
-                recreate()
+        val telegramModel = model
+        // Start Compose with the loaded workspace so the first frame uses the correct destination.
+        var waitingForContent = true
+        splash.setKeepOnScreenCondition { waitingForContent }
+        lifecycleScope.launch {
+            telegramModel.awaitInitialLoad()
+            setContent {
+                TelegramScreen(telegramModel) { language ->
+                    getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
+                    recreate()
+                }
             }
+            waitingForContent = false
         }
     }
 
@@ -93,7 +103,9 @@ internal data class TelegramView(
 class TelegramModel(app: Application) : AndroidViewModel(app) {
     private lateinit var mode: TelegramMode
     private val view = mutableStateOf(TelegramView())
+    private val initialLoad = CompletableDeferred<Unit>()
     internal val state: State<TelegramView> get() = view
+    internal suspend fun awaitInitialLoad() = initialLoad.await()
     internal fun now() = if (::mode.isInitialized) mode.session.now() else Instant.now()
     internal fun trustedTime() = if (::mode.isInitialized) mode.trustedTime() else null
     internal var enrollmentToken by mutableStateOf("")
@@ -129,6 +141,8 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
                     error = if (failure.problem == Problem.OUTDATED) Problem.OUTDATED else Problem.STORAGE)
             } catch (_: Exception) {
                 view.value = view.value.copy(busy = false, ready = false, error = Problem.STORAGE)
+            } finally {
+                if (!reset) initialLoad.complete(Unit)
             }
         }
     }
