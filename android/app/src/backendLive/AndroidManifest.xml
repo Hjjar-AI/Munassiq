@@ -6,7 +6,8 @@
         android:theme="@style/AppTheme"
         android:supportsRtl="true" android:allowBackup="false"
         android:usesCleartextTraffic="false" android:networkSecurityConfig="@xml/network_security_config">
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
+            android:theme="@style/MunassiqStartup">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="munassiq" /></intent-filter>
             <intent-filter android:autoVerify="${verifyAppLinks}"><action android:name="android.intent.action.VIEW" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.BROWSABLE" /><data android:scheme="https" android:host="${serverHost}" android:pathPrefix="/events/" /><data android:scheme="https" android:host="${serverHost}" android:pathPrefix="/services/" /></intent-filter>

@@ -2,10 +2,7 @@ package org.munassiq.app.telegram
 
 import android.app.Application
 import android.content.Context
-import android.content.res.Configuration
-import android.graphics.drawable.ColorDrawable
-import androidx.compose.ui.graphics.toArgb
-import org.munassiq.app.ui.CatalogThemeMode
+import org.munassiq.app.ui.showMunassiqStartup
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -49,22 +46,17 @@ class TelegramActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) receiveInvite(intent)
         enableEdgeToEdge()
-        val theme = CatalogThemeMode.fromPreference(getSharedPreferences("display", MODE_PRIVATE).getString("theme", null))
-        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        window.setBackgroundDrawable(ColorDrawable(theme.background(systemDark).toArgb()))
+        val startup = showMunassiqStartup(splash, playIntro = savedInstanceState == null)
         val telegramModel = model
-        // Start Compose with the loaded workspace so the first frame uses the correct destination.
-        var waitingForContent = true
-        splash.setKeepOnScreenCondition { waitingForContent }
         lifecycleScope.launch {
             telegramModel.awaitInitialLoad()
+            startup?.awaitAnimation()
             setContent {
                 TelegramScreen(telegramModel) { language ->
                     getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
                     recreate()
                 }
             }
-            waitingForContent = false
         }
     }
 

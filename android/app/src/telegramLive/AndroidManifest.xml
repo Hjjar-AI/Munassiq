@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
         <activity android:name=".telegram.TelegramActivity" android:exported="true"
-            android:launchMode="singleTop" android:theme="@style/TelegramStartup">
+            android:launchMode="singleTop" android:theme="@style/MunassiqStartup">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

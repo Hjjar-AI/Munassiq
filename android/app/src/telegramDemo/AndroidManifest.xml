@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
-        <activity android:name=".telegram.TelegramActivity" android:exported="true" android:theme="@style/TelegramStartup">
+        <activity android:name=".telegram.TelegramActivity" android:exported="true" android:theme="@style/MunassiqStartup">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

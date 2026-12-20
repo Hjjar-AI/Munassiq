@@ -25,6 +25,7 @@ class BackendPresentationTest {
 
     @Test
     fun validationSettingsShowsCreditsAndReturnsToBrowse() {
+        awaitStartup()
         assertTrue(BuildConfig.IS_VALIDATION)
         val start = string(R.string.get_started)
         if (app.onAllNodesWithText(start).fetchSemanticsNodes().isNotEmpty()) {
@@ -42,6 +43,7 @@ class BackendPresentationTest {
 
     @Test
     fun listingCardKeepsOpenAndOrganizerEditIndependent() {
+        awaitStartup()
         var opens = 0
         var edits = 0
         app.activityRule.scenario.onActivity { activity ->
@@ -72,6 +74,7 @@ class BackendPresentationTest {
 
     @Test
     fun submitLabelsDistinguishAccountActionsFromEdits() {
+        awaitStartup()
         app.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 MunassiqTheme(dark = true) {
@@ -87,6 +90,13 @@ class BackendPresentationTest {
         for (resource in listOf(R.string.create_account_action, R.string.send_link_action,
             R.string.delete_my_account_action, R.string.save_changes, R.string.new_listing_action)) {
             app.onNodeWithText(string(resource)).assertExists()
+        }
+    }
+
+    private fun awaitStartup() {
+        val anyContent = androidx.compose.ui.test.SemanticsMatcher("startup content") { true }
+        app.waitUntil(12_000) {
+            app.onAllNodes(anyContent).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
     }
 
