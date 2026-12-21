@@ -1,6 +1,8 @@
 package org.munassiq.app.telegram
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -164,14 +167,94 @@ class DemoDeviceTest {
     }
 
     @Test
+    fun searchFindsArabicAndEnglishLectureNumbersAndRecoversFromNoResults() {
+        waitForCatalog()
+        val search = app.onNode(hasSetTextAction())
+        val list = app.onNode(catalog)
+        val arabicTitle = telegramListingTitle(string(R.string.demo_ethics_title))
+        val englishTitle = telegramListingTitle(string(R.string.demo_long_workshop))
+        for ((query, title) in listOf("٧.٢.١" to arabicTitle, "8.3.2" to englishTitle)) {
+            list.performScrollToNode(hasSetTextAction())
+            search.performTextReplacement(query)
+            search.performImeAction()
+            list.performScrollToNode(hasText(title))
+            app.onNodeWithText(title).assertIsDisplayed()
+        }
+
+        list.performScrollToNode(hasSetTextAction())
+        search.performTextReplacement("no matching lecture 8872")
+        search.performImeAction()
+        val empty = string(R.string.tg_empty_list_hint)
+        list.performScrollToNode(hasText(empty))
+        app.onNodeWithText(empty).assertIsDisplayed()
+        list.performScrollToNode(hasSetTextAction())
+        app.onNodeWithContentDescription(string(R.string.clear_search)).performClick()
+        val firstTitle = string(R.string.demo_workshop_title)
+        list.performScrollToNode(hasText(firstTitle))
+        app.onNodeWithText(firstTitle).assertIsDisplayed()
+        app.onNodeWithText(empty).assertDoesNotExist()
+    }
+
+    @Test
+    fun archiveShowsPastLecturesAndCanReturnToUpcomingLectures() {
+        waitForCatalog()
+        val list = app.onNode(catalog)
+        val past = string(R.string.demo_previous_workshop)
+        val upcoming = string(R.string.demo_workshop_title)
+        val filters = string(R.string.tg_filters)
+        val archive = string(R.string.archive)
+        val close = string(R.string.close)
+        list.performScrollToNode(hasText(upcoming))
+        app.onNodeWithText(past).assertDoesNotExist()
+
+        list.performScrollToNode(hasText(filters))
+        app.onNodeWithText(filters).performClick()
+        app.onNodeWithText(archive).assertIsOff().performClick()
+        app.onNodeWithText(close).performClick()
+        list.performScrollToNode(hasText(past))
+        app.onNodeWithText(past).assertIsDisplayed()
+        app.onNodeWithText(upcoming).assertDoesNotExist()
+
+        val activeFilters = app.activity.getString(R.string.tg_filters_count, 1)
+        list.performScrollToNode(hasText(activeFilters))
+        app.onNodeWithText(activeFilters).performClick()
+        app.onNodeWithText(archive).assertIsOn().performClick()
+        app.onNodeWithText(close).performClick()
+        list.performScrollToNode(hasText(upcoming))
+        app.onNodeWithText(upcoming).assertIsDisplayed()
+    }
+
+    @Test
+    fun readerInviteEnablesBrowsingAndFavoritesWithoutShowingEditorControls() {
+        waitForCatalog()
+        app.onNodeWithText(string(R.string.tg_demo_badge)).performClick()
+        app.onNodeWithText(string(R.string.tg_demo_enroll)).performScrollTo().performClick()
+        val invite = string(R.string.tg_demo_join_reader)
+        app.awaitText(invite)
+        app.onNodeWithText(invite).performScrollTo().performClick()
+        waitForCatalog()
+
+        val title = string(R.string.demo_workshop_title)
+        val favorite = hasContentDescription(string(R.string.tg_bookmark)) and hasAnyAncestor(hasText(title))
+        val saved = hasContentDescription(string(R.string.tg_remove_bookmark)) and hasAnyAncestor(hasText(title))
+        app.onNode(catalog).performScrollToNode(hasText(title))
+        app.onNode(hasTestTag(telegramNewListingTag)).assertDoesNotExist()
+        app.onNode(favorite).assertIsOff().performClick()
+        app.waitUntil(10_000) { app.onAllNodes(saved).fetchSemanticsNodes().isNotEmpty() }
+        app.onNode(saved).assertIsOn()
+
+        app.activityRule.scenario.recreate()
+        waitForCatalog()
+        app.onNode(catalog).performScrollToNode(hasText(title))
+        app.onNode(saved).assertIsOn()
+        app.onNode(hasTestTag(telegramNewListingTag)).assertDoesNotExist()
+    }
+
+    @Test
     fun savedListingOpensFromYouAndCanBeRemoved() {
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
-        if (Build.VERSION.SDK_INT >= 33) {
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            instrumentation.uiAutomation.grantRuntimePermission(
-                instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
-        }
+        grantNotificationPermission()
         app.onNodeWithText(string(R.string.you_tab)).performClick()
         app.onNodeWithText(string(R.string.settings)).performClick()
         app.onNodeWithText(string(R.string.tg_settings_notifications)).performScrollTo().performClick()
@@ -203,6 +286,68 @@ class DemoDeviceTest {
         app.onNodeWithContentDescription(bookmark).assertIsOff()
         back()
         app.onNodeWithText(string(R.string.tg_saved_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun manualReminderCanBeChangedAndRemovedWithoutRemovingTheFavorite() {
+        waitForCatalog()
+        grantNotificationPermission()
+        val title = string(R.string.demo_workshop_title)
+        val favorite = string(R.string.tg_bookmark)
+        val saved = string(R.string.tg_remove_bookmark)
+        val caption = string(R.string.tg_event_reminder)
+        val off = string(R.string.tg_disabled)
+        val hour = string(R.string.tg_one_hour_before)
+        val fifteen = app.activity.resources.getQuantityString(R.plurals.tg_reminder_minutes, 15, 15)
+        val reminderList = string(R.string.tg_reminders_section)
+        // The first demo lecture starts in five hours, so choose future reminder times.
+        app.onNode(catalog).performScrollToNode(hasText(title))
+        app.onNodeWithText(title).performClick()
+        app.onNodeWithContentDescription(favorite).assertIsOff().performClick()
+        app.waitUntil(10_000) { app.onAllNodes(hasContentDescription(saved)).fetchSemanticsNodes().isNotEmpty() }
+        fun changeReminder(current: String, next: String) {
+            app.onNode(hasText(caption) and hasText(current)).performScrollTo().performClick()
+            app.onNodeWithText(next).performClick()
+            app.onNode(hasText(caption) and hasText(next)).performScrollTo().assertIsDisplayed()
+        }
+        changeReminder(off, hour)
+        changeReminder(hour, fifteen)
+        back()
+        app.onNodeWithText(string(R.string.you_tab)).performClick()
+        app.onNodeWithText(reminderList).performClick()
+        app.onNodeWithText(title).performScrollTo().performClick()
+        app.onNode(hasText(caption) and hasText(fifteen)).performScrollTo().assertIsDisplayed()
+        changeReminder(fifteen, off)
+        back()
+        app.onNodeWithText(string(R.string.tg_reminders_empty)).assertIsDisplayed()
+        back()
+        app.onNodeWithText(string(R.string.tg_saved)).performClick()
+        app.onNodeWithText(title).assertIsDisplayed()
+        app.onNodeWithContentDescription(saved).assertIsOn()
+    }
+
+    @Test
+    fun openingNotificationsSettingsIsQuietAndTestButtonPostsAnAndroidNotification() {
+        waitForCatalog()
+        grantNotificationPermission()
+        val manager = app.activity.getSystemService(NotificationManager::class.java)
+        try {
+            app.onNodeWithText(string(R.string.you_tab)).performClick()
+            app.onNodeWithText(string(R.string.settings)).performClick()
+            app.onNodeWithText(string(R.string.tg_settings_notifications)).performScrollTo().performClick()
+            val send = app.onNodeWithText(string(R.string.tg_send_test_notification))
+            send.performScrollTo().assertIsDisplayed()
+            assertTrue(manager.activeNotifications.isEmpty())
+
+            send.performClick()
+            app.waitUntil(5_000) { manager.activeNotifications.any { it.id == telegramTestNotificationId } }
+            app.onNodeWithText(string(R.string.tg_test_notification_sent)).performScrollTo().assertIsDisplayed()
+            val posted = manager.activeNotifications.single { it.id == telegramTestNotificationId }.notification
+            assertEquals(string(R.string.tg_test_notification_body),
+                posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        } finally {
+            manager.cancel(telegramTestNotificationId)
+        }
     }
 
     @Test
@@ -243,6 +388,13 @@ class DemoDeviceTest {
 
     private fun back() = app.onNodeWithContentDescription(string(R.string.back)).performClick()
     private fun string(id: Int) = app.activity.getString(id)
+    private fun grantNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(
+                instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     @Test
     fun damascusWeekAndDisplayStatusBoundaries() {

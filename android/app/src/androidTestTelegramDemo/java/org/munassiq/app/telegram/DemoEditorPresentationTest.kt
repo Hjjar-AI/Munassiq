@@ -1,22 +1,30 @@
 package org.munassiq.app.telegram
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.munassiq.app.R
 import org.munassiq.app.ui.MunassiqTheme
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.format.TextStyle
 
 class DemoEditorPresentationTest {
     @get:Rule val app = createAndroidComposeRule<TelegramActivity>()
@@ -95,6 +103,125 @@ class DemoEditorPresentationTest {
         end.performScrollTo().performTextReplacement("2026-12-31 17:00")
         save().performClick()
         app.runOnIdle { assertEquals(Instant.parse("2026-12-31T14:00:00Z"), saved?.end) }
+    }
+
+    @Test
+    fun copyingSplitHoursReplacesOnlySelectedDays() {
+        val source = listOf(HoursWindow(540, 720), HoursWindow(840, 1080))
+        val other = listOf(HoursWindow(600, 660))
+        val weekly = mapOf(DayOfWeek.SATURDAY to source, DayOfWeek.SUNDAY to other, DayOfWeek.MONDAY to other)
+        var saved: Listing? = null
+        render(service.copy(hours = ServiceHours("Asia/Damascus", weekly)), save = { saved = it })
+        val locale = app.activity.resources.configuration.locales[0]
+        fun day(day: DayOfWeek) = day.getDisplayName(TextStyle.FULL, locale)
+        val confirm = app.onNodeWithText(string(R.string.confirm))
+        val copy = app.onNodeWithText(string(R.string.tg_copy_hours))
+        val sundayChoice = app.onNode(hasText(day(DayOfWeek.SUNDAY)) and hasAnyAncestor(isDialog()))
+        app.onNodeWithText(day(DayOfWeek.SATURDAY)).performScrollTo().performClick()
+        copy.performScrollTo().performClick()
+        confirm.assertIsNotEnabled()
+        sundayChoice.performClick()
+        app.onNodeWithText(string(R.string.cancel)).performClick()
+        save().performClick()
+        app.runOnIdle { assertEquals(weekly, saved?.hours?.weekly) }
+
+        copy.performScrollTo().performClick()
+        sundayChoice.performClick()
+        confirm.performClick()
+        save().performClick()
+        app.runOnIdle {
+            assertEquals(weekly + (DayOfWeek.SUNDAY to source), saved?.hours?.weekly)
+            assertEquals("Asia/Damascus", saved?.hours?.zone)
+        }
+    }
+
+    @Test
+    fun servicePriceRequiresCurrencyAndNormalizesArabicDigits() {
+        var saved: Listing? = null
+        render(service, save = { saved = it })
+        val price = field(R.string.tg_price)
+        val currency = field(R.string.tg_currency)
+        price.performScrollTo().performTextReplacement("٢٥.٥٠")
+        save().performClick()
+        app.runOnIdle { assertNull(saved) }
+
+        currency.performScrollTo().performTextReplacement("usd")
+        save().performClick()
+        app.runOnIdle {
+            assertEquals("25.50", saved?.price)
+            assertEquals("USD", saved?.currency)
+        }
+        price.performScrollTo().performTextReplacement("")
+        currency.performScrollTo().performTextReplacement("")
+        save().performClick()
+        app.runOnIdle {
+            assertEquals("", saved?.price)
+            assertEquals("", saved?.currency)
+        }
+    }
+
+    @Test
+    fun enteringOnlyAnEventStartFillsAnEndAcrossDamascusMidnight() {
+        var saved: Listing? = null
+        render(service.copy(kind = ListingKind.EVENT), save = { saved = it })
+        val manual = app.onAllNodesWithText(string(R.string.type_manually))
+        manual[0].performScrollTo().performClick()
+        field(R.string.tg_date_start).performScrollTo().performTextReplacement("٢٠٢٦-١٢-٣١ ٢٣:٣٠")
+        save().performClick()
+        app.runOnIdle {
+            assertEquals(Instant.parse("2026-12-31T20:30:00Z"), saved?.start)
+            assertEquals(Instant.parse("2026-12-31T21:30:00Z"), saved?.end)
+        }
+    }
+
+    @Test
+    fun turningOffOptionalServiceDatesClearsThemEvenAfterInvalidInput() {
+        var saved: Listing? = null
+        val original = service.copy(start = Instant.parse("2026-12-31T12:00:00Z"))
+        render(original, save = { saved = it })
+        app.onAllNodesWithText(string(R.string.type_manually))[0].performScrollTo().performClick()
+        val start = field(R.string.tg_date_start)
+        start.performScrollTo().performTextReplacement("2026-02-30 12:00")
+        save().performClick()
+        app.runOnIdle { assertNull(saved) }
+
+        app.onNodeWithText(string(R.string.tg_optional_dates)).performScrollTo().performClick()
+        start.assertDoesNotExist()
+        save().performClick()
+        app.runOnIdle {
+            assertEquals(original.title, saved?.title)
+            assertNull(saved?.start)
+            assertNull(saved?.end)
+        }
+    }
+
+    @Test
+    fun panningTheMapKeepsThePinUntilTheUserChoosesANewPoint() {
+        val originalPin = MapPin(33.5, 36.3)
+        var saved: Listing? = null
+        render(service.copy(mapPin = originalPin), save = { saved = it })
+        val picker = app.onNodeWithText(string(R.string.tg_pick_map))
+        val east = app.onNodeWithText(string(R.string.tg_map_east))
+        val accept = app.onNodeWithText(string(R.string.tg_use_pin))
+        picker.performScrollTo().performClick()
+        east.performScrollTo().performClick()
+        accept.performScrollTo().performClick()
+        field(R.string.tg_pin_input).assertTextContains("33.5, 36.3")
+        save().performClick()
+        app.runOnIdle { assertEquals(originalPin, saved?.mapPin) }
+
+        picker.performScrollTo().performClick()
+        east.performScrollTo().performClick()
+        val map = app.onNode(hasContentDescription(string(R.string.tg_pick_map)))
+        map.performScrollTo().performTouchInput { click(center) }
+        accept.performScrollTo().performClick()
+        save().performClick()
+        val expected = MapViewport.around(MapViewport.around(originalPin).pin(1.5, 0.5)).pin(0.5, 0.5)
+        app.runOnIdle {
+            val pin = checkNotNull(saved?.mapPin)
+            assertEquals(expected.latitude, pin.latitude, 0.00002)
+            assertEquals(expected.longitude, pin.longitude, 0.00002)
+        }
     }
 
     private fun render(original: Listing, places: List<String> = emptyList(), save: (Listing) -> Unit) {

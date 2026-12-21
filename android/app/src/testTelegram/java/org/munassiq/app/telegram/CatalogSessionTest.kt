@@ -27,6 +27,19 @@ class CatalogSessionTest {
     }
 
     @Test
+    fun dayOffOverrideSkipsTheRecurringTurnAndFindsTheNextWeek() {
+        val monday = LocalDate.parse("2026-01-05")
+        val schedule = Rota(mapOf(DayOfWeek.MONDAY to listOf(hourSlot(ownerId, 8, 12)),
+            DayOfWeek.TUESDAY to listOf(hourSlot("editor", 8, 12))), mapOf(monday to emptyList()))
+        schedule.validate(listOf(Editor("editor", "Editor")))
+        val duringUsualTurn = monday.atTime(9, 0).atZone(catalogZone).toInstant()
+        assertNull(schedule.active(duringUsualTurn))
+        assertEquals("editor", schedule.next(duringUsualTurn)?.editor)
+        val nextOwnerTurn = monday.plusWeeks(1).atTime(8, 0).atZone(catalogZone).toInstant()
+        assertEquals(nextOwnerTurn, schedule.next(duringUsualTurn, ownerId)?.from)
+    }
+
+    @Test
     fun expiresBetweenUploadAndCommit() = runBlocking {
         val fixture = Fixture()
         fixture.session.edit("item", fixture.listing)
@@ -128,6 +141,61 @@ class CatalogSessionTest {
         fixture.reject(Problem.TURN) { fixture.session.publishDraft() }
         fixture.session.reviewDraft(reapply = false)
         assertTrue(fixture.session.state.drafts.isEmpty())
+    }
+
+    @Test
+    fun revertingAnEditKeepsTheOtherPendingChangesAndClearsTheLastRevert() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val second = fixture.listing.copy(id = "second", title = "A second service")
+        session.edit(fixture.listing.id, fixture.listing)
+        session.edit(second.id, second)
+        session.publishDraft()
+
+        session.edit(fixture.listing.id, fixture.listing.copy(title = "Temporary rename"))
+        session.edit(second.id, null)
+        session.edit(fixture.listing.id, fixture.listing)
+        assertEquals(mapOf<String, Listing?>(second.id to null), session.state.drafts[ownerId]?.changes)
+        session.edit(second.id, second)
+        assertTrue(session.state.drafts.isEmpty())
+        assertEquals(listOf(fixture.listing, second), fixture.remote.listings)
+    }
+
+    @Test
+    fun discardingOneAdminDraftKeepsTheOtherDraftAndItsPublishedBase() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val ownerEdit = fixture.listing
+        val otherEdit = ownerEdit.copy(title = "Another admin's version")
+        session.edit(ownerEdit.id, ownerEdit)
+        session.demoActor("editor")
+        session.edit(otherEdit.id, otherEdit)
+        assertEquals(otherEdit, session.state.drafts["editor"]?.changes?.get(otherEdit.id))
+        session.reviewDraft(reapply = false)
+        assertEquals(setOf(ownerId), session.state.drafts.keys)
+
+        session.demoActor(ownerId)
+        assertEquals(session.state.published?.id, session.state.drafts[ownerId]?.base)
+        session.publishDraft()
+        assertEquals(listOf(ownerEdit), fixture.remote.listings)
+    }
+
+    @Test
+    fun restoringOlderListingsDoesNotRestoreRemovedCategories() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val kept = Category("kept", "Psychiatry")
+        val removed = Category("removed", "Research")
+        session.publishCategories(fixture.remote.id, listOf(kept, removed))
+        val tagged = fixture.listing.copy(categoryIds = setOf(kept.id, removed.id))
+        session.edit(tagged.id, tagged)
+        session.publishDraft()
+
+        session.publishCategories(fixture.remote.id, listOf(kept))
+        assertEquals(setOf(kept.id), fixture.remote.listings.single().categoryIds)
+        session.restore()
+        assertEquals(listOf(kept), fixture.remote.categories)
+        assertEquals(listOf(tagged.copy(categoryIds = setOf(kept.id))), fixture.remote.listings)
     }
 
     private class Fixture {

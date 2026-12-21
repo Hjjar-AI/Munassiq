@@ -26,6 +26,19 @@ backend_cases=(
   org.munassiq.app.ui.BackendPresentationTest#validationSettingsShowsCreditsAndReturnsToBrowse
   org.munassiq.app.ui.BackendPresentationTest#listingCardKeepsOpenAndOrganizerEditIndependent
   org.munassiq.app.ui.BackendPresentationTest#submitLabelsDistinguishAccountActionsFromEdits
+  org.munassiq.app.ui.BackendPresentationTest#notificationDeepLinkOpensOccurrenceAndBackRestoresThePreviousDestination
+  org.munassiq.app.ui.BackendPresentationTest#cancelledOccurrenceKeepsItsScheduleAndHidesRegistrationAndReminderActions
+  org.munassiq.app.ui.BackendPresentationTest#organizerFormRejectsBothMissingAndAmbiguousLocalTimes
+  org.munassiq.app.ui.BackendPresentationTest#applyingSearchKeepsArabicAndQueryPunctuationTogetherAndBackRestoresBrowse
+  org.munassiq.app.ui.BackendPresentationTest#guestRegistrationsOfferSignInAndLeaveLoginDisabledUntilBothFieldsAreFilled
+  org.munassiq.app.ui.BackendPresentationTest#registrationActionsFollowWaitlistReconfirmationAndCancellationStates
+  org.munassiq.app.ui.BackendPresentationTest#optionalCityCanBeClearedWhenTheReferenceLookupIsUnavailable
+  org.munassiq.app.ui.BackendLocalDataTest#cachedQueriesAreIsolatedByAccountAndOnlyMatchingRowsAreReplaced
+  org.munassiq.app.ui.BackendLocalDataTest#cacheExpiresOldRowsAndKeepsTheNewest250
+  org.munassiq.app.ui.BackendLocalDataTest#signingOutWithNoServerStillClearsSessionPrivateCacheAndExports
+  org.munassiq.app.ui.BackendLocalDataTest#nestedServerErrorsLocalizeKnownMessagesAndKeepUserAuthoredReasons
+  org.munassiq.app.ui.BackendDeviceActionsTest#calendarHandoffPreservesBothInstantsForAnOvernightLecture
+  org.munassiq.app.ui.BackendDeviceActionsTest#sharingKeepsTheBilingualTitleAndLinkAndFileViewingGrantsReadAccess
 )
 cases=(
   org.munassiq.app.telegram.DemoDeviceTest#offlineCatalogAndHandoff
@@ -33,10 +46,20 @@ cases=(
   org.munassiq.app.telegram.DemoDeviceTest#damascusWeekAndDisplayStatusBoundaries
   org.munassiq.app.telegram.DemoDeviceTest#mapPinProjectsBackIntoTheDisplayedViewport
   org.munassiq.app.telegram.DemoDeviceTest#mapFilterHidesUnmappedEventsAndClearingRestoresThem
+  org.munassiq.app.telegram.DemoDeviceTest#searchFindsArabicAndEnglishLectureNumbersAndRecoversFromNoResults
+  org.munassiq.app.telegram.DemoDeviceTest#archiveShowsPastLecturesAndCanReturnToUpcomingLectures
+  org.munassiq.app.telegram.DemoDeviceTest#readerInviteEnablesBrowsingAndFavoritesWithoutShowingEditorControls
   org.munassiq.app.telegram.DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved
+  org.munassiq.app.telegram.DemoDeviceTest#manualReminderCanBeChangedAndRemovedWithoutRemovingTheFavorite
+  org.munassiq.app.telegram.DemoDeviceTest#openingNotificationsSettingsIsQuietAndTestButtonPostsAnAndroidNotification
   org.munassiq.app.telegram.DemoDeviceTest#cancellingDiscardKeepsEditsAndConfirmingReturnsToCatalog
   org.munassiq.app.telegram.SharedComposeTest#cancellingTimeDoesNotCommitDate
   org.munassiq.app.telegram.SharedComposeTest#pullToRefreshRequiresAFullyPulledGesture
+  org.munassiq.app.telegram.SharedComposeTest#pullToRefreshIgnoresScrollingWithinResultsAndRepeatPullsWhileBusy
+  org.munassiq.app.telegram.SharedComposeTest#eventCrossingDamascusMidnightShowsTheEndDateInBothCardLayouts
+  org.munassiq.app.telegram.SharedComposeTest#splashAndCatalogBackgroundsAgreeAndCardsStayDistinctWithDynamicColor
+  org.munassiq.app.telegram.SharedComposeTest#draftReviewShowsChangedFieldsAndRevealsUnchangedFieldsOnRequest
+  org.munassiq.app.telegram.SharedComposeTest#staleDraftOffersReapplyAndRequiresReviewBeforePublishIsAvailable
   org.munassiq.app.telegram.SharedComposeTest#manualDateEntrySurvivesSwitchingBackToPicker
   org.munassiq.app.telegram.SharedComposeTest#searchImeKeepsQueryAndClearResetsIt
   org.munassiq.app.telegram.SharedComposeTest#warningCanBeDismissedAndBusySubmitCannotRun
@@ -46,14 +69,31 @@ cases=(
   org.munassiq.app.telegram.DemoEditorPresentationTest#contactAndDescriptionLineBreaksSurviveSave
   org.munassiq.app.telegram.DemoEditorPresentationTest#filteringOfflinePlacesHandlesNoMatchesAndLeavesPinUnchanged
   org.munassiq.app.telegram.DemoEditorPresentationTest#endBeforeStartCannotSaveAnEvent
+  org.munassiq.app.telegram.DemoEditorPresentationTest#copyingSplitHoursReplacesOnlySelectedDays
+  org.munassiq.app.telegram.DemoEditorPresentationTest#servicePriceRequiresCurrencyAndNormalizesArabicDigits
+  org.munassiq.app.telegram.DemoEditorPresentationTest#enteringOnlyAnEventStartFillsAnEndAcrossDamascusMidnight
+  org.munassiq.app.telegram.DemoEditorPresentationTest#turningOffOptionalServiceDatesClearsThemEvenAfterInvalidInput
+  org.munassiq.app.telegram.DemoEditorPresentationTest#panningTheMapKeepsThePinUntilTheUserChoosesANewPoint
   org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
+  org.munassiq.app.telegram.DemoWorkflowTest#competingPublicationKeepsLocalDraftForExplicitReviewAfterRestart
+  org.munassiq.app.telegram.DemoWorkflowTest#invalidBackupLeavesEnrollmentIntactAndAValidBackupCanStillBeOpened
   org.munassiq.app.telegram.DemoNotificationsTest#advancedClockPostsOfflineReminderAndChecksNewEventsOnReconnection
+  org.munassiq.app.telegram.DemoNotificationsTest#rescheduledLectureRemindsAtItsNewDueTimeExactlyOnce
+  org.munassiq.app.telegram.DemoNotificationsTest#removingFavoriteOrTurningItsReminderOffSuppressesDueAlerts
+  org.munassiq.app.telegram.DemoNotificationsTest#changingDefaultAffectsOnlyNewFavoritesAndOnlyTheCurrentCatalog
   org.munassiq.app.telegram.WorkspaceFileTest#failedCommitPreservesDraftAfterRestart
   org.munassiq.app.telegram.WorkspaceFileTest#legacyBackupTakesPrecedenceOverAnUnfinishedWrite
 )
 live_cases=(
   org.munassiq.app.telegram.LiveFixturesTest#ownerVerificationPersistsInSealedWorkspaceAndResetRemovesIt
   org.munassiq.app.telegram.LiveFixturesTest#tileResponseIsCachedWithinItsFreshnessWindow
+  org.munassiq.app.telegram.LiveFixturesTest#expiredTilesRevalidateAndReuseTheImageWhenProviderReturnsNotModified
+  org.munassiq.app.telegram.LiveFixturesTest#throttledMapDoesNotImmediatelyRetryAndNoStoreTilesAreNeverSaved
+  org.munassiq.app.telegram.LiveFixturesTest#unusableTileCanBeRetriedWithoutCachingTheFailedResponse
+  org.munassiq.app.telegram.LiveFixturesTest#sharedInviteExposesTheInviteMimeTypeAndExactFileContents
+  org.munassiq.app.telegram.LiveSchedulingTest#unchangedReminderIsReusedAndReschedulingOrRemovingFavoriteUpdatesWork
+  org.munassiq.app.telegram.LiveSchedulingTest#changingAlertCategoriesSeedsExistingEventsAndTurningAlertsOffCancelsPolling
+  org.munassiq.app.telegram.LiveSchedulingTest#reminderWhoseLeadTimeHasPassedWaitsForANewFutureStart
 )
 selected=$(IFS=,; printf '%s' "${cases[*]}")
 printf '%s\n' "$((${#cases[@]} + ${#live_cases[@]} + ${#backend_cases[@]}))" > "$out/expected-tests.txt"

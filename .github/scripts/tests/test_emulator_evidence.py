@@ -98,9 +98,10 @@ class EmulatorEvidenceTest(unittest.TestCase):
         result = self.run_evidence(install_timeout='once')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('app-backend-live-debug.apk (attempt 2)', result.stdout)
-        for log, count in (('live-instrumentation.txt', 2), ('backend-instrumentation.txt', 3),
-                           ('instrumentation.txt', 22)):
+        for log, count in (('live-instrumentation.txt', 9), ('backend-instrumentation.txt', 16),
+                           ('instrumentation.txt', 42)):
             self.assertIn(f'OK ({count} tests)', (self.evidence / log).read_text())
+        self.assertEqual('67\n', (self.evidence / 'expected-tests.txt').read_text())
 
     def test_failed_install_keeps_demo_evidence_and_fails_the_job(self):
         result = self.run_evidence(install_timeout='always')
@@ -110,7 +111,7 @@ class EmulatorEvidenceTest(unittest.TestCase):
         self.assertEqual(installs.count('app-backend-live-debug.apk'), 2)
         self.assertNotIn('app-backend-live-debug-androidTest.apk', installs)
         self.assertFalse((self.evidence / 'backend-instrumentation.txt').exists())
-        self.assertIn('OK (22 tests)', (self.evidence / 'instrumentation.txt').read_text())
+        self.assertIn('OK (42 tests)', (self.evidence / 'instrumentation.txt').read_text())
 
     def test_timed_out_suite_preserves_its_partial_log_and_runs_demo(self):
         result = self.run_evidence(suite_timeout='yes')
@@ -119,4 +120,24 @@ class EmulatorEvidenceTest(unittest.TestCase):
         backend_log = (self.evidence / 'backend-instrumentation.txt').read_text()
         self.assertIn('validationSettingsShowsCreditsAndReturnsToBrowse', backend_log)
         self.assertNotIn('OK (', backend_log)
-        self.assertIn('OK (22 tests)', (self.evidence / 'instrumentation.txt').read_text())
+        self.assertIn('OK (42 tests)', (self.evidence / 'instrumentation.txt').read_text())
+
+    def test_device_cases_include_every_test_in_the_correct_suite(self):
+        test_sources = SCRIPT.parents[2] / 'android/app/src'
+        script = SCRIPT.read_text()
+        for suite, source_set in (('cases', 'androidTestTelegramDemo'),
+                                  ('live_cases', 'androidTestTelegramLive'),
+                                  ('backend_cases', 'androidTestBackendLive')):
+            with self.subTest(suite=suite):
+                selected = re.search(rf'^{suite}=\(\n(.+?)^\)', script, re.MULTILINE | re.DOTALL)
+                self.assertIsNotNone(selected)
+                selectors = selected.group(1).split()
+                tests = []
+                for source in (test_sources / source_set / 'java').rglob('*.kt'):
+                    contents = source.read_text()
+                    names = re.findall(r'^[ \t]*@Test\s+fun (\w+)\(', contents, re.MULTILINE)
+                    if names:
+                        package = re.search(r'^package (\S+)', contents, re.MULTILINE).group(1)
+                        tests.extend(f'{package}.{source.stem}#{name}' for name in names)
+                self.assertTrue(tests)
+                self.assertCountEqual(tests, selectors)

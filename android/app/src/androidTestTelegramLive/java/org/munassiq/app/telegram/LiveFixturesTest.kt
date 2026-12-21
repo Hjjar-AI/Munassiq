@@ -1,6 +1,7 @@
 package org.munassiq.app.telegram
 
 import android.graphics.Bitmap
+import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -9,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.net.URL
 import java.security.KeyStore
 import java.security.cert.Certificate
@@ -53,31 +55,12 @@ class LiveFixturesTest {
     @Test
     fun tileResponseIsCachedWithinItsFreshnessWindow() = runBlocking {
         val directory = fixtureDirectory()
-        val tile = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
-        val bytes = ByteArrayOutputStream().use { out ->
-            tile.compress(Bitmap.CompressFormat.PNG, 100, out)
-            tile.recycle()
-            out.toByteArray()
-        }
+        val bytes = tileBytes()
         var calls = 0
         try {
             val previews = OsmPreview(directory) { address ->
                 calls++
-                object : HttpsURLConnection(URL(address)) {
-                    override fun connect() = Unit
-                    override fun disconnect() = Unit
-                    override fun usingProxy() = false
-                    override fun getCipherSuite() = "fixture"
-                    override fun getLocalCertificates(): Array<Certificate>? = null
-                    override fun getServerCertificates(): Array<Certificate>? = null
-                    override fun getResponseCode() = 200
-                    override fun getInputStream() = bytes.inputStream()
-                    override fun getHeaderField(name: String?) = when (name) {
-                        "Cache-Control" -> "max-age=3600"
-                        "ETag" -> "fixture"
-                        else -> null
-                    }
-                }
+                tileResponse(address, 200, mapOf("Cache-Control" to "max-age=3600", "ETag" to "fixture"), bytes)
             }
             val pin = MapPin(33.51, 36.27)
             val first = previews.render(pin)
@@ -89,6 +72,145 @@ class LiveFixturesTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun expiredTilesRevalidateAndReuseTheImageWhenProviderReturnsNotModified() = runBlocking {
+        val directory = fixtureDirectory()
+        val bytes = tileBytes()
+        val pin = MapPin(33.51, 36.27)
+        val originallyLoaded = mutableSetOf<String>()
+        val revalidated = mutableSetOf<String>()
+        try {
+            OsmPreview(directory) { address ->
+                originallyLoaded += address
+                tileResponse(address, 200, mapOf("Cache-Control" to "max-age=0", "ETag" to "demo-tag"), bytes)
+            }.render(pin)
+            assertTrue(originallyLoaded.isNotEmpty())
+
+            val reloaded = OsmPreview(directory) { address ->
+                revalidated += address
+                tileResponse(address, 304, mapOf("Cache-Control" to "max-age=3600"), onStatus = {
+                    assertEquals("demo-tag", getRequestProperty("If-None-Match"))
+                })
+            }.render(pin)
+            assertEquals(originallyLoaded, revalidated)
+            assertEquals(mapPreviewWidth, reloaded.width)
+            assertEquals(mapPreviewHeight, OsmPreview(directory) {
+                error("Revalidated tile made an unnecessary network request")
+            }.render(pin).height)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun throttledMapDoesNotImmediatelyRetryAndNoStoreTilesAreNeverSaved() = runBlocking {
+        val directory = fixtureDirectory()
+        val pin = MapPin(33.51, 36.27)
+        try {
+            var requests = 0
+            val throttled = OsmPreview(directory) { address ->
+                requests++
+                tileResponse(address, 429, mapOf("Retry-After" to "60"))
+            }
+            repeat(2) { assertTrue(runCatching { throttled.render(pin) }.exceptionOrNull() is IOException) }
+            assertEquals(1, requests)
+
+            val bytes = tileBytes()
+            val uncached = OsmPreview(directory) { address ->
+                requests++
+                tileResponse(address, 200, mapOf("Cache-Control" to "no-store"), bytes)
+            }
+            uncached.render(pin)
+            val requestsPerRender = requests - 1
+            assertTrue(requestsPerRender > 0)
+            assertTrue(directory.listFiles().orEmpty().isEmpty())
+            uncached.render(pin)
+            assertEquals(1 + 2 * requestsPerRender, requests)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unusableTileCanBeRetriedWithoutCachingTheFailedResponse() = runBlocking {
+        val directory = fixtureDirectory()
+        val pin = MapPin(33.51, 36.27)
+        val bytes = tileBytes()
+        var firstAddress: String? = null
+        val requested = mutableListOf<String>()
+        try {
+            val map = OsmPreview(directory) { address ->
+                requested += address
+                val payload = if (firstAddress == null) {
+                    firstAddress = address
+                    "Temporary upstream page".encodeToByteArray()
+                } else bytes
+                tileResponse(address, 200, mapOf("Cache-Control" to "max-age=3600"), payload)
+            }
+            assertTrue(runCatching { map.render(pin) }.exceptionOrNull() is IOException)
+            assertTrue(directory.listFiles().orEmpty().isEmpty())
+            assertEquals(mapPreviewWidth, map.render(pin).width)
+            assertEquals(2, requested.count { it == firstAddress })
+            val fetched = requested.size
+            map.render(pin)
+            assertEquals(fetched, requested.size)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun sharedInviteExposesTheInviteMimeTypeAndExactFileContents() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = app.cacheDir.resolve("telegram-invites").resolve(UUID.randomUUID().toString())
+        check(directory.mkdirs())
+        val file = directory.resolve("Clinical teaching.mnsq")
+        val sample = "Fixture invite file".encodeToByteArray()
+        try {
+            file.writeBytes(sample)
+            val uri = FileProvider.getUriForFile(app, "${app.packageName}.invites", file)
+            assertEquals("content", uri.scheme)
+            assertEquals(telegramInviteMime, app.contentResolver.getType(uri))
+            val opened = checkNotNull(app.contentResolver.openInputStream(uri)).use { it.readBytes() }
+            assertArrayEquals(sample, opened)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun tileBytes(): ByteArray {
+        val tile = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        return try {
+            ByteArrayOutputStream().use { out ->
+                check(tile.compress(Bitmap.CompressFormat.PNG, 100, out))
+                out.toByteArray()
+            }
+        } finally {
+            tile.recycle()
+        }
+    }
+
+    private fun tileResponse(
+        address: String,
+        status: Int,
+        headers: Map<String, String>,
+        bytes: ByteArray? = null,
+        onStatus: HttpsURLConnection.() -> Unit = {}
+    ): HttpsURLConnection = object : HttpsURLConnection(URL(address)) {
+        override fun connect() = Unit
+        override fun disconnect() = Unit
+        override fun usingProxy() = false
+        override fun getCipherSuite() = "fixture"
+        override fun getLocalCertificates(): Array<Certificate>? = null
+        override fun getServerCertificates(): Array<Certificate>? = null
+        override fun getResponseCode(): Int {
+            onStatus()
+            return status
+        }
+        override fun getInputStream() = checkNotNull(bytes).inputStream()
+        override fun getHeaderField(name: String?) = headers[name]
     }
 
     private fun fixtureDirectory() = InstrumentationRegistry.getInstrumentation().targetContext.cacheDir

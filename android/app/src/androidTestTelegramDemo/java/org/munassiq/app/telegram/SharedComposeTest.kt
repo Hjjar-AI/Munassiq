@@ -1,12 +1,20 @@
 package org.munassiq.app.telegram
 
+import android.text.format.DateFormat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
@@ -17,17 +25,24 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 class SharedComposeTest {
     @get:Rule val app = createAndroidComposeRule<TelegramActivity>()
@@ -55,6 +70,149 @@ class SharedComposeTest {
         app.runOnIdle { assertEquals(0, refreshes) }
         list.performTouchInput { swipeDown(startY = height * 0.1f, endY = height * 0.9f) }
         app.runOnIdle { assertEquals(1, refreshes) }
+    }
+
+    @Test
+    fun pullToRefreshIgnoresScrollingWithinResultsAndRepeatPullsWhileBusy() {
+        var refreshes = 0
+        var refreshing by mutableStateOf(false)
+        val tag = "refresh-catalog"
+        render {
+            CatalogPullToRefresh(isRefreshing = refreshing, onRefresh = {
+                refreshes++
+                refreshing = true
+            }, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().testTag(tag)) {
+                    items(60) { Text("Listing $it", Modifier.height(56.dp)) }
+                }
+            }
+        }
+        val list = app.onNodeWithTag(tag)
+        fun pull() = list.performTouchInput { swipeDown(startY = height * 0.1f, endY = height * 0.9f) }
+        list.performScrollToIndex(30)
+        pull()
+        app.runOnIdle { assertEquals(0, refreshes) }
+
+        list.performScrollToIndex(0)
+        pull()
+        pull()
+        app.runOnIdle {
+            assertEquals(1, refreshes)
+            refreshing = false
+        }
+        pull()
+        app.runOnIdle { assertEquals(2, refreshes) }
+    }
+
+    @Test
+    fun eventCrossingDamascusMidnightShowsTheEndDateInBothCardLayouts() {
+        val lecture = Listing("year-end", ListingKind.EVENT, title = "Year-end psychology workshop",
+            start = Instant.parse("2026-12-31T20:45:00Z"), end = Instant.parse("2026-12-31T21:15:00Z"))
+        var grouped by mutableStateOf(false)
+        render {
+            ListingCard(lecture, ongoing = false, openNow = false, saved = false, unpublished = false,
+                groupedDay = grouped, open = {})
+        }
+        val locale = app.activity.resources.configuration.locales[0]
+        val use24Hour = DateFormat.is24HourFormat(app.activity)
+        val start = telegramClockText(LocalTime.of(23, 45), locale, use24Hour)
+        val end = telegramClockText(LocalTime.of(0, 15), locale, use24Hour)
+        val firstDate = telegramCalendarDate(LocalDate.of(2026, 12, 31), locale)
+        val lastDate = telegramCalendarDate(LocalDate.of(2027, 1, 1), locale)
+        val lastEndpoint = "$lastDate · $end"
+        val standalone = app.activity.getString(R.string.tg_time_range, "$firstDate · $start", lastEndpoint)
+        val underDayHeading = app.activity.getString(R.string.tg_time_range, start, lastEndpoint)
+        app.onNodeWithText(standalone).assertExists()
+        app.runOnIdle { grouped = true }
+        app.onNodeWithText(underDayHeading).assertExists()
+        app.onNodeWithText(standalone).assertDoesNotExist()
+    }
+
+    @Test
+    fun splashAndCatalogBackgroundsAgreeAndCardsStayDistinctWithDynamicColor() {
+        var mode by mutableStateOf(CatalogThemeMode.LIGHT)
+        var dynamic by mutableStateOf(false)
+        var displayed: ColorScheme? = null
+        val systemDark = false
+        render {
+            MunassiqTheme(mode.isDark(systemDark), dynamic = dynamic, black = mode == CatalogThemeMode.BLACK) {
+                val colors = MaterialTheme.colorScheme
+                SideEffect { displayed = colors }
+                Text("Theme preview")
+            }
+        }
+        for (choice in listOf(CatalogThemeMode.LIGHT, CatalogThemeMode.DARK, CatalogThemeMode.BLACK)) {
+            for (useWallpaper in listOf(false, true)) {
+                app.runOnIdle {
+                    mode = choice
+                    dynamic = useWallpaper
+                }
+                app.runOnIdle {
+                    val colors = checkNotNull(displayed)
+                    assertEquals(choice.background(systemDark), colors.background)
+                    assertTrue(colors.surface.luminance() > colors.background.luminance())
+                    when (choice) {
+                        CatalogThemeMode.LIGHT -> assertTrue(colors.background.luminance() < 1f)
+                        CatalogThemeMode.DARK -> assertTrue(colors.background.luminance() > 0f)
+                        CatalogThemeMode.BLACK -> assertEquals(Color.Black, colors.background)
+                        CatalogThemeMode.SYSTEM -> error("Only explicit choices are exercised here")
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun draftReviewShowsChangedFieldsAndRevealsUnchangedFieldsOnRequest() {
+        val published = Listing("lecture", ListingKind.EVENT, title = "Clinical interviews",
+            description = "Original description", location = "Training room",
+            start = Instant.parse("2026-12-21T09:00:00Z"))
+        val snapshot = Snapshot("draft-fixture", published = requireNotNull(published.start),
+            listings = listOf(published), rota = ownerRota())
+        val draft = Draft(snapshot.id, mapOf(published.id to published.copy(description = "Revised description")))
+        render {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true, onPublish = {}, onResolve = {})
+            }
+        }
+        app.onNodeWithText("Original description").assertExists()
+        app.onNodeWithText("Revised description").assertExists()
+        app.onNodeWithText("Training room").assertDoesNotExist()
+        app.onNodeWithText(string(R.string.tg_unchanged_fields)).performScrollTo().performClick()
+        app.onNodeWithText("Training room").assertExists()
+        app.onNodeWithText(string(R.string.tg_read_less)).performScrollTo().performClick()
+        app.onNodeWithText("Training room").assertDoesNotExist()
+    }
+
+    @Test
+    fun staleDraftOffersReapplyAndRequiresReviewBeforePublishIsAvailable() {
+        val snapshot = Snapshot("draft-fixture", published = Instant.parse("2026-12-21T09:00:00Z"), rota = ownerRota())
+        val newListing = Listing("new-service", ListingKind.SERVICE, title = "Psychology clinic")
+        var draft by mutableStateOf(Draft("previous-version", mapOf(newListing.id to newListing)))
+        var resolutions = 0
+        var publicationPrompt: String? = null
+        render {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true,
+                    onPublish = { publicationPrompt = it }, onResolve = { reapply ->
+                        if (reapply) {
+                            resolutions++
+                            draft = draft.copy(base = snapshot.id)
+                        }
+                    })
+            }
+        }
+        app.onNodeWithText(string(R.string.tg_conflict)).assertExists()
+        app.onNodeWithText(string(R.string.tg_publish)).assertDoesNotExist()
+        app.onNodeWithText(string(R.string.tg_reapply)).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.tg_conflict)).assertDoesNotExist()
+        app.runOnIdle {
+            assertEquals(1, resolutions)
+            assertNull(publicationPrompt)
+        }
+        app.onNodeWithText(string(R.string.tg_publish)).performScrollTo().performClick()
+        val question = string(R.string.tg_publish_question)
+        app.runOnIdle { assertTrue(publicationPrompt.orEmpty().contains(question)) }
     }
 
     @Test

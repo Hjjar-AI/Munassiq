@@ -1,6 +1,7 @@
 package org.munassiq.app.telegram
 
 import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -79,6 +80,48 @@ class TelegramTransportTest {
         val document = transport.upload(link, item)
         assertEquals(Document(item.id, "uploaded"), document)
         assertEquals(item, transport.download(link, document))
+    }
+
+    @Test
+    fun discoversUniqueSupergroupsFromRecentMessagesAndMembershipUpdates() {
+        fun chat(id: Long, type: String) = json("chat" to json("id" to id, "type" to type))
+        val another = -1009876543210L
+        val updates = JSONArray().put(json("message" to chat(link.group, "supergroup")))
+            .put(json("my_chat_member" to chat(another, "supergroup")))
+            .put(json("message" to chat(3456, "private")))
+            .put(json("message" to chat(-9999, "group")))
+            .put(json("message" to chat(link.group, "supergroup")))
+            .put(json("channel_post" to chat(-1001111111111L, "channel")))
+        val transport = TelegramTransport({ url, _, body, _ ->
+            assertEquals("getUpdates", url.substringAfterLast('/'))
+            val request = JSONObject(requireNotNull(body).decodeToString())
+            assertEquals(0, request.getInt("timeout"))
+            response(200, json("ok" to true, "result" to updates))
+        }, { 1L })
+        assertEquals(listOf(link.group, another), transport.discoverGroups(link.token))
+    }
+
+    @Test
+    fun readsCurrentAndPreviousCatalogPinsAndDetectsAnOrdinaryPinnedMessage() = runBlocking {
+        val index = json("format" to "munassiq-telegram-index-1", "project" to link.project,
+            "current" to json("id" to "current", "file" to "catalog-current"),
+            "previous" to json("id" to "previous", "file" to "catalog-previous"))
+        var pin: JSONObject? = json("message_id" to 10, "from" to json("id" to 123456),
+            "chat" to json("id" to link.group), "text" to index.toString())
+        val transport = TelegramTransport({ url, _, _, _ ->
+            when (url.substringAfterLast('/')) {
+                "getMe" -> ok(json("id" to 123456, "is_bot" to true))
+                "getChat" -> ok(json("id" to link.group, "type" to "supergroup", "pinned_message" to pin))
+                else -> error("Unexpected API method")
+            }
+        }, { 1L })
+        val expected = Pointer(10, Document("current", "catalog-current"), Document("previous", "catalog-previous"))
+        assertEquals(expected, transport.pointer(link))
+        pin = requireNotNull(pin).put("text", "Room changed to the main hall")
+        val failure = runCatching { transport.pointer(link) }.exceptionOrNull() as? CatalogFailure
+        assertEquals(Problem.FOREIGN_PIN, failure?.problem)
+        pin = null
+        assertNull(transport.pointer(link))
     }
 
     private fun ok(result: JSONObject) = response(200, json("ok" to true, "result" to result))
