@@ -20,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,7 +180,7 @@ private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onSe
             followedCategories=(0 until ids.length()).map{ids.getLong(it)}.toSet()
         }
     }
-    PullToRefreshBox(isRefreshing=state.busy,onRefresh={model.refresh()},modifier=Modifier.fillMaxSize()){
+    CatalogPullToRefresh(isRefreshing=state.busy,onRefresh={model.refresh()},modifier=Modifier.fillMaxSize()){
         LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(top=8.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
             if(title in listOf("events","services"))item{BrowseIntro(title)}
             if(title=="events")items(banners){banner->

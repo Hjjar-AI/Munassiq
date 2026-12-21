@@ -36,6 +36,7 @@ cases=(
   org.munassiq.app.telegram.DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved
   org.munassiq.app.telegram.DemoDeviceTest#cancellingDiscardKeepsEditsAndConfirmingReturnsToCatalog
   org.munassiq.app.telegram.SharedComposeTest#cancellingTimeDoesNotCommitDate
+  org.munassiq.app.telegram.SharedComposeTest#pullToRefreshRequiresAFullyPulledGesture
   org.munassiq.app.telegram.SharedComposeTest#manualDateEntrySurvivesSwitchingBackToPicker
   org.munassiq.app.telegram.SharedComposeTest#searchImeKeepsQueryAndClearResetsIt
   org.munassiq.app.telegram.SharedComposeTest#warningCanBeDismissedAndBusySubmitCannotRun

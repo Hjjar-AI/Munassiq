@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -97,7 +96,7 @@ internal fun TelegramCatalogList(
     val refreshLabel = stringResource(R.string.tg_kb_refresh)
     val offline = view.error == Problem.CONNECTION && current != null
     val pending = workspace.attempt != null || workspace.move != null
-    PullToRefreshBox(isRefreshing = view.refreshing, onRefresh = onRefresh,
+    CatalogPullToRefresh(isRefreshing = view.refreshing, onRefresh = onRefresh,
         modifier = Modifier.widthIn(max = CatalogWidth).fillMaxSize().semantics {
             customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
         }) {

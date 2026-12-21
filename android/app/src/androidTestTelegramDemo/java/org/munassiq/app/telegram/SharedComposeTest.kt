@@ -2,18 +2,25 @@ package org.munassiq.app.telegram
 
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -30,6 +37,24 @@ class SharedComposeTest {
         app.activityRule.scenario.onActivity { activity ->
             activity.setContent { MunassiqTheme(dark = true, content = content) }
         }
+    }
+
+    @Test
+    fun pullToRefreshRequiresAFullyPulledGesture() {
+        var refreshes = 0
+        val tag = "refresh-catalog"
+        render {
+            CatalogPullToRefresh(isRefreshing = false, onRefresh = { refreshes++ }, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize().testTag(tag)) {
+                    items(40) { Text("Listing $it") }
+                }
+            }
+        }
+        val list = app.onNodeWithTag(tag)
+        list.performTouchInput { swipeDown(startY = height * 0.1f, endY = height * 0.2f) }
+        app.runOnIdle { assertEquals(0, refreshes) }
+        list.performTouchInput { swipeDown(startY = height * 0.1f, endY = height * 0.9f) }
+        app.runOnIdle { assertEquals(1, refreshes) }
     }
 
     @Test
