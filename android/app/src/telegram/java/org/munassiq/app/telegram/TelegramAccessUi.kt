@@ -6,8 +6,10 @@ import android.content.ClipData
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import org.munassiq.app.BuildConfig
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
@@ -313,7 +316,7 @@ internal fun TelegramAccess(
         }
     }
     if (current != null && section == AccessSection.NOTIFICATIONS) {
-        AlertPreferences(current, preferences, preferenceVersion, view.demo, onPreference)
+        AlertPreferences(current, preferences, preferenceVersion, view.demo, launch, onPreference)
     }
     if (editor && current != null && section == AccessSection.ADMIN) {
         GroupCard(stringResource(R.string.tg_admin_tools)) {
@@ -438,9 +441,21 @@ internal fun TelegramAccess(
 }
 
 @Composable
-private fun AlertPreferences(snapshot: Snapshot, prefs: TelegramPreferences, version: Int, demo: Boolean, changed: () -> Unit) {
+private fun AlertPreferences(
+    snapshot: Snapshot, prefs: TelegramPreferences, version: Int, demo: Boolean,
+    launch: (Intent) -> Unit, changed: () -> Unit
+) {
+    val context = LocalContext.current
     val stored = remember(snapshot.project, version) { prefs.alertHours(snapshot.project) to prefs.alertCategories(snapshot.project) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { changed() }
+    var testResult by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun sendTest() {
+        testResult = if (postTelegramTestNotification(context)) R.string.tg_test_notification_sent
+            else R.string.tg_test_notification_blocked
+    }
+    val testPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) sendTest() else testResult = R.string.tg_test_notification_blocked
+    }
     GroupCard(stringResource(R.string.tg_new_events)) {
         GroupCardBody {
             Text(stringResource(if (demo) R.string.tg_demo_notifications_hint else R.string.tg_background_alert_hint))
@@ -464,6 +479,26 @@ private fun AlertPreferences(snapshot: Snapshot, prefs: TelegramPreferences, ver
                     changed()
                 }
             }
+        }
+    }
+    GroupCard {
+        GroupCardBody {
+            OutlinedButton(onClick = {
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED) {
+                    testPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else sendTest()
+            }) { Text(stringResource(R.string.tg_send_test_notification)) }
+            testResult?.let {
+                InlineBanner(stringResource(it), if (it == R.string.tg_test_notification_sent) Tone.Success else Tone.Warning,
+                    live = true)
+            }
+        }
+        ActionRow("bell", stringResource(R.string.tg_device_notification_settings)) {
+            val settings = if (Build.VERSION.SDK_INT >= 26) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            launch(settings)
         }
     }
 }
@@ -534,7 +569,7 @@ internal fun TelegramDemoPanel(model: TelegramModel, view: TelegramView, onEnrol
     }
     GroupCard(stringResource(R.string.tg_demo_time_connection)) {
         GroupCardBody {
-            Text(telegramDate(model.now()))
+            Text(stringResource(R.string.tg_demo_clock_value, telegramDate(model.now())))
             for ((action, title) in listOf(DemoAction.ADVANCE to R.string.tg_demo_advance, DemoAction.OFFLINE to R.string.tg_demo_offline))
                 OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
         }

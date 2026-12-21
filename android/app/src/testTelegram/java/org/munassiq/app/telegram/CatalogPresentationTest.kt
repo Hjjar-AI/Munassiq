@@ -9,6 +9,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Locale
 
 class CatalogPresentationTest {
@@ -105,6 +106,24 @@ class CatalogPresentationTest {
         assertEquals('\u2066', isolated.first())
         assertEquals('\u2069', isolated.last())
         assertEquals(raw, isolated.drop(1).dropLast(1))
+    }
+
+    @Test
+    fun arabicEventDatesKeepTheDayAndTheTimePeriodTogether() {
+        val arabic = Locale.forLanguageTag("ar")
+        val date = LocalDate.of(2026, 1, 5)
+        assertEquals("5 يناير 2026", telegramCalendarDate(date, arabic))
+        assertEquals("\u2067\u20661:00\u2069\u00a0م\u2069", telegramClockText(LocalTime.of(13, 0), arabic, false))
+        assertEquals("\u2067\u206612:00\u2069\u00a0ص\u2069", telegramClockText(LocalTime.MIDNIGHT, arabic, false))
+        assertEquals("\u206613:00\u2069", telegramClockText(LocalTime.of(13, 0), arabic, true))
+        assertEquals("\u206612:00\u00a0PM\u2069", telegramClockText(LocalTime.NOON, Locale.US, false))
+    }
+
+    @Test
+    fun dottedLectureNumbersStayLeftToRightInEitherLanguage() {
+        assertEquals("\u20665.1.4\u2069 النوم والصحة النفسية", telegramListingTitle("5.1.4 النوم والصحة النفسية"))
+        assertEquals("\u20665.1.5\u2069 Clinical interviews", telegramListingTitle("5.1.5 Clinical interviews"))
+        assertEquals("Clinical interviews 5.1.5", telegramListingTitle("Clinical interviews 5.1.5"))
     }
 
     @Test

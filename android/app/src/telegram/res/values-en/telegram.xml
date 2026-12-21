@@ -170,6 +170,15 @@
     <string name="tg_ends">Ends</string>
     <string name="tg_event_details">Event details</string>
     <string name="tg_event_reminder">Event reminder</string>
+    <string name="tg_time_range">%1$s – %2$s</string>
+    <string name="tg_demo_clock_value">Demo date and time: %1$s</string>
+    <string name="tg_send_test_notification">Send test notification</string>
+    <string name="tg_test_notification">Munassiq test notification</string>
+    <string name="tg_test_notification_body">This is how an event reminder appears in Android notifications.</string>
+    <string name="tg_test_notification_sent">Test sent. Check the Android notification shade.</string>
+    <string name="tg_test_notification_blocked">Event reminder notifications are blocked. Check Android notification settings.</string>
+    <string name="tg_device_notification_settings">Android notification settings</string>
+    <string name="tg_demo_reminder_hint">Advance the clock in Demo controls to trigger your reminder.</string>
     <string name="tg_export_csv">Save listings CSV</string>
     <string name="tg_export_json">Save catalog JSON</string>
     <string name="tg_export_plaintext">These exports are readable files containing professional catalog data. Keep them private.</string>

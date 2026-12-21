@@ -170,6 +170,15 @@
     <string name="tg_ends">النهاية</string>
     <string name="tg_event_details">تفاصيل الفعالية</string>
     <string name="tg_event_reminder">تذكير بالفعالية</string>
+    <string name="tg_time_range">من %1$s إلى %2$s</string>
+    <string name="tg_demo_clock_value">التاريخ والوقت التجريبيان: %1$s</string>
+    <string name="tg_send_test_notification">إرسال إشعار تجريبي</string>
+    <string name="tg_test_notification">إشعار تجريبي من منسّق</string>
+    <string name="tg_test_notification_body">هكذا يظهر تذكير الفعالية في إشعارات أندرويد.</string>
+    <string name="tg_test_notification_sent">تم إرسال الإشعار. تحقّق من لوحة إشعارات أندرويد.</string>
+    <string name="tg_test_notification_blocked">إشعارات تذكير الفعاليات محظورة. تحقّق من إعدادات إشعارات أندرويد.</string>
+    <string name="tg_device_notification_settings">إعدادات إشعارات أندرويد</string>
+    <string name="tg_demo_reminder_hint">قدّم الوقت من أدوات الوضع التجريبي لإظهار التذكير.</string>
     <string name="tg_export_csv">حفظ العناصر بصيغة CSV</string>
     <string name="tg_export_json">حفظ الدليل بصيغة JSON</string>
     <string name="tg_export_plaintext">ملفات التصدير قابلة للقراءة وتحتوي على بيانات الدليل المهنية. احفظها في مكان آمن.</string>

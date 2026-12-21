@@ -15,13 +15,13 @@
     <string name="demo_workshop_description">محاضرة تمهيدية للمقيمين في الطب النفسي والمتدرّبين في علم النفس. تتناول الساعة الأولى بنية مقابلة التقييم، وتُخصّص الساعة الثانية لمناقشة حالة افتراضية والإجابة عن الأسئلة. تتضمّن الصفحة نموذجاً لملف المحاضرة ورابط التسجيل.</string>
     <string name="demo_meetup_title">أنماط التفكير والقلق</string>
     <string name="demo_meetup_description">محاضرة في علم النفس عبر الإنترنت، تتضمّن حالة توضيحية وأسئلة من الحضور ونقاشاً قصيراً حول الفرق بين التقييم والتشخيص. تناسب طلاب علم النفس والممارسين في بداية مسيرتهم.</string>
-    <string name="demo_sleep_title">النوم والصحة النفسية عبر مراحل العمر</string>
+    <string name="demo_sleep_title" translatable="false">5.1.4 النوم والصحة النفسية عبر مراحل العمر</string>
     <string name="demo_sleep_description">محاضرة عن استقصاء النوم أثناء تقييم المراهقين والبالغين وكبار السن. يقارن المحاضر مقابلات افتراضية ويختتم بنقاش حول حدود الاعتماد على يوميات النوم.</string>
-    <string name="demo_interview_title">ورشة بناء المقابلة السريرية</string>
+    <string name="demo_interview_title" translatable="false">5.1.5 Workshop: Building a Clinical Interview</string>
     <string name="demo_interview_description">ورشة عملية للمتدرّبين. يتدرّب المشاركون في أزواج على افتتاح المقابلة والتحقّق من الموافقة وتلخيص ما سمعوه، باستخدام سيناريوهات تمثيلية من دون سجلات مرضى حقيقية.</string>
-    <string name="demo_adhd_title">ندوة تقييم اضطراب نقص الانتباه وفرط النشاط لدى البالغين</string>
+    <string name="demo_adhd_title" translatable="false">6.2.1 ندوة تقييم اضطراب نقص الانتباه وفرط النشاط لدى البالغين</string>
     <string name="demo_adhd_description">تستند الندوة إلى حالة افتراضية لمناقشة جمع التاريخ النمائي وتنظيم المعلومات من مصادر مختلفة. تستهدف المتدرّبين في الطب النفسي وتُخصّص فقرتها الأخيرة للأسئلة حول عملية التقييم.</string>
-    <string name="demo_trauma_title">التواصل المراعي لأثر الصدمات النفسية</string>
+    <string name="demo_trauma_title" translatable="false">6.2.2 Trauma-Informed Communication</string>
     <string name="demo_trauma_description">محاضرة في علم النفس السريري عن اختيار اللغة والخصوصية وإيقاع المحادثات الصعبة. يعتمد النقاش على أمثلة افتراضية ويركّز على بناء مقابلة تحترم الشخص وتجربته.</string>
     <string name="demo_ethics_title">الموافقة والسرية في خدمات الصحة النفسية</string>
     <string name="demo_ethics_description">ندوة مبنية على حالات تدريبية حول شرح السرية ومناقشة الموافقة. تقارن الفقرة التفاعلية نماذج توثيق وتدعو المشاركين إلى التفكير في الأسئلة التي تظل مفتوحة.</string>

@@ -243,18 +243,13 @@ internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, s
                          onBookmark: (() -> Unit)? = null, open: () -> Unit) {
     CatalogCard(onClick = open) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Text(listing.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+            Text(telegramListingTitle(listing.title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (onBookmark != null) ListingFavorite(saved, bookmarkEnabled, onBookmark)
         }
         if (listing.location.isNotBlank()) InfoLine("map", listing.location)
         listing.start?.let { start ->
-            val startText = if (groupedDay) telegramTime(start) else telegramDate(start)
-            val endText = listing.end?.let { end ->
-                if (end.atZone(catalogZone).toLocalDate() == start.atZone(catalogZone).toLocalDate()) telegramTime(end)
-                else telegramDate(end)
-            }
-            InfoLine("clock", technicalText(listOfNotNull(startText, endText).joinToString(" – ")))
+            InfoLine("clock", telegramEventTime(start, listing.end, catalogZone, groupedDay), maxLines = Int.MAX_VALUE)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (ongoing)
@@ -295,9 +290,30 @@ internal fun ListingDetail(
     val favoriteAction: (@Composable () -> Unit)? = if (listing.kind == ListingKind.EVENT && !unpublished) ({
         ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
     }) else null
-    CatalogDetailTitle(listing.kind.glyph(), listing.title, titleAction = favoriteAction) {
+    CatalogDetailTitle(listing.kind.glyph(), telegramListingTitle(listing.title), titleAction = favoriteAction) {
         if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), Tone.Warning)
         listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
+    }
+    val project = view.workspace.connection?.project
+    if (saved && !unpublished && project != null && listing.kind == ListingKind.EVENT &&
+        listing.start?.isAfter(now) == true) {
+        if (view.demo) Text(stringResource(R.string.tg_demo_reminder_hint), style = MaterialTheme.typography.bodySmall)
+        val offset = remember(preferenceVersion, project, listing.id) { preferences.reminders(project)[listing.id] }
+        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onPreference() }
+        TelegramChoice(stringResource(R.string.tg_event_reminder), listOf("0" to stringResource(R.string.tg_disabled)) +
+            listOf(15, 30, 60, 1440).map {
+                it.toString() to when (it) {
+                    60 -> stringResource(R.string.tg_one_hour_before)
+                    1440 -> stringResource(R.string.tg_one_day_before)
+                    else -> pluralStringResource(R.plurals.tg_reminder_minutes, it, it)
+                }
+            },
+            (offset ?: 0).toString()) { key ->
+            val minutes = key.toInt().takeIf { it != 0 }
+            preferences.reminder(project, listing.id, minutes)
+            onPreference()
+            if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
     if (listing.description.isNotBlank()) {
         var expanded by rememberSaveable(listing.id) { mutableStateOf(false) }
@@ -324,8 +340,8 @@ internal fun ListingDetail(
             val localZone = ZoneId.systemDefault()
             if (localZone.rules.getOffset(listing.start) != catalogZone ||
                 listing.end?.let { localZone.rules.getOffset(it) != catalogZone } == true)
-                InfoRow("clock", stringResource(R.string.your_local_time), listOfNotNull(listing.start, listing.end)
-                    .joinToString(" – ") { instant -> formatTelegramDate(instant, localZone, context.resources.configuration.locales[0]) })
+                InfoRow("clock", stringResource(R.string.your_local_time),
+                    telegramEventTime(listing.start, listing.end, localZone, groupedDay = false))
         }
         if (listing.location.isNotBlank()) InfoRow("map", stringResource(R.string.tg_place), listing.location)
         if (labels.isNotBlank()) InfoRow("tag", stringResource(R.string.tg_category), labels)
@@ -408,26 +424,6 @@ internal fun ListingDetail(
     }
     if (!unpublished && listing.kind != ListingKind.EVENT) OutlinedButton(enabled = !view.busy, onClick = onBookmark) {
         Text(stringResource(if (saved) R.string.tg_remove_bookmark else R.string.tg_bookmark))
-    }
-    val project = view.workspace.connection?.project
-    if (saved && !unpublished && project != null && listing.kind == ListingKind.EVENT &&
-        listing.start?.isAfter(now) == true) {
-        val offset = remember(preferenceVersion, project, listing.id) { preferences.reminders(project)[listing.id] }
-        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onPreference() }
-        TelegramChoice(stringResource(R.string.tg_event_reminder), listOf("0" to stringResource(R.string.tg_disabled)) +
-            listOf(15, 30, 60, 1440).map {
-                it.toString() to when (it) {
-                    60 -> stringResource(R.string.tg_one_hour_before)
-                    1440 -> stringResource(R.string.tg_one_day_before)
-                    else -> pluralStringResource(R.plurals.tg_reminder_minutes, it, it)
-                }
-            },
-            (offset ?: 0).toString()) { key ->
-            val minutes = key.toInt().takeIf { it != 0 }
-            preferences.reminder(project, listing.id, minutes)
-            onPreference()
-            if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
     if (canEdit) {
         FilledTonalButton(enabled = !view.busy, onClick = onEdit) { Text(stringResource(R.string.edit)) }
@@ -523,21 +519,30 @@ private fun draftFields(listing: Listing?, categories: List<Category>): Map<Int,
 
 @Composable
 internal fun telegramDate(value: Instant): String =
-    formatTelegramDate(value, catalogZone, LocalContext.current.resources.configuration.locales[0])
-
-private fun formatTelegramDate(value: Instant, zone: ZoneId, locale: Locale): String =
-    catalogDateTime(value.atZone(zone), locale)
+    telegramEventTime(value, null, catalogZone, groupedDay = false, dateOnOwnLine = false)
 
 @Composable
-private fun telegramTime(value: Instant): String {
+private fun telegramEventTime(
+    start: Instant, end: Instant?, zone: ZoneId, groupedDay: Boolean, dateOnOwnLine: Boolean = true
+): String {
     val context = LocalContext.current
     val locale = context.resources.configuration.locales[0]
     val use24Hour = android.text.format.DateFormat.is24HourFormat(context)
-    val formatter = remember(locale, use24Hour) {
-        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale,
-            if (use24Hour) "Hm" else "hm"), locale).withDecimalStyle(DecimalStyle.STANDARD)
+    val first = start.atZone(zone)
+    val last = end?.atZone(zone)
+    val date = first.toLocalDate()
+    val time = telegramClockText(first.toLocalTime(), locale, use24Hour)
+    val dateText = telegramCalendarDate(date, locale)
+    if (last != null && date != last.toLocalDate()) {
+        val finalDate = telegramCalendarDate(last.toLocalDate(), locale)
+        val finalTime = telegramClockText(last.toLocalTime(), locale, use24Hour)
+        val firstEndpoint = if (groupedDay) time else "$dateText · $time"
+        return stringResource(R.string.tg_time_range, firstEndpoint, "$finalDate · $finalTime")
     }
-    return formatter.format(value.atZone(catalogZone))
+    val range = if (last == null) time
+        else stringResource(R.string.tg_time_range, time, telegramClockText(last.toLocalTime(), locale, use24Hour))
+    val separator = if (dateOnOwnLine) "\n" else " · "
+    return if (groupedDay) range else dateText + separator + range
 }
 
 @Composable

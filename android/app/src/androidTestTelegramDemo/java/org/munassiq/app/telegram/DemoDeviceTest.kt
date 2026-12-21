@@ -176,6 +176,8 @@ class DemoDeviceTest {
         app.onNode(savedCard).assertIsOn()
         app.onNodeWithText(string(R.string.you_tab)).performClick()
         app.onNodeWithText(string(R.string.tg_saved)).performClick()
+        app.onNodeWithText("5 يناير 2026", substring = true).performScrollTo()
+            .assertIsDisplayed().assertTextContains("إلى", substring = true)
         app.onNodeWithText(title).performScrollTo().performClick()
         app.onNodeWithContentDescription(remove).assertIsOn().performClick()
         app.waitUntil(10_000) {

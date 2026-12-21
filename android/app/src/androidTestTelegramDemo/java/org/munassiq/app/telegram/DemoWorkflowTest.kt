@@ -36,6 +36,8 @@ class DemoWorkflowTest {
             assertEquals(8, services.size)
             assertEquals(setOf("psychiatry", "psychology", "clinical-training"), original.categories.map(Category::id).toSet())
             assertTrue(lectures.all { it.description.isNotBlank() && it.speaker.isNotBlank() && it.end != null })
+            assertTrue(lectures.any { it.title.startsWith("5.1.4 ") && it.title.any { char -> char in '\u0600'..'\u06ff' } })
+            assertTrue(lectures.any { it.title.startsWith("5.1.5 Workshop") })
             assertTrue(lectures.any { it.online.isNotBlank() && it.mapPin == null })
             assertTrue(lectures.any { it.registration.isNotBlank() && it.mapPin != null && it.pdf.isNotBlank() })
             assertEquals(2, lectures.count { it.end!! < mode.session.now() })

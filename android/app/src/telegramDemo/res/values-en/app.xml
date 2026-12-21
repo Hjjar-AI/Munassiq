@@ -14,13 +14,9 @@
     <string name="demo_workshop_description">An introductory lecture for psychiatry residents and psychology trainees. The first hour covers the structure of an assessment interview. The second uses a fictional case and leaves time for questions. A handout and registration link are included as examples.</string>
     <string name="demo_meetup_title">Thinking Patterns and Anxiety</string>
     <string name="demo_meetup_description">An online psychology lecture with an illustrated case, audience questions, and a short discussion about how an assessment differs from a diagnosis. Suitable for psychology students and early-career clinicians.</string>
-    <string name="demo_sleep_title">Sleep and Mental Health Across the Lifespan</string>
     <string name="demo_sleep_description">A lecture on how clinicians ask about sleep during assessments of adolescents, adults, and older people. The presenter compares fictional interviews and concludes with a discussion of the limits of sleep diaries.</string>
-    <string name="demo_interview_title">Workshop: Building a Clinical Interview</string>
     <string name="demo_interview_description">A practical workshop for trainees. Pairs will practise opening an interview, checking consent, and summarising what they heard using scripted role-play. No actual patient records are used.</string>
-    <string name="demo_adhd_title">Adult ADHD Assessment Seminar</string>
     <string name="demo_adhd_description">A fictional case anchors a seminar for psychiatry trainees on gathering developmental history and organising information from different sources. The final segment is reserved for questions about the assessment process.</string>
-    <string name="demo_trauma_title">Trauma-Informed Communication</string>
     <string name="demo_trauma_description">A clinical psychology lecture on language, privacy, and pacing in difficult conversations. Discussion uses fictional examples and focuses on how participants can structure an interview respectfully.</string>
     <string name="demo_ethics_title">Consent and Confidentiality in Mental Health</string>
     <string name="demo_ethics_description">A case-based seminar for trainees on explaining confidentiality and discussing consent. The interactive portion compares sample documentation and invites participants to reflect on the questions it leaves open.</string>

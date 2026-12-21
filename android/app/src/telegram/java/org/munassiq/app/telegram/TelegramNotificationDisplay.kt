@@ -17,6 +17,7 @@ import java.time.Instant
 
 private const val reminderChannel = "telegram-event-reminders"
 private const val alertsChannel = "telegram-new-events"
+internal const val telegramTestNotificationId = 0x4D4E
 
 internal fun newTelegramEvents(listings: List<Listing>, seen: Set<String>, categories: Set<String>, now: Instant) =
     listings.filter { it.kind == ListingKind.EVENT && it.id !in seen &&
@@ -32,28 +33,36 @@ internal fun postTelegramNewEvents(context: Context, count: Int) {
     }
 }
 
+internal fun postTelegramTestNotification(context: Context): Boolean =
+    postTelegramNotification(context, reminderChannel, telegramTestNotificationId, R.string.tg_test_notification,
+        channelTitle = R.string.tg_event_reminder) { it.getString(R.string.tg_test_notification_body) }
+
 @android.annotation.SuppressLint("MissingPermission")
 private fun postTelegramNotification(
-    context: Context, channel: String, id: Int, title: Int, message: (Context) -> String
-) {
+    context: Context, channel: String, id: Int, title: Int, channelTitle: Int = title, message: (Context) -> String
+): Boolean {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-        PackageManager.PERMISSION_GRANTED) return
+        PackageManager.PERMISSION_GRANTED) return false
     val notifications = NotificationManagerCompat.from(context)
-    if (!notifications.areNotificationsEnabled()) return
+    if (!notifications.areNotificationsEnabled()) return false
     val localized = context.withDisplayLanguage(westernDigits = true)
     val heading = localized.getString(title)
     if (Build.VERSION.SDK_INT >= 26) {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(channel, heading, NotificationManager.IMPORTANCE_DEFAULT))
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(channel, localized.getString(channelTitle), NotificationManager.IMPORTANCE_DEFAULT))
+        if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
     }
     val open = PendingIntent.getActivity(context, id, Intent(context, TelegramActivity::class.java),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val notification = NotificationCompat.Builder(context, channel).setSmallIcon(android.R.drawable.ic_dialog_info)
         .setContentTitle(heading).setContentText(message(localized)).setContentIntent(open).setAutoCancel(true)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
-    try {
+    return try {
         notifications.notify(id, notification)
+        true
     } catch (_: SecurityException) {
         // Android permission may change between checking it and posting.
+        false
     }
 }

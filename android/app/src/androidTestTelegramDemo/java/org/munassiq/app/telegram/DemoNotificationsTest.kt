@@ -63,6 +63,11 @@ class DemoNotificationsTest {
             waitForNotifications(manager, emptySet())
             demo.advance(updated, clock.plusSeconds(5400), clock.plusSeconds(9000), online = true)
             assertTrue(manager.activeNotifications.isEmpty())
+            assertTrue(postTelegramTestNotification(context))
+            waitForNotifications(manager, setOf(telegramTestNotificationId))
+            if (Build.VERSION.SDK_INT >= 26) {
+                assertEquals("telegram-event-reminders", manager.activeNotifications.single().notification.channelId)
+            }
         } finally {
             clearDemoNotifications(context)
             app.deleteSharedPreferences("$session-demo-notifications")

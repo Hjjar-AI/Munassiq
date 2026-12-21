@@ -117,12 +117,12 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
     }
 }
 
-/** One line of metadata with a leading glyph. */
-@Composable fun InfoLine(glyph: String, text: String, modifier: Modifier = Modifier) {
+/** Metadata with a leading glyph. */
+@Composable fun InfoLine(glyph: String, text: String, modifier: Modifier = Modifier, maxLines: Int = 3) {
     Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AppGlyph(glyph, Modifier.padding(top = 4.dp).size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 3, overflow = TextOverflow.Ellipsis)
+            maxLines = maxLines, overflow = TextOverflow.Ellipsis)
     }
 }
 
