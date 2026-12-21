@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
@@ -18,7 +19,7 @@ internal fun statusTone(status: String): Tone = when (status) {
     else -> Tone.Neutral
 }
 
-@Composable internal fun isArabic(): Boolean = LocalContext.current.resources.configuration.locales[0].language == "ar"
+@Composable internal fun isArabic(): Boolean = LocalConfiguration.current.locales[0].language == "ar"
 
 /** Returns the localized string for [key], or null when no such resource exists (label() would fall back to "Details"). */
 @Composable internal fun labelOrNull(key: String): String? {

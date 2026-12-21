@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -165,7 +166,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
             }
         }
     }
-    val arabic = context.resources.configuration.locales[0].language == "ar"
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val arabicFont = CatalogArabicFont()
     CompositionLocalProvider(LocalTelegramHijri provides appearance.second) {
         MunassiqTheme(theme.isDark(isSystemInDarkTheme()), dynamic = appearance.first,

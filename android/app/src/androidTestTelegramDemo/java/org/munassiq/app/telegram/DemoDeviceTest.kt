@@ -8,8 +8,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.view.View
 import androidx.core.view.WindowCompat
-import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -36,6 +37,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
@@ -233,9 +236,10 @@ class DemoDeviceTest {
     fun readerInviteEnablesBrowsingAndFavoritesWithoutShowingEditorControls() {
         waitForCatalog()
         app.onNodeWithText(string(R.string.tg_demo_badge)).performClick()
-        app.onNodeWithText(string(R.string.tg_demo_enroll)).performScrollTo().performClick()
+        val enroll = app.onNode(hasText(string(R.string.tg_demo_enroll)) and hasClickAction())
+        enroll.performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         val invite = string(R.string.tg_demo_join_reader)
-        app.awaitText(invite)
+        waitForDemoNode("reader invitation", hasText(invite))
         app.onNodeWithText(invite).performScrollTo().performClick()
         waitForCatalog()
 
@@ -376,10 +380,12 @@ class DemoDeviceTest {
         catalogAction.assertIsDisplayed().assertTextContains(string(R.string.new_service))
     }
 
-    private fun waitForCatalog() {
+    private fun waitForCatalog() = waitForDemoNode("catalog", catalog)
+
+    private fun waitForDemoNode(description: String, matcher: SemanticsMatcher) {
         try {
             app.waitUntil(15_000) {
-                app.onAllNodes(catalog).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+                app.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
         } catch (timeout: ComposeTimeoutException) {
             val activity = app.activity
@@ -387,7 +393,7 @@ class DemoDeviceTest {
             val status = "ready=${state.ready}, published=${state.workspace.published != null}, " +
                 "connected=${state.workspace.connection != null}, error=${state.error}"
             val root = runCatching { app.onRoot().printToString(maxDepth = 5) }.getOrNull()
-            throw AssertionError("The demo catalog did not appear ($status). Compose tree:\n$root", timeout)
+            throw AssertionError("The demo $description did not appear ($status). Compose tree:\n$root", timeout)
         }
     }
 

@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -99,8 +99,7 @@ internal fun TelegramListingEditor(
     val dirty = candidate.copy(contact = original.contact, contacts = original.contacts) != original ||
         contactList != original.contactLinks || pin.isFailure || workHours.isFailure || first.isFailure || last.isFailure
     LaunchedEffect(dirty) { onDirty(dirty) }
-    val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     var choosePlace by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -209,7 +208,7 @@ private fun BoundedField(caption: Int, value: String, edit: (String) -> Unit, ma
 
 @Composable
 private fun ListingDateField(caption: String, value: String, error: String?, change: (String) -> Unit) {
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val date = runCatching { formInstant(value)?.atZone(catalogZone)?.toLocalDateTime() }.getOrNull()
     CatalogDateTimeField(caption, value, date ?: LocalDateTime.now(catalogZone),
         date?.let { catalogDateTime(it, locale) } ?: value, "2026-12-20 18:30",

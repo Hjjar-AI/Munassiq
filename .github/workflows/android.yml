@@ -42,7 +42,7 @@ jobs:
             compile) tasks=("${compile[@]}") ;;
             jvm) tasks=("${jvm[@]}") ;;
             review) tasks=("${compile[@]}" "${jvm[@]}") ;;
-            lint) tasks=(lintBackendLiveDebug lintTelegramLiveDebug lintTelegramDemoDebug) ;;
+            lint) tasks=(lintBackendLiveDebug lintTelegramLiveDebug lintTelegramDemoDebug --continue) ;;
             preview)
               case "$PREVIEW_EDITION" in
                 all) variants=(backendLive telegramLive telegramDemo) ;;

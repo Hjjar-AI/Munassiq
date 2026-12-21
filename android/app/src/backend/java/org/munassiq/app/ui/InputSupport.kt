@@ -12,7 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -129,12 +129,12 @@ fun localizedError(context: Context, error: Exception): String {
 
 @Composable
 fun DateTimeEntry(caption: String, value: String, zone: String, onChange: (String) -> Unit) {
-    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val selectedZone = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
     val normalized = normalizedInput(value).replace(' ', 'T')
     val parsed = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
         .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrNull() }
-    val display = parsed?.let { catalogDateTime(it, context.resources.configuration.locales[0]) } ?: value
+    val display = parsed?.let { catalogDateTime(it, locale) } ?: value
     CatalogDateTimeField(caption, value, parsed ?: LocalDateTime.now(selectedZone), display, "2026-12-20 18:30",
         onManual = onChange, onPick = { onChange(it.toString()) })
 }

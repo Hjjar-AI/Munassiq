@@ -17,6 +17,7 @@ import org.json.JSONObject
 @Composable fun ReferencePicker(model: AppViewModel, caption: String, value: String, path: String,
     optional: Boolean = false, onSelect: (String) -> Unit) {
     val context = LocalContext.current
+    val arabic = isArabic()
     val selectedLabels = remember(path) { mutableStateMapOf<String,String>() }
     var query by remember(path) { mutableStateOf("") }
     var entries by remember(path, query) { mutableStateOf(emptyList<JSONObject>()) }
@@ -42,7 +43,7 @@ import org.json.JSONObject
         OutlinedTextField(query, { query = it }, label = { Text(label("search") + ": " + caption) }, modifier = Modifier.fillMaxWidth())
         val choices = entries.map { row ->
             row.optLong("id").toString() to (row.optJSONObject("payload")?.optString("name")
-                ?: row.optString(if (context.resources.configuration.locales[0].language == "ar") "name_ar" else "name_en"))
+                ?: row.optString(if (arabic) "name_ar" else "name_en"))
         }
         SideEffect { choices.forEach{(id,name)->selectedLabels[id]=name} }
         val selected = if(value.isNotBlank() && choices.none{it.first==value})listOf(value to (selectedLabels[value]?:value)) else emptyList()

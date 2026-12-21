@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -33,7 +34,7 @@ internal fun RotaEditor(model: TelegramModel, snapshot: Snapshot, now: Instant, 
     val schedule = draft.rota
     val editors = draft.editors
     val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val today = now.atZone(catalogZone).toLocalDate()
     val first = DayOfWeek.SATURDAY
     var weekday by rememberSaveable { mutableStateOf(first.name) }

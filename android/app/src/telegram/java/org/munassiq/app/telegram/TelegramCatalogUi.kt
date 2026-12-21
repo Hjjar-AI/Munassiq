@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -284,7 +285,6 @@ internal fun ListingDetail(
     onEdit: () -> Unit, onDuplicate: () -> Unit, onRemove: () -> Unit, load: suspend (MapPin) -> ImageBitmap?,
     open: (String) -> Unit, launch: (Intent, Intent?) -> Unit, copy: (String) -> Unit, share: (String) -> Unit
 ) {
-    val context = LocalContext.current
     val saved = listing.id in view.workspace.bookmarks
     val favoriteAction: (@Composable () -> Unit)? = if (listing.kind == ListingKind.EVENT && !unpublished) ({
         ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
@@ -342,7 +342,7 @@ internal fun ListingDetail(
         if (listing.price.isNotBlank()) InfoRow("info", stringResource(R.string.tg_price), technicalText("${listing.price} ${listing.currency}"))
     }
     listing.hours?.let { hours ->
-        val locale = context.resources.configuration.locales[0]
+        val locale = LocalConfiguration.current.locales[0]
         val zone = if (hours.zone == "Asia/Damascus") catalogZone else ZoneId.of(hours.zone)
         val today = now.atZone(zone).dayOfWeek
         val openNow = hours.isOpen(now)
@@ -478,7 +478,7 @@ internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: B
 @Composable
 private fun draftFields(listing: Listing?, categories: List<Category>): Map<Int, String> {
     if (listing == null) return emptyMap()
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val hours = listing.hours?.let { hours ->
         val days = (0L..6L).map(java.time.DayOfWeek.SATURDAY::plus)
         listOf(hours.zone) + days.mapNotNull { day ->
@@ -516,7 +516,7 @@ private fun telegramEventTime(
     start: Instant, end: Instant?, zone: ZoneId, groupedDay: Boolean, dateOnOwnLine: Boolean = true
 ): String {
     val context = LocalContext.current
-    val locale = context.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val use24Hour = android.text.format.DateFormat.is24HourFormat(context)
     val first = start.atZone(zone)
     val last = end?.atZone(zone)
@@ -537,7 +537,7 @@ private fun telegramEventTime(
 
 @Composable
 private fun telegramDay(date: LocalDate): String {
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) {
         DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"),
             locale).withDecimalStyle(DecimalStyle.STANDARD)
@@ -548,7 +548,7 @@ private fun telegramDay(date: LocalDate): String {
 @Composable
 private fun TelegramHijriCaption(date: LocalDate) {
     if (!LocalTelegramHijri.current) return
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val text = remember(date, locale) { catalogHijri(date, locale) }
     if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.labelMedium)
 }

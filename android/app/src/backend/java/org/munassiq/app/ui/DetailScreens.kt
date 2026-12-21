@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -261,7 +262,7 @@ import java.time.ZoneId
 
 @Composable
 private fun eventZoneLabel(id: String): String {
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     return if (id == "Asia/Damascus") stringResource(R.string.map_location_zone)
     else runCatching { ZoneId.of(id).getDisplayName(TextStyle.FULL, locale) }.getOrDefault(technicalText(id))
 }

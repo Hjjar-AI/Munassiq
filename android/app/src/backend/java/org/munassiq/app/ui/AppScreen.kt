@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -348,19 +349,21 @@ fun formatTime(context: Context, value: String): String = runCatching {
 
 @Composable
 internal fun EventHijriCaption(value: String) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     if (context.getSharedPreferences("display", 0).getBoolean("hijri", false)) {
+        val locale = LocalConfiguration.current.locales[0]
         val date = runCatching { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
-        val caption = date?.let { catalogHijri(it, context.resources.configuration.locales[0]) }.orEmpty()
+        val caption = date?.let { catalogHijri(it, locale) }.orEmpty()
         if (caption.isNotBlank()) Text(caption, style = MaterialTheme.typography.labelMedium)
     }
 }
 
 @Composable private fun FollowsScreen(model:AppViewModel,state:UiState,confirm:(String,()->Unit)->Unit){
     val context=LocalContext.current
+    val arabic=isArabic()
     val data=state.data as? JSONObject
     var followed by remember(data){mutableStateOf(emptyList<Triple<String,Long,String>>())}
-    LaunchedEffect(data){
+    LaunchedEffect(data,arabic){
         val result=mutableListOf<Triple<String,Long,String>>()
         val categories=runCatching{rows(model.lookup("categories/"))}.getOrDefault(emptyList())
         for(kind in listOf("organizer","category")){
@@ -368,7 +371,7 @@ internal fun EventHijriCaption(value: String) {
             for(index in 0 until ids.length()){
                 val id=ids.optLong(index)
                 val name=if(kind=="organizer")runCatching{(model.lookup("organizers/$id/") as JSONObject).optString("name")}.getOrDefault(context.getString(org.munassiq.app.R.string.organizer))
-                    else categories.firstOrNull{it.optLong("id")==id}?.optString(if(context.resources.configuration.locales[0].language=="ar")"name_ar"else"name_en")?:context.getString(org.munassiq.app.R.string.categories)
+                    else categories.firstOrNull{it.optLong("id")==id}?.optString(if(arabic)"name_ar"else"name_en")?:context.getString(org.munassiq.app.R.string.categories)
                 result+=Triple(kind,id,name)
             }
         }

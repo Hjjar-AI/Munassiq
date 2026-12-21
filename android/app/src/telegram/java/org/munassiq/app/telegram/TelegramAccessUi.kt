@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
@@ -188,7 +189,7 @@ internal fun TelegramAccess(
     ask: (TelegramPrompt) -> Unit, copy: (String) -> Unit, open: (String) -> Unit, launch: (Intent) -> Unit
 ) {
     val context = LocalContext.current
-    val language = context.resources.configuration.locales[0].language
+    val language = LocalConfiguration.current.locales[0].language
     val workspace = view.workspace
     val current = workspace.published
     val actor = workspace.connection?.actor
@@ -567,7 +568,7 @@ internal fun WeeklySchedule(snapshot: Snapshot) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.tg_weekly)) }
     if (!expanded) return
-    val locale = LocalContext.current.resources.configuration.locales[0]
+    val locale = LocalConfiguration.current.locales[0]
     val start = DayOfWeek.SATURDAY
     for (day in (0L..6L).map(start::plus)) {
         SectionHeader(day.getDisplayName(java.time.format.TextStyle.FULL, locale))

@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -40,10 +41,12 @@ fun Selection(caption: String, value: String, choices: List<Pair<String, String>
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun FormsScreen(model: AppViewModel,spec: FormSpec,done:()->Unit) {
     val context=LocalContext.current
+    val language=LocalConfiguration.current.locales[0].language
+    val arabic=language=="ar"
     val scope=rememberCoroutineScope()
     val values=remember(spec){mutableStateMapOf<String,String>().apply{
         spec.fields.forEach{field->put(field.key,if(spec.initial.has(field.key)&&!spec.initial.isNull(field.key))spec.initial.opt(field.key)?.toString().orEmpty() else when(field.key){
-            "time_zone"->ZoneId.systemDefault().id; "duration_minutes"->"60";"seat_limit"->"20";"occurrence_count"->"1";"cancellation_cutoff_minutes"->"60";"language"->context.resources.configuration.locales[0].language
+            "time_zone"->ZoneId.systemDefault().id; "duration_minutes"->"60";"seat_limit"->"20";"occurrence_count"->"1";"cancellation_cutoff_minutes"->"60";"language"->language
             else->if(field.type=="choice")field.choices.firstOrNull().orEmpty() else ""
         })}
     }}
@@ -55,12 +58,12 @@ fun Selection(caption: String, value: String, choices: List<Pair<String, String>
     var duplicateConfirm by remember{mutableStateOf(false)}
     var showDuplicate by remember{mutableStateOf(false)}
     val choices=remember(spec){mutableStateMapOf<String,List<Pair<String,String>>>()}
-    LaunchedEffect(spec){
+    LaunchedEffect(spec,language){
         try {
             if(spec.title=="signup")policy=model.lookup("policies/current/") as JSONObject
             for(field in spec.fields.filter{it.type in listOf("countries","categories","currencies")}){
                 val result=model.lookup(field.type+"/")
-                choices[field.key]=rows(result).map{row-> row.getLong("id").toString() to (row.optJSONObject("payload")?.optString("name") ?: row.optString(if(context.resources.configuration.locales[0].language=="ar")"name_ar" else "name_en"))}
+                choices[field.key]=rows(result).map{row-> row.getLong("id").toString() to (row.optJSONObject("payload")?.optString("name") ?: row.optString(if(arabic)"name_ar" else "name_en"))}
             }
         }catch(exception:Exception){error=localizedError(context,exception)}
     }
@@ -90,7 +93,7 @@ fun Selection(caption: String, value: String, choices: List<Pair<String, String>
     val missing=label("check_required")
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=CatalogGutter,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
-            policy?.let{row->CatalogCard{Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"terms_ar" else "terms_en"),style=MaterialTheme.typography.bodyMedium);Text(row.optString(if(context.resources.configuration.locales[0].language=="ar")"privacy_ar" else "privacy_en"),style=MaterialTheme.typography.bodyMedium)}}
+            policy?.let{row->CatalogCard{Text(row.optString(if(arabic)"terms_ar" else "terms_en"),style=MaterialTheme.typography.bodyMedium);Text(row.optString(if(arabic)"privacy_ar" else "privacy_en"),style=MaterialTheme.typography.bodyMedium)}}
             for(field in spec.fields){
                 val caption=label(field.key)+if(field.optional)" · $optionalText" else ""
                 when(field.type){
