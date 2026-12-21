@@ -447,6 +447,7 @@ private fun AlertPreferences(
 ) {
     val context = LocalContext.current
     val stored = remember(snapshot.project, version) { prefs.alertHours(snapshot.project) to prefs.alertCategories(snapshot.project) }
+    val favoriteReminder = remember(snapshot.project, version) { prefs.favoriteReminder(snapshot.project) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { changed() }
     var testResult by rememberSaveable { mutableStateOf<Int?>(null) }
     fun sendTest() {
@@ -455,6 +456,16 @@ private fun AlertPreferences(
     }
     val testPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) sendTest() else testResult = R.string.tg_test_notification_blocked
+    }
+    GroupCard(stringResource(R.string.tg_reminders_section)) {
+        GroupCardBody {
+            Text(stringResource(R.string.tg_favorite_reminder_hint), style = MaterialTheme.typography.bodySmall)
+            TelegramReminderChoice(stringResource(R.string.tg_favorite_reminder), favoriteReminder) { minutes ->
+                prefs.setFavoriteReminder(snapshot.project, minutes)
+                changed()
+                if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
     GroupCard(stringResource(R.string.tg_new_events)) {
         GroupCardBody {
@@ -527,6 +538,18 @@ private fun CategorySettings(snapshot: Snapshot, canWrite: Boolean, ask: (Telegr
             save(proposal); name = ""; edited = null
         })
     }) { Text(stringResource(R.string.tg_publish_category)) }
+}
+
+@Composable
+internal fun TelegramReminderChoice(caption: String, minutes: Int?, select: (Int?) -> Unit) {
+    val choices = listOf("0" to stringResource(R.string.tg_disabled)) + telegramReminderOffsets.map { offset ->
+        offset.toString() to when (offset) {
+            60 -> stringResource(R.string.tg_one_hour_before)
+            1440 -> stringResource(R.string.tg_one_day_before)
+            else -> pluralStringResource(R.plurals.tg_reminder_minutes, offset, offset)
+        }
+    }
+    TelegramChoice(caption, choices, (minutes ?: 0).toString()) { select(it.toInt().takeIf { offset -> offset != 0 }) }
 }
 
 @Composable

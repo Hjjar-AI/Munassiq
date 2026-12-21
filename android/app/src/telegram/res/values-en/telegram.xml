@@ -170,6 +170,8 @@
     <string name="tg_ends">Ends</string>
     <string name="tg_event_details">Event details</string>
     <string name="tg_event_reminder">Event reminder</string>
+    <string name="tg_favorite_reminder">Default reminder for favorites</string>
+    <string name="tg_favorite_reminder_hint">Applies when you save an upcoming event with enough time before it starts. Existing reminders keep their settings.</string>
     <string name="tg_time_range">%1$s – %2$s</string>
     <string name="tg_demo_clock_value">Demo date and time: %1$s</string>
     <string name="tg_send_test_notification">Send test notification</string>

@@ -3,6 +3,7 @@ package org.munassiq.app.telegram
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.view.View
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
@@ -166,6 +167,20 @@ class DemoDeviceTest {
     fun savedListingOpensFromYouAndCanBeRemoved() {
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
+        if (Build.VERSION.SDK_INT >= 33) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(
+                instrumentation.targetContext.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        app.onNodeWithText(string(R.string.you_tab)).performClick()
+        app.onNodeWithText(string(R.string.settings)).performClick()
+        app.onNodeWithText(string(R.string.tg_settings_notifications)).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.tg_favorite_reminder)).performScrollTo().performClick()
+        val oneHour = string(R.string.tg_one_hour_before)
+        app.onNodeWithText(oneHour).performClick()
+        back()
+        back()
+        app.onNodeWithText(string(R.string.events)).performClick()
         app.onNode(catalog).performScrollToNode(hasText(title))
         val bookmark = string(R.string.tg_bookmark)
         val remove = string(R.string.tg_remove_bookmark)
@@ -179,6 +194,8 @@ class DemoDeviceTest {
         app.onNodeWithText("5 يناير 2026", substring = true).performScrollTo()
             .assertIsDisplayed().assertTextContains("إلى", substring = true)
         app.onNodeWithText(title).performScrollTo().performClick()
+        app.onNode(hasText(string(R.string.tg_event_reminder)) and hasText(oneHour))
+            .performScrollTo().assertIsDisplayed()
         app.onNodeWithContentDescription(remove).assertIsOn().performClick()
         app.waitUntil(10_000) {
             app.onAllNodes(hasContentDescription(bookmark)).fetchSemanticsNodes().isNotEmpty()

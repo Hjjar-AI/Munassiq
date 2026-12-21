@@ -8,6 +8,8 @@ import java.time.DayOfWeek
 import java.text.Normalizer
 import java.util.Locale
 
+internal val telegramReminderOffsets = listOf(15, 30, 60, 1440)
+
 internal class TelegramPreferences(context: Context) {
     private val values = context.getSharedPreferences("telegram-reader", Context.MODE_PRIVATE)
     var archiveDelay: Int
@@ -37,7 +39,7 @@ internal class TelegramPreferences(context: Context) {
         values.getStringSet("reminders:$project", emptySet()).orEmpty().mapNotNull { item ->
             val id = item.substringBeforeLast(':')
             val offset = item.substringAfterLast(':').toIntOrNull()
-            if (offset in setOf(15, 30, 60, 1440)) id to requireNotNull(offset) else null
+            if (offset in telegramReminderOffsets) id to requireNotNull(offset) else null
         }.toMap()
 
     fun reminder(project: String, id: String, minutes: Int?) {
@@ -46,10 +48,26 @@ internal class TelegramPreferences(context: Context) {
         values.edit().putStringSet("reminders:$project", intents.map { (key, value) -> "$key:$value" }.toSet()).apply()
     }
 
+    fun favoriteReminder(project: String): Int? =
+        values.getInt("favorite-reminder:$project", 0).takeIf { it in telegramReminderOffsets }
+
+    fun setFavoriteReminder(project: String, minutes: Int?) {
+        require(minutes == null || minutes in telegramReminderOffsets)
+        values.edit().putInt("favorite-reminder:$project", minutes ?: 0).apply()
+    }
+
+    fun applyFavoriteReminder(project: String, listing: Listing, now: Instant) {
+        if (listing.kind != ListingKind.EVENT) return
+        val minutes = favoriteReminder(project) ?: return
+        val start = listing.start ?: return
+        if (!start.isAfter(now.plusSeconds(minutes * 60L)) || listing.id in reminders(project)) return
+        reminder(project, listing.id, minutes)
+    }
+
     fun clearCatalogPreferences() {
         val edit = values.edit()
         values.all.keys.filter { it.startsWith("alerts:") || it.startsWith("alert-categories:") ||
-            it.startsWith("reminders:") }.forEach(edit::remove)
+            it.startsWith("reminders:") || it.startsWith("favorite-reminder:") }.forEach(edit::remove)
         edit.apply()
     }
 }

@@ -171,6 +171,17 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         view.value = view.value.copy(error = null)
     }
 
+    internal fun toggleBookmark(id: String) = execute {
+        session.bookmark(id)
+        val workspace = session.state
+        val project = workspace.connection?.project
+        if (project != null && id in workspace.bookmarks) {
+            workspace.published?.listings?.firstOrNull { it.id == id }?.let { listing ->
+                TelegramPreferences(getApplication<Application>()).applyFavoriteReminder(project, listing, session.now())
+            }
+        }
+    }
+
     internal fun preferencesChanged() {
         if (!::mode.isInitialized) return
         viewModelScope.launch {

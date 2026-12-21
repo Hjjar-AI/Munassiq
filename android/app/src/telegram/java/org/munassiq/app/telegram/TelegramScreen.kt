@@ -266,7 +266,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                     preferences.archiveDelay, preferences.archiveVisible, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
                                     preferenceVersion = preferenceVersion, onRefresh = { model.refresh() },
                                     onDetails = { selection = it; push(TelegramPage.DETAILS) },
-                                    onBookmark = { id -> model.execute { session.bookmark(id) } },
+                                    onBookmark = model::toggleBookmark,
                                     onReview = { push(TelegramPage.REVIEW) },
                                     onVerify = { model.execute { session.releaseAttempt() } }, onAbandon = {
                                         ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
@@ -300,7 +300,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                         entry.hours?.isOpen(tick) == true, entry.id in workspace.bookmarks, false,
                                         bookmarkEnabled = !view.busy,
                                         onBookmark = if (entry.kind != ListingKind.EVENT) null else ({
-                                            model.execute { session.bookmark(entry.id) }
+                                            model.toggleBookmark(entry.id)
                                         })) {
                                         selection = entry.id
                                         push(TelegramPage.DETAILS)
@@ -335,7 +335,7 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                 ListingDetail(listing, current?.categories.orEmpty(), view, tick,
                                     unpublished = draft?.changes?.containsKey(listing.id) == true,
                                     canEdit = allowDraft, preferences = preferences, preferenceVersion = preferenceVersion,
-                                    onPreference = ::changePreference, onBookmark = { model.execute { session.bookmark(listing.id) } },
+                                    onPreference = ::changePreference, onBookmark = { model.toggleBookmark(listing.id) },
                                     onEdit = { startEdit(listing, false) }, onDuplicate = { startEdit(listing, true) },
                                     onRemove = { ask(R.string.tg_remove_question, R.string.tg_remove, true) {
                                         model.execute(after = ::home) { session.edit(listing.id, null) }

@@ -300,16 +300,7 @@ internal fun ListingDetail(
         if (view.demo) Text(stringResource(R.string.tg_demo_reminder_hint), style = MaterialTheme.typography.bodySmall)
         val offset = remember(preferenceVersion, project, listing.id) { preferences.reminders(project)[listing.id] }
         val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onPreference() }
-        TelegramChoice(stringResource(R.string.tg_event_reminder), listOf("0" to stringResource(R.string.tg_disabled)) +
-            listOf(15, 30, 60, 1440).map {
-                it.toString() to when (it) {
-                    60 -> stringResource(R.string.tg_one_hour_before)
-                    1440 -> stringResource(R.string.tg_one_day_before)
-                    else -> pluralStringResource(R.plurals.tg_reminder_minutes, it, it)
-                }
-            },
-            (offset ?: 0).toString()) { key ->
-            val minutes = key.toInt().takeIf { it != 0 }
+        TelegramReminderChoice(stringResource(R.string.tg_event_reminder), offset) { minutes ->
             preferences.reminder(project, listing.id, minutes)
             onPreference()
             if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
