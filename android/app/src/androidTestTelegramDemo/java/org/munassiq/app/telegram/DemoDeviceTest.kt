@@ -34,6 +34,7 @@ import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -174,21 +175,23 @@ class DemoDeviceTest {
         val arabicTitle = telegramListingTitle(string(R.string.demo_ethics_title))
         val englishTitle = telegramListingTitle(string(R.string.demo_long_workshop))
         for ((query, title) in listOf("٧.٢.١" to arabicTitle, "8.3.2" to englishTitle)) {
-            list.performScrollToNode(hasSetTextAction())
+            list.performScrollToIndex(0)
             search.performTextReplacement(query)
             search.performImeAction()
             list.performScrollToNode(hasText(title))
             app.onNodeWithText(title).assertIsDisplayed()
         }
 
-        list.performScrollToNode(hasSetTextAction())
+        list.performScrollToIndex(0)
         search.performTextReplacement("no matching lecture 8872")
         search.performImeAction()
         val empty = string(R.string.tg_empty_list_hint)
         list.performScrollToNode(hasText(empty))
         app.onNodeWithText(empty).assertIsDisplayed()
-        list.performScrollToNode(hasSetTextAction())
-        app.onNodeWithContentDescription(string(R.string.clear_search)).performClick()
+        list.performScrollToIndex(0)
+        val clear = app.onNodeWithContentDescription(string(R.string.clear_search))
+        clear.assertIsDisplayed().performClick()
+        clear.assertDoesNotExist()
         val firstTitle = string(R.string.demo_workshop_title)
         list.performScrollToNode(hasText(firstTitle))
         app.onNodeWithText(firstTitle).assertIsDisplayed()
@@ -207,8 +210,9 @@ class DemoDeviceTest {
         list.performScrollToNode(hasText(upcoming))
         app.onNodeWithText(past).assertDoesNotExist()
 
-        list.performScrollToNode(hasText(filters))
-        app.onNodeWithText(filters).performClick()
+        list.performScrollToIndex(0)
+        app.onNodeWithText(filters).assertIsDisplayed().performClick()
+        app.awaitText(archive)
         app.onNodeWithText(archive).assertIsOff().performClick()
         app.onNodeWithText(close).performClick()
         list.performScrollToNode(hasText(past))
@@ -216,8 +220,9 @@ class DemoDeviceTest {
         app.onNodeWithText(upcoming).assertDoesNotExist()
 
         val activeFilters = app.activity.getString(R.string.tg_filters_count, 1)
-        list.performScrollToNode(hasText(activeFilters))
-        app.onNodeWithText(activeFilters).performClick()
+        list.performScrollToIndex(0)
+        app.onNodeWithText(activeFilters).assertIsDisplayed().performClick()
+        app.awaitText(archive)
         app.onNodeWithText(archive).assertIsOn().performClick()
         app.onNodeWithText(close).performClick()
         list.performScrollToNode(hasText(upcoming))

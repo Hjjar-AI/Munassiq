@@ -79,7 +79,8 @@ of guest RAM. If one API fails, the workflow still attempts the other and record
 their evidence separately. Android workflows restore Gradle state saved by a successful
 default-branch Android review. Emulator images have separate cache entries by API
 and only successful default-branch runs save them. Hosted Gradle invocations retry
-once with refreshed dependencies if plugin resolution fails before any tasks start.
+temporary dependency download failures once using the existing cache. A plugin
+resolution failure before tasks start can trigger one retry with refreshed dependencies.
 Job summaries report the commit, Gradle duration and task-cache
 hits, and emulator pass counts and image cache results. CI artifacts expire after
 one day. Download any evidence you need to keep while it is available.

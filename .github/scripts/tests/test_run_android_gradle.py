@@ -22,11 +22,12 @@ class RunAndroidGradleTest(unittest.TestCase):
             gradle = root / 'android/gradlew'
             gradle.write_text(
                 '#!/usr/bin/env bash\n'
-                'echo "$*" >> invocations\n'
-                'if [[ "$*" == *--refresh-dependencies* ]]; then\n'
+                'if [[ -f invocations ]]; then\n'
+                '  echo "$*" >> invocations\n'
                 '  echo "second attempt"\n'
                 '  exit "$RETRY_STATUS"\n'
                 'fi\n'
+                'echo "$*" >> invocations\n'
                 'printf "%s\n" "$FIRST_OUTPUT"\n'
                 'exit 1\n'
             )
@@ -46,11 +47,28 @@ class RunAndroidGradleTest(unittest.TestCase):
         self.assertIn('--refresh-dependencies', invocations[1])
         self.assertIn('exited with status 0', summary)
 
-    def test_does_not_retry_errors_after_tasks_start(self):
+    def test_retries_a_rate_limited_artifact_download_after_tasks_start(self):
+        output = (" > Task :app:generateBackendLiveDebugLintReportModel FAILED\n"
+                  "   > Could not GET 'https://repo.maven.apache.org/example.jar'. "
+                  "Received status code 429 from server: Too Many Requests")
+        result, invocations, summary = self.run_wrapper(output)
+        self.assertEqual(0, result.returncode)
+        self.assertEqual(2, len(invocations))
+        self.assertEqual(invocations[0], invocations[1])
+        self.assertIn('exited with status 0', summary)
+
+    def test_does_not_retry_a_test_failure_reporting_an_http_status(self):
         result, invocations, summary = self.run_wrapper('> Task :app:test FAILED\nReceived status code 503')
         self.assertEqual(1, result.returncode)
         self.assertEqual(1, len(invocations))
         self.assertIn('exited with status 1', summary)
+
+    def test_does_not_retry_a_missing_artifact(self):
+        output = ("   > Could not GET 'https://repo.maven.apache.org/example.jar'. "
+                  "Received status code 404 from server: Not Found")
+        result, invocations, _ = self.run_wrapper(output)
+        self.assertEqual(1, result.returncode)
+        self.assertEqual(1, len(invocations))
 
     def test_reports_unsuccessful_retry(self):
         result, invocations, summary = self.run_wrapper('Received status code 429', retry_status=2)

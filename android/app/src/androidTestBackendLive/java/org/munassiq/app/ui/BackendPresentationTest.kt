@@ -5,6 +5,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -189,7 +191,8 @@ class BackendPresentationTest {
     fun applyingSearchKeepsArabicAndQueryPunctuationTogetherAndBackRestoresBrowse() {
         openBrowse()
         val query = "علم النفس + CBT & النوم"
-        val list = app.onNode(hasScrollToIndexAction())
+        val verticalScroll = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        val list = app.onNode(hasScrollToIndexAction() and verticalScroll)
         list.performScrollToNode(hasSetTextAction())
         app.onNode(hasSetTextAction()).performTextReplacement(query)
         val apply = string(R.string.apply_filters)
