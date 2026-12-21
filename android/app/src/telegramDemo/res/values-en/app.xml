@@ -18,13 +18,9 @@
     <string name="demo_interview_description">A practical workshop for trainees. Pairs will practise opening an interview, checking consent, and summarising what they heard using scripted role-play. No actual patient records are used.</string>
     <string name="demo_adhd_description">A fictional case anchors a seminar for psychiatry trainees on gathering developmental history and organising information from different sources. The final segment is reserved for questions about the assessment process.</string>
     <string name="demo_trauma_description">A clinical psychology lecture on language, privacy, and pacing in difficult conversations. Discussion uses fictional examples and focuses on how participants can structure an interview respectfully.</string>
-    <string name="demo_ethics_title">Consent and Confidentiality in Mental Health</string>
     <string name="demo_ethics_description">A case-based seminar for trainees on explaining confidentiality and discussing consent. The interactive portion compares sample documentation and invites participants to reflect on the questions it leaves open.</string>
-    <string name="demo_older_title">Mental Health Assessment in Older Adults</string>
     <string name="demo_older_description">A psychiatry lecture for residents reviewing how a multidisciplinary team gathers and presents information about mood, memory concerns, and daily functioning. The discussion is based on a fictional referral.</string>
-    <string name="demo_research_title">Reading Research in Clinical Psychology</string>
     <string name="demo_research_description">Bring the sample paper from the handout link. The group will identify its research question, study design, and limitations, then write a short summary for a clinical journal club.</string>
-    <string name="demo_long_workshop">Clinical Psychology Lab · An extended workshop on case formulation and supervised feedback</string>
     <string name="demo_long_workshop_description">A three-hour online workshop for postgraduate trainees. Small groups organise material from a fictional intake, prepare a shared formulation, and present their reasoning to a supervisor. Includes a break, discussion time, and a sample worksheet.</string>
     <string name="demo_previous_workshop">Archived lecture: Topics in Mood Disorders</string>
     <string name="demo_previous_workshop_description">An earlier psychiatry teaching session with a fictional case presentation and a moderated discussion for residents.</string>

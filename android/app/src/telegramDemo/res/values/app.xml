@@ -23,13 +23,13 @@
     <string name="demo_adhd_description">تستند الندوة إلى حالة افتراضية لمناقشة جمع التاريخ النمائي وتنظيم المعلومات من مصادر مختلفة. تستهدف المتدرّبين في الطب النفسي وتُخصّص فقرتها الأخيرة للأسئلة حول عملية التقييم.</string>
     <string name="demo_trauma_title" translatable="false">6.2.2 Trauma-Informed Communication</string>
     <string name="demo_trauma_description">محاضرة في علم النفس السريري عن اختيار اللغة والخصوصية وإيقاع المحادثات الصعبة. يعتمد النقاش على أمثلة افتراضية ويركّز على بناء مقابلة تحترم الشخص وتجربته.</string>
-    <string name="demo_ethics_title">الموافقة والسرية في خدمات الصحة النفسية</string>
+    <string name="demo_ethics_title" translatable="false">الموافقة والسرية 7.2.1 في خدمات الصحة النفسية</string>
     <string name="demo_ethics_description">ندوة مبنية على حالات تدريبية حول شرح السرية ومناقشة الموافقة. تقارن الفقرة التفاعلية نماذج توثيق وتدعو المشاركين إلى التفكير في الأسئلة التي تظل مفتوحة.</string>
-    <string name="demo_older_title">تقييم الصحة النفسية لدى كبار السن</string>
+    <string name="demo_older_title" translatable="false">Mental Health Assessment 7.2.2 in Older Adults</string>
     <string name="demo_older_description">محاضرة في الطب النفسي للمقيمين، تتناول كيفية جمع الفريق متعدد الاختصاصات معلومات عن المزاج وشكاوى الذاكرة والأداء اليومي وعرضها. يعتمد النقاش على إحالة افتراضية.</string>
-    <string name="demo_research_title">قراءة الأبحاث في علم النفس السريري</string>
+    <string name="demo_research_title" translatable="false">قراءة الأبحاث في علم النفس السريري 8.3.1</string>
     <string name="demo_research_description">أحضر نموذج المقالة من رابط الملف. سيحدّد المشاركون سؤال البحث وتصميم الدراسة وحدودها، ثم يكتبون ملخّصاً قصيراً لحلقة نقاش بحثية سريرية.</string>
-    <string name="demo_long_workshop">مختبر علم النفس السريري · ورشة موسّعة في صياغة الحالة والتغذية الراجعة تحت الإشراف</string>
+    <string name="demo_long_workshop" translatable="false">Clinical Psychology Lab · Case Formulation and Supervised Feedback 8.3.2</string>
     <string name="demo_long_workshop_description">ورشة عبر الإنترنت مدّتها ثلاث ساعات لطلاب الدراسات العليا والمتدرّبين. تنظّم المجموعات معلومات مأخوذة من مقابلة أولية افتراضية، وتصوغ الحالة معاً، ثم تعرض طريقة تفكيرها على مشرف. تشمل استراحة ووقتاً للنقاش ونموذج ورقة عمل.</string>
     <string name="demo_previous_workshop">محاضرة مؤرشفة: موضوعات في اضطرابات المزاج</string>
     <string name="demo_previous_workshop_description">جلسة تعليمية سابقة في الطب النفسي للمقيمين، تضمّ عرض حالة افتراضية ونقاشاً بإدارة المحاضر.</string>

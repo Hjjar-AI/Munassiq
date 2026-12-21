@@ -10,12 +10,10 @@ import java.util.Locale
 
 private val time24 = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 private val time12 = DateTimeFormatter.ofPattern("h:mm", Locale.ROOT)
-private val numberedTitle = Regex("""^\p{Nd}+(?:\.\p{Nd}+)+(?=\s|$)""")
+private val lectureNumber = Regex("""(?<![\p{L}\p{N}_.])\p{Nd}+(?:\.\p{Nd}+)+(?![\p{L}\p{N}_]|\.\p{Nd})""")
 
-internal fun telegramListingTitle(title: String): String {
-    val prefix = numberedTitle.find(title)?.value ?: return title
-    return technicalText(prefix) + title.substring(prefix.length)
-}
+internal fun telegramListingTitle(title: String): String =
+    lectureNumber.replace(title) { technicalText(it.value) }
 
 internal fun telegramCalendarDate(date: LocalDate, locale: Locale): String {
     val pattern = if (locale.language == "ar") DateTimeFormatter.ofPattern("d MMMM uuuu", locale)

@@ -120,10 +120,17 @@ class CatalogPresentationTest {
     }
 
     @Test
-    fun dottedLectureNumbersStayLeftToRightInEitherLanguage() {
-        assertEquals("\u20665.1.4\u2069 النوم والصحة النفسية", telegramListingTitle("5.1.4 النوم والصحة النفسية"))
-        assertEquals("\u20665.1.5\u2069 Clinical interviews", telegramListingTitle("5.1.5 Clinical interviews"))
-        assertEquals("Clinical interviews 5.1.5", telegramListingTitle("Clinical interviews 5.1.5"))
+    fun dottedLectureNumbersStayLeftToRightInEveryTitlePosition() {
+        val titles = listOf(
+            "5.1.4 النوم والصحة النفسية", "5.1.4 Clinical interviews",
+            "الموافقة (5.1.4) والسرية", "Mental Health Assessment (5.1.4) in Older Adults",
+            "قراءة الأبحاث 5.1.4", "Clinical interviews 5.1.4"
+        )
+        for (title in titles) {
+            assertEquals(title.replace("5.1.4", "\u20665.1.4\u2069"), telegramListingTitle(title))
+        }
+        assertEquals("\u20665.1.4\u2069 and \u20665.1.5\u2069", telegramListingTitle("5.1.4 and 5.1.5"))
+        assertEquals("Workshop A5.1.4", telegramListingTitle("Workshop A5.1.4"))
     }
 
     @Test
