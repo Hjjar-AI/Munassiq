@@ -16,13 +16,14 @@ import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -90,9 +91,9 @@ internal data class TelegramView(
 
 class TelegramModel(app: Application) : AndroidViewModel(app) {
     private lateinit var mode: TelegramMode
-    private val view = mutableStateOf(TelegramView())
+    private val view = MutableStateFlow(TelegramView())
     private val initialLoad = CompletableDeferred<Unit>()
-    internal val state: State<TelegramView> get() = view
+    internal val state = view.asStateFlow()
     internal suspend fun awaitInitialLoad() = initialLoad.await()
     internal fun now() = if (::mode.isInitialized) mode.session.now() else Instant.now()
     internal fun trustedTime() = if (::mode.isInitialized) mode.trustedTime() else null

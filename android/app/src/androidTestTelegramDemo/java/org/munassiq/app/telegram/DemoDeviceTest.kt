@@ -235,9 +235,15 @@ class DemoDeviceTest {
     @Test
     fun readerInviteEnablesBrowsingAndFavoritesWithoutShowingEditorControls() {
         waitForCatalog()
+        val activity = app.activity
+        val model = app.runOnUiThread { ViewModelProvider(activity)[TelegramModel::class.java] }
         app.onNodeWithText(string(R.string.tg_demo_badge)).performClick()
         val enroll = app.onNode(hasText(string(R.string.tg_demo_enroll)) and hasClickAction())
         enroll.performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        app.waitUntil(10_000) {
+            val view = model.state.value
+            !view.busy && view.workspace.connection == null
+        }
         waitForDemoNode("welcome screen", hasText(string(R.string.tg_welcome_title)))
         app.onNodeWithText(string(R.string.tg_demo_controls)).assertDoesNotExist()
         val invite = string(R.string.tg_demo_join_reader)

@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.munassiq.app.R
@@ -49,7 +50,7 @@ internal data class TelegramPrompt(val text: String, val action: String, val des
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
-    val view = model.state.value
+    val view = model.state.collectAsStateWithLifecycle().value
     val workspace = view.workspace
     val current = workspace.published
     val actor = workspace.connection?.actor
