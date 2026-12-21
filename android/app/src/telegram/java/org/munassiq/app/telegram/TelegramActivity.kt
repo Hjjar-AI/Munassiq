@@ -53,7 +53,9 @@ class TelegramActivity : ComponentActivity() {
             telegramModel.awaitInitialLoad()
             startup?.awaitAnimation()
             setContent {
-                TelegramScreen(telegramModel) { language ->
+                TelegramScreen(telegramModel, onDemoWorkspaceChanged = {
+                    if (!isFinishing && !isDestroyed) recreate()
+                }) { language ->
                     getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
                     recreate()
                 }
@@ -227,7 +229,10 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    internal fun openInvite(uri: Uri, password: String) = execute(after = { inviteUri = null }) {
+    internal fun openInvite(uri: Uri, password: String, after: () -> Unit = {}) = execute(after = {
+        inviteUri = null
+        after()
+    }) {
         documentOperation { importInvite(readDocument(uri, if (demo) workspaceLimit else 32 * 1024), password) }
     }
 

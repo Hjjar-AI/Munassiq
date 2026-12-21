@@ -49,7 +49,9 @@ internal data class TelegramPrompt(val text: String, val action: String, val des
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> Unit) {
+internal fun TelegramScreen(
+    model: TelegramModel, onDemoWorkspaceChanged: () -> Unit, onLanguageChange: (String) -> Unit
+) {
     val view = model.state.collectAsStateWithLifecycle().value
     val workspace = view.workspace
     val current = workspace.published
@@ -262,7 +264,8 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                 !view.ready && view.busy -> TelegramPane { repeat(3) { SkeletonCard() } }
                                 !view.ready -> TelegramPane { EmptyState("alert", stringResource(R.string.tg_storage)) }
                                 workspace.connection == null && !pending -> TelegramPane {
-                                    TelegramEnrollment(model, view, onCreate = { push(TelegramPage.CREATE) })
+                                    TelegramEnrollment(model, view, onCreate = { push(TelegramPage.CREATE) },
+                                        onDemoJoined = onDemoWorkspaceChanged)
                                 }
                                 else -> catalogState.SaveableStateProvider(selectedKind.name) { TelegramCatalogList(view, selectedKind, turn, tick, trusted != null, draft,
                                     preferences.archiveDelay, preferences.archiveVisible, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
@@ -380,8 +383,10 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                             }
                             TelegramPage.DEMO -> TelegramPane {
                                 TelegramDemoPanel(model, view, onEnrollment = {
-                                    home()
-                                    model.execute { demoEnrollment() }
+                                    model.execute(after = {
+                                        home()
+                                        onDemoWorkspaceChanged()
+                                    }) { demoEnrollment() }
                                 }, feedback = ::feedback)
                             }
                         }

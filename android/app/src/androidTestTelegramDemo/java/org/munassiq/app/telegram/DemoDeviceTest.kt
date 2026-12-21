@@ -249,6 +249,10 @@ class DemoDeviceTest {
         val invite = string(R.string.tg_demo_join_reader)
         waitForDemoNode("reader invitation", hasText(invite))
         app.onNodeWithText(invite).performScrollTo().performClick()
+        app.waitUntil(10_000) {
+            val view = model.state.value
+            !view.busy && view.workspace.connection?.let { it.actor == null } == true
+        }
         waitForCatalog()
 
         val title = string(R.string.demo_workshop_title)

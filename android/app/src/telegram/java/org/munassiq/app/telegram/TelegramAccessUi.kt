@@ -69,7 +69,9 @@ private fun SecretField(caption: String, value: String, change: (String) -> Unit
 }
 
 @Composable
-internal fun TelegramEnrollment(model: TelegramModel, view: TelegramView, onCreate: () -> Unit) {
+internal fun TelegramEnrollment(
+    model: TelegramModel, view: TelegramView, onCreate: () -> Unit, onDemoJoined: () -> Unit
+) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         model.invitePassword = ""
         model.inviteUri = it
@@ -83,14 +85,16 @@ internal fun TelegramEnrollment(model: TelegramModel, view: TelegramView, onCrea
     }
     if (view.demo) {
         for (admin in listOf(false, true)) OutlinedButton(enabled = !view.busy, onClick = {
-            model.execute { importInvite(sampleInvite(admin), "") }
+            model.execute(after = onDemoJoined) { importInvite(sampleInvite(admin), "") }
         }) { Text(stringResource(if (admin) R.string.tg_demo_join_admin else R.string.tg_demo_join_reader)) }
-        OutlinedButton(enabled = !view.busy, onClick = { model.execute { create("", "") } }) { Text(stringResource(R.string.tg_create)) }
+        OutlinedButton(enabled = !view.busy, onClick = { model.execute(after = onDemoJoined) { create("", "") } }) {
+            Text(stringResource(R.string.tg_create))
+        }
         Button(enabled = !view.busy, onClick = { picker.launch(inviteTypes) }) {
             Text(stringResource(R.string.tg_demo_open_file))
         }
         model.inviteUri?.let { uri ->
-            Button(enabled = !view.busy, onClick = { model.openInvite(uri, "") }) {
+            Button(enabled = !view.busy, onClick = { model.openInvite(uri, "", after = onDemoJoined) }) {
                 Text(stringResource(R.string.tg_demo_open_selected))
             }
             TextButton(onClick = { model.inviteUri = null }) { Text(stringResource(R.string.tg_cancel)) }
