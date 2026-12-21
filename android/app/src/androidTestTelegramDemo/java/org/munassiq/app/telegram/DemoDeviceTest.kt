@@ -238,6 +238,8 @@ class DemoDeviceTest {
         app.onNodeWithText(string(R.string.tg_demo_badge)).performClick()
         val enroll = app.onNode(hasText(string(R.string.tg_demo_enroll)) and hasClickAction())
         enroll.performScrollTo().assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+        waitForDemoNode("welcome screen", hasText(string(R.string.tg_welcome_title)))
+        app.onNodeWithText(string(R.string.tg_demo_controls)).assertDoesNotExist()
         val invite = string(R.string.tg_demo_join_reader)
         waitForDemoNode("reader invitation", hasText(invite))
         app.onNodeWithText(invite).performScrollTo().performClick()
@@ -390,7 +392,7 @@ class DemoDeviceTest {
         } catch (timeout: ComposeTimeoutException) {
             val activity = app.activity
             val state = app.runOnUiThread { ViewModelProvider(activity)[TelegramModel::class.java].state.value }
-            val status = "ready=${state.ready}, published=${state.workspace.published != null}, " +
+            val status = "ready=${state.ready}, busy=${state.busy}, published=${state.workspace.published != null}, " +
                 "connected=${state.workspace.connection != null}, error=${state.error}"
             val root = runCatching { app.onRoot().printToString(maxDepth = 5) }.getOrNull()
             throw AssertionError("The demo $description did not appear ($status). Compose tree:\n$root", timeout)

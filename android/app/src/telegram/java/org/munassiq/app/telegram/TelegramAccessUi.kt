@@ -605,7 +605,7 @@ internal fun TelegramDemoPanel(model: TelegramModel, view: TelegramView, onEnrol
                 OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
                 if (action == DemoAction.INTERRUPT) Text(stringResource(R.string.tg_demo_interrupt_help))
             }
-            OutlinedButton(enabled = !view.busy, onClick = { model.execute(onEnrollment) { demoEnrollment() } }) {
+            OutlinedButton(enabled = !view.busy, onClick = onEnrollment) {
                 Text(stringResource(R.string.tg_demo_enroll))
             }
         }

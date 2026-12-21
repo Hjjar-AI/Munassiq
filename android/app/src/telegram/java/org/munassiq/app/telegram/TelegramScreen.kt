@@ -378,7 +378,10 @@ internal fun TelegramScreen(model: TelegramModel, onLanguageChange: (String) -> 
                                     })
                             }
                             TelegramPage.DEMO -> TelegramPane {
-                                TelegramDemoPanel(model, view, ::home, ::feedback)
+                                TelegramDemoPanel(model, view, onEnrollment = {
+                                    home()
+                                    model.execute { demoEnrollment() }
+                                }, feedback = ::feedback)
                             }
                         }
                     }
