@@ -21,6 +21,14 @@ import kotlin.math.min
 
 internal const val startupDurationMillis = 2_200L
 
+/** The intro plays once. Later starts, including from a notification or a link, go straight to the content. */
+internal fun Activity.isFirstLaunch(): Boolean {
+    val display = getSharedPreferences("display", Context.MODE_PRIVATE)
+    if (display.getBoolean("intro_seen", false)) return false
+    display.edit().putBoolean("intro_seen", true).apply()
+    return intent.data == null
+}
+
 internal fun Activity.showMunassiqStartup(systemSplash: SplashScreen, playIntro: Boolean): MunassiqStartupView? {
     val mode = CatalogThemeMode.fromPreference(getSharedPreferences("display", Context.MODE_PRIVATE).getString("theme", null))
     val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES

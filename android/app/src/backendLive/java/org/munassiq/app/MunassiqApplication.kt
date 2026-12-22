@@ -11,6 +11,6 @@ class MunassiqApplication : Application() {
         super.onCreate()
         val vault = SessionVault(this)
         val database = Room.databaseBuilder(this, CacheDatabase::class.java, "recent.db").build()
-        repository = Repository(this, ApiClient(vault), vault, database.responses())
+        repository = Repository(this, ApiClient(vault) { displayLanguage() }, vault, database.responses())
     }
 }

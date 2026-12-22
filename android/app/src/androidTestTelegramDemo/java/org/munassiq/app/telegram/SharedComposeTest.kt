@@ -18,7 +18,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -115,13 +117,13 @@ class SharedComposeTest {
         }
         val locale = app.activity.resources.configuration.locales[0]
         val use24Hour = DateFormat.is24HourFormat(app.activity)
-        val start = telegramClockText(LocalTime.of(23, 45), locale, use24Hour)
-        val end = telegramClockText(LocalTime.of(0, 15), locale, use24Hour)
-        val firstDate = telegramCalendarDate(LocalDate.of(2026, 12, 31), locale)
-        val lastDate = telegramCalendarDate(LocalDate.of(2027, 1, 1), locale)
+        val start = catalogClock(LocalTime.of(23, 45), locale, use24Hour)
+        val end = catalogClock(LocalTime.of(0, 15), locale, use24Hour)
+        val firstDate = catalogCalendarDate(LocalDate.of(2026, 12, 31), locale)
+        val lastDate = catalogCalendarDate(LocalDate.of(2027, 1, 1), locale)
         val lastEndpoint = "$lastDate · $end"
-        val standalone = app.activity.getString(R.string.tg_time_range, "$firstDate · $start", lastEndpoint)
-        val underDayHeading = app.activity.getString(R.string.tg_time_range, start, lastEndpoint)
+        val standalone = app.activity.getString(R.string.time_range, "$firstDate · $start", lastEndpoint)
+        val underDayHeading = app.activity.getString(R.string.time_range, start, lastEndpoint)
         app.onNodeWithText(standalone).assertExists()
         app.runOnIdle { grouped = true }
         app.onNodeWithText(underDayHeading).assertExists()
@@ -224,13 +226,15 @@ class SharedComposeTest {
                 onManual = {}, onPick = { picked = it })
         }
 
-        app.onNodeWithText("Starts · Original time").performClick()
+        // The caption and the chosen value belong to one button, like a text field's label and text.
+        val picker = app.onNode(hasText("Starts") and hasText("Original time") and hasClickAction())
+        picker.performClick()
         app.onNodeWithText(string(R.string.confirm)).performClick()
         app.onNodeWithText(string(R.string.cancel)).performClick()
         app.runOnIdle { assertNull(picked) }
-        app.onNodeWithText("Starts · Original time").assertExists()
+        picker.assertExists()
 
-        app.onNodeWithText("Starts · Original time").performClick()
+        picker.performClick()
         app.onNodeWithText(string(R.string.confirm)).performClick()
         app.onNodeWithText(string(R.string.confirm)).performClick()
         app.runOnIdle { assertEquals(initial, picked) }
@@ -247,7 +251,7 @@ class SharedComposeTest {
         app.onNode(hasSetTextAction()).performTextReplacement("2026-12-31 23:45 test")
         app.onNode(hasSetTextAction()).assertTextContains(" test", substring = true)
         app.onNodeWithText(string(R.string.choose_date_time)).performClick()
-        app.onNodeWithText("Starts · 2026-12-31 23:45 test").assertExists()
+        app.onNode(hasText("Starts") and hasText("2026-12-31 23:45 test") and hasClickAction()).assertExists()
     }
 
     @Test

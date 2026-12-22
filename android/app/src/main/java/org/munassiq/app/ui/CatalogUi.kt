@@ -19,6 +19,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -48,12 +50,20 @@ internal fun CatalogHeader(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
-                AppGlyph("back")
+                AppGlyph(Glyph.BACK)
             }
         },
         actions = actions
     )
 }
+
+/** The default pill almost matches the bar in light mode (1.06:1), so the selected tab takes the primary colour. */
+@Composable
+internal fun catalogTabColors(): NavigationBarItemColors = NavigationBarItemDefaults.colors(
+    selectedIconColor = MaterialTheme.colorScheme.onPrimary, selectedTextColor = MaterialTheme.colorScheme.onSurface,
+    indicatorColor = MaterialTheme.colorScheme.primary, unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+)
 
 /** Rounded list/detail card. Pass [onClick] to make the whole card tappable. */
 @Composable
@@ -72,12 +82,12 @@ fun CatalogCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
 /** Tonal title card at the top of detail screens; [extra] can hold pills or other metadata. */
 @Composable
 fun CatalogDetailTitle(
-    kind: String, title: String, titleAction: (@Composable () -> Unit)? = null,
+    glyph: Glyph, title: String, titleAction: (@Composable () -> Unit)? = null,
     extra: @Composable () -> Unit = {}
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppGlyph(kind, Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+            AppGlyph(glyph, Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimaryContainer)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -95,20 +105,20 @@ internal fun CatalogThemeChoices(preference: String?, onSelect: (String) -> Unit
 }
 
 @Composable
-fun CatalogSearch(query: String, onChange: (String) -> Unit) {
+fun CatalogSearch(query: String, modifier: Modifier = Modifier, onSearch: (() -> Unit)? = null, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
     val clear = stringResource(R.string.clear_search)
     val search = stringResource(R.string.search)
     val trailing: (@Composable () -> Unit)? = if (query.isNotEmpty()) ({
         IconButton(onClick = { onChange("") }, modifier = Modifier.semantics { contentDescription = clear }) {
-            AppGlyph("close", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+            AppGlyph(Glyph.CLOSE, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }) else null
-    OutlinedTextField(query, onChange, placeholder = { Text(search) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = search },
+    OutlinedTextField(query, onChange, placeholder = { Text(search) }, modifier = modifier.fillMaxWidth().semantics { contentDescription = search },
         shape = RoundedCornerShape(28.dp), singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        leadingIcon = { AppGlyph("search", Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant) },
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); onSearch?.invoke() }),
+        leadingIcon = { AppGlyph(Glyph.SEARCH, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant) },
         trailingIcon = trailing,
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surface,

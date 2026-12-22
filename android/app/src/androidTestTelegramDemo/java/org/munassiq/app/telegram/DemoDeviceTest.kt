@@ -95,7 +95,7 @@ class DemoDeviceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(PackageManager.PERMISSION_DENIED,
             context.packageManager.checkPermission(Manifest.permission.INTERNET, context.packageName))
-        assertEquals("منسق (تجريبي)", context.applicationInfo.loadLabel(context.packageManager).toString())
+        assertEquals("مُنسِّق (تجريبي)", context.applicationInfo.loadLabel(context.packageManager).toString())
         val configuration = app.activity.resources.configuration
         assertEquals("ar", configuration.locales[0].language)
         assertEquals(View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)

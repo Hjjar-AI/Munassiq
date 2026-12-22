@@ -115,7 +115,7 @@ class DemoEditorPresentationTest {
         val locale = app.activity.resources.configuration.locales[0]
         fun day(day: DayOfWeek) = day.getDisplayName(TextStyle.FULL, locale)
         val confirm = app.onNodeWithText(string(R.string.confirm))
-        val copy = app.onNodeWithText(string(R.string.tg_copy_hours))
+        val copy = app.onNodeWithText(string(R.string.copy_hours))
         val sundayChoice = app.onNode(hasText(day(DayOfWeek.SUNDAY)) and hasAnyAncestor(isDialog()))
         app.onNodeWithText(day(DayOfWeek.SATURDAY)).performScrollTo().performClick()
         copy.performScrollTo().performClick()

@@ -1,0 +1,79 @@
+package org.munassiq.app.telegram
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.munassiq.app.ui.DayHours
+import org.munassiq.app.ui.nextHours
+import org.munassiq.app.ui.openReminders
+import java.time.Instant
+
+class CatalogFilterTest {
+    private val now = Instant.parse("2026-12-21T08:00:00Z")
+    private val soon = Listing("soon", ListingKind.EVENT, title = "Clinical interviews", start = now.plusSeconds(3600),
+        categoryIds = setOf("training"), speaker = "د. لينا")
+    private val later = Listing("later", ListingKind.EVENT, title = "إدارة القلق", start = now.plusSeconds(9 * 86400), mapPin = MapPin(33.5, 36.3))
+    private val past = Listing("past", ListingKind.EVENT, title = "Archived seminar", start = now.minusSeconds(86400), end = now.minusSeconds(80000))
+    private val events = listOf(later, past, soon)
+
+    private fun ids(filter: CatalogFilter, archive: Boolean = false, bookmarks: Set<String> = emptySet()) =
+        matchingListings(events, filter, bookmarks, now, archive).map(Listing::id)
+
+    @Test
+    fun eventsComeInDateOrderAndTheArchiveStartsWithTheLatest() {
+        assertEquals(listOf("past", "soon", "later"), ids(CatalogFilter()))
+        assertEquals(listOf("later", "soon", "past"), ids(CatalogFilter(), archive = true))
+    }
+
+    @Test
+    fun everyFilterNarrowsTheListAndIsCounted() {
+        assertEquals(listOf("later"), ids(CatalogFilter(query = "ادارة")))
+        assertEquals(listOf("soon"), ids(CatalogFilter(query = "لينا")))
+        assertEquals(listOf("later"), ids(CatalogFilter(hasMap = true)))
+        assertEquals(listOf("soon"), ids(CatalogFilter(category = "training")))
+        assertEquals(listOf("soon"), ids(CatalogFilter(period = "today")))
+        assertEquals(listOf("past"), ids(CatalogFilter(savedOnly = true), bookmarks = setOf("past")))
+        // The search box is always visible, so only the controls inside the sheet are counted.
+        assertEquals(2, CatalogFilter(query = "x", period = "week", hasMap = true).count)
+    }
+
+    @Test
+    fun savedListingsPutComingEventsFirstAndFinishedOnesLast() {
+        val clinic = Listing("clinic", ListingKind.SERVICE, title = "عيادة")
+        val older = past.copy(id = "older", start = now.minusSeconds(9 * 86400), end = null)
+        assertEquals(listOf("soon", "later", "clinic", "past", "older"),
+            savedOrder(listOf(older, clinic, later, past, soon), now).map(Listing::id))
+    }
+
+    @Test
+    fun unpublishedChangesReplaceAndRemovePublishedListings() {
+        val snapshot = Snapshot("draft", published = now, listings = events, rota = ownerRota())
+        val draft = Draft(snapshot.id, mapOf("past" to null, "soon" to soon.copy(title = "Revised"), "new" to soon.copy(id = "new")))
+        val shown = currentListings(snapshot, draft, ListingKind.EVENT).associateBy(Listing::id)
+        assertEquals(setOf("later", "soon", "new"), shown.keys)
+        assertEquals("Revised", shown.getValue("soon").title)
+        assertTrue(currentListings(snapshot, draft, ListingKind.SERVICE).isEmpty())
+    }
+
+    @Test
+    fun remindersThatHavePassedAreNotOffered() {
+        val presets = listOf(15, 60, 1440)
+        assertEquals(listOf(15, 60), openReminders(presets, null, now.plusSeconds(3 * 3600), now))
+        // The saved choice stays visible even when it can no longer arrive, or is not one of the presets.
+        assertEquals(listOf(15, 60, 1440), openReminders(presets, 1440, now.plusSeconds(3 * 3600), now))
+        assertEquals(listOf(15, 45, 60), openReminders(presets, 45, now.plusSeconds(3 * 3600), now))
+        assertEquals(emptyList<Int>(), openReminders(presets, null, now.plusSeconds(600), now))
+        assertEquals(presets, openReminders(presets, null, null, now))
+    }
+
+    @Test
+    fun aNewRangeOfHoursNeverOverlapsTheOnesAlreadyThere() {
+        assertEquals(DayHours(540, 1020), nextHours(emptyList(), endOfDay = true))
+        assertEquals(DayHours(720, 840), nextHours(listOf(DayHours(540, 720)), endOfDay = true))
+        assertEquals(DayHours(720, 780), nextHours(listOf(DayHours(540, 720), DayHours(780, 1080)), endOfDay = true))
+        // Open from 22:00 to 02:00: the evening is taken, the morning is free.
+        assertEquals(DayHours(540, 660), nextHours(listOf(DayHours(1320, 120)), endOfDay = false))
+        assertNull(nextHours(listOf(DayHours(0, 1440)), endOfDay = true))
+    }
+}

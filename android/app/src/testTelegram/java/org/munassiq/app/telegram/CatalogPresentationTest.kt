@@ -2,6 +2,8 @@ package org.munassiq.app.telegram
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.munassiq.app.ui.catalogCalendarDate
+import org.munassiq.app.ui.catalogClock
 import org.munassiq.app.ui.catalogDateTime
 import org.munassiq.app.ui.catalogHijri
 import org.munassiq.app.ui.technicalText
@@ -112,11 +114,11 @@ class CatalogPresentationTest {
     fun arabicEventDatesKeepTheDayAndTheTimePeriodTogether() {
         val arabic = Locale.forLanguageTag("ar")
         val date = LocalDate.of(2026, 1, 5)
-        assertEquals("5 يناير 2026", telegramCalendarDate(date, arabic))
-        assertEquals("\u2067\u20661:00\u2069\u00a0م\u2069", telegramClockText(LocalTime.of(13, 0), arabic, false))
-        assertEquals("\u2067\u206612:00\u2069\u00a0ص\u2069", telegramClockText(LocalTime.MIDNIGHT, arabic, false))
-        assertEquals("\u206613:00\u2069", telegramClockText(LocalTime.of(13, 0), arabic, true))
-        assertEquals("\u206612:00\u00a0PM\u2069", telegramClockText(LocalTime.NOON, Locale.US, false))
+        assertEquals("5 يناير 2026", catalogCalendarDate(date, arabic))
+        assertEquals("\u2067\u20661:00\u2069\u00a0م\u2069", catalogClock(LocalTime.of(13, 0), arabic, false))
+        assertEquals("\u2067\u206612:00\u2069\u00a0ص\u2069", catalogClock(LocalTime.MIDNIGHT, arabic, false))
+        assertEquals("\u206613:00\u2069", catalogClock(LocalTime.of(13, 0), arabic, true))
+        assertEquals("\u206612:00\u00a0PM\u2069", catalogClock(LocalTime.NOON, Locale.US, false))
     }
 
     @Test

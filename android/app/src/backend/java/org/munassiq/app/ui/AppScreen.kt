@@ -8,390 +8,209 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.json.JSONArray
 import org.json.JSONObject
 import org.munassiq.app.BuildConfig
 import org.munassiq.app.R
-import androidx.compose.ui.res.stringResource
 import org.munassiq.app.notifications.DeviceSync
-import java.time.OffsetDateTime
-import java.time.ZoneId
+import java.time.Instant
 
-private fun destination(key: String) = when (key) {
-    "map" -> Screen("map/services/", "map", "map")
-    "registrations" -> Screen("me/registrations/", key)
-    "mine" -> Screen("me/items/", key)
-    else -> Screen("$key/" + (if (key == "events") "?sort=date" else ""), key)
+/** One question before an action. The [message] says what it is about. */
+class Confirmation(
+    val title: String, val message: String, val action: String = title, val destructive: Boolean = false,
+    val dismiss: String? = null, val run: () -> Unit
+)
+
+internal fun cancelQuestion(context: Context, about: String, run: () -> Unit) = Confirmation(
+    context.getString(R.string.cancel_registration),
+    listOf(about, context.getString(R.string.registration_cancellation_message)).filter(String::isNotBlank).joinToString("\n\n"),
+    destructive = true, dismiss = context.getString(R.string.keep_registration), run = run
+)
+
+/** The name and date of whatever the current page shows. */
+internal fun subject(context: Context, data: Any): String {
+    val row = data as? JSONObject ?: return ""
+    val payload = row.optJSONObject("payload")
+    val date = if (row.has("starts_at")) EventDate(row) else mainDate(eventDates(row), Instant.now())
+    return listOf(payload?.text("title").orEmpty(), date?.words(context, dayOnOwnLine = false).orEmpty()).filter(String::isNotBlank).joinToString("\n")
 }
 
+private val tabs = listOf("events" to Glyph.EVENTS, "services" to Glyph.SERVICES, "map" to Glyph.MAP, "registrations" to Glyph.REGISTRATIONS)
+private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
+
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun AppScreen(model:AppViewModel){
+@Composable fun AppScreen(model: AppViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
-    val context=LocalContext.current
-    val prefs=remember{context.getSharedPreferences("display",Context.MODE_PRIVATE)}
-    var onboarding by remember{mutableStateOf(!prefs.getBoolean("onboarding_seen",false))}
-    var editor by remember{mutableStateOf<FormSpec?>(null)}
-    var confirmation by remember{mutableStateOf<Pair<String,()->Unit>?>(null)}
-    var permissionAction by remember{mutableStateOf<(() -> Unit)?>(null)}
-    var banners by remember(state.user){mutableStateOf(emptyList<JSONObject>())}
-    val snackbar=remember{SnackbarHostState()}
-    LaunchedEffect(state.screen.path,state.user){if(state.screen.title=="events")runCatching{banners=rows(model.lookup("announcements/"))}}
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){
-        DeviceSync.enqueue(context);permissionAction?.invoke();permissionAction=null
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("display", Context.MODE_PRIVATE) }
+    var onboarding by remember { mutableStateOf(!prefs.getBoolean("onboarding_seen", false)) }
+    var question by remember { mutableStateOf<Confirmation?>(null) }
+    var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var closedUpdate by remember { mutableIntStateOf(prefs.getInt("closed_update", 0)) }
+    val visited = rememberSaveableStateHolder()
+    val snackbar = remember { SnackbarHostState() }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        DeviceSync.enqueue(context)
+        afterPermission?.invoke()
+        afterPermission = null
     }
-    fun withNotificationPermission(action:()->Unit){
-        if(Build.VERSION.SDK_INT>=33&&ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){permissionAction=action;permission.launch(Manifest.permission.POST_NOTIFICATIONS)}
-        else{DeviceSync.enqueue(context);action()}
+
+    fun withNotificationPermission(action: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            afterPermission = action
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            DeviceSync.enqueue(context)
+            action()
+        }
     }
-    fun confirm(title:String,action:()->Unit){confirmation=title to action}
+    fun confirm(title: String, action: () -> Unit) {
+        question = Confirmation(title, subject(context, state.data).ifBlank { context.getString(R.string.confirm_action) },
+            destructive = title == context.getString(R.string.cancel_event), run = action)
+    }
+    /** Browsing needs no account. Taking part does, and registering also needs a [verified] email. */
+    fun withAccount(verified: Boolean, action: () -> Unit) {
+        val user = state.user
+        when {
+            user == null -> question = Confirmation(context.getString(R.string.signin_first), context.getString(R.string.guest_hint),
+                context.getString(R.string.login)) { model.open(loginScreen) }
+            verified && !user.optBoolean("email_verified", true) -> question = Confirmation(context.getString(R.string.verify_first),
+                context.getString(R.string.verify_first_note, technicalText(user.text("email"))), context.getString(R.string.verify)) { model.resendVerification() }
+            else -> action()
+        }
+    }
+
     val theme = CatalogThemeMode.fromPreference(prefs.getString("theme", null))
     val arabic = isArabic()
-    MunassiqTheme(theme.isDark(isSystemInDarkTheme()),
-        font = if (arabic) CatalogArabicFont() else androidx.compose.ui.text.font.FontFamily.SansSerif,
+    MunassiqTheme(theme.isDark(isSystemInDarkTheme()), font = if (arabic) CatalogArabicFont() else FontFamily.SansSerif,
         compactEnglish = !arabic, arabic = arabic, black = theme == CatalogThemeMode.BLACK) {
+        val form = model.form
+        val screen = state.screen
+        val showBack = form != null || state.depth > 0
+        // Filtered lists sit one level down, but they are still the same destination, so the bar stays.
+        val showBar = form == null && (screen.kind == "map" || screen.kind == "list" && (tabs + chips).any { it.first == screen.title })
+        val goBack = { if (form != null) model.closeForm() else model.back() }
         // Back leaves the app from a top-level destination; it only needs intercepting when something is on top.
-        BackHandler(enabled=editor!=null||state.depth>0){if(editor!=null)editor=null else model.back()}
-        val form=editor
-        val showBack=form!=null||state.depth>0
-        val showBottomBar=form==null&&state.depth==0&&state.screen.kind in listOf("list","map")
-        val showChips=showBottomBar&&state.screen.kind=="list"
-        val headerTitle=label(form?.title?:when(state.screen.kind){"detail","occurrence"->"details";else->state.screen.title})
-        val messageText=state.message?.let{label(it)}
-        LaunchedEffect(messageText){
-            if(messageText!=null)snackbar.showSnackbar(messageText,withDismissAction=true,duration=SnackbarDuration.Long)
+        BackHandler(enabled = showBack) { goBack() }
+        LaunchedEffect(state.message) {
+            val message = state.message ?: return@LaunchedEffect
+            snackbar.showSnackbar(message, withDismissAction = true, duration = SnackbarDuration.Long)
+            model.messageShown()
         }
-        Scaffold(containerColor=MaterialTheme.colorScheme.background,
-            snackbarHost={SnackbarHost(snackbar)},
-            topBar={Column{
-                AppHeader(headerTitle,showBack,
-                    onBack={if(editor!=null)editor=null else model.back()},
-                    onSettings={editor=null;if(state.screen.kind!="settings")model.open(Screen("","settings","settings"))})
-                if(showChips)LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=CatalogGutter),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    items(listOf("categories","mine")){key->
-                        FilterChip(selected=state.screen.title==key,onClick={model.openTop(destination(key))},label={Text(label(key))},
-                            leadingIcon={AppGlyph(if(key=="categories")"filter" else "registrations",Modifier.size(16.dp),MaterialTheme.colorScheme.onSurfaceVariant)})
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                Column {
+                    val settings = label("settings")
+                    CatalogHeader(label(form?.spec?.title ?: if (screen.kind in listOf("detail", "occurrence")) "details" else screen.title),
+                        if (showBack) goBack else null) {
+                        // Leaving an open form through here would lose what was typed.
+                        if (form == null && screen.kind !in listOf("settings", "login")) IconButton(onClick = { model.open(Screen("", "settings", "settings")) },
+                            modifier = Modifier.semantics { contentDescription = settings }) { AppGlyph(Glyph.SETTINGS) }
+                    }
+                    if (showBar && screen.kind == "list" && state.depth == 0) LazyRow(Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = CatalogGutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(chips) { (key, glyph) ->
+                            FilterChip(selected = screen.title == key, onClick = { model.openTop(destination(key)) }, label = { Text(label(key)) },
+                                leadingIcon = { AppGlyph(glyph, Modifier.size(16.dp)) })
+                        }
                     }
                 }
-            }},
-            bottomBar={if(showBottomBar)NavigationBar(containerColor=MaterialTheme.colorScheme.surface,tonalElevation=2.dp){
-                for(key in listOf("events","services","map","registrations")){
-                    val selected=state.screen.title==key
-                    NavigationBarItem(
-                        selected=selected,
-                        onClick={model.openTop(destination(key))},
-                        icon={AppGlyph(key,color=if(selected)MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)},
-                        label={Text(label(key),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis)}
-                    )
-                }
-            }}
-        ){padding->Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()){
-            if(BuildConfig.IS_VALIDATION)InlineBanner(label("validation_build"),Tone.Warning,Modifier.padding(horizontal=CatalogGutter,vertical=4.dp))
-            state.error?.let{message->
-                InlineBanner(if(message in listOf("session_expired","request_failed","connection_failed"))label(message) else message,Tone.Error,
-                    Modifier.padding(horizontal=CatalogGutter,vertical=4.dp),live=true,onDismiss={model.clearError()},dismissDescription=label("close"))
-            }
-            if(state.offline)InlineBanner(label("offline"),Tone.Warning,Modifier.padding(horizontal=CatalogGutter,vertical=4.dp),glyph="alert",
-                actionLabel=label("retry"),onAction={model.refresh()})
-            if(state.busy&&state.screen.kind!="list")LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (form == null && state.screen.kind == "map") MapScreen(model)
-            else CatalogContent(Modifier.weight(1f)) {
-                if (form != null) FormsScreen(model, form) { editor = null; model.refresh() }
-                else when (state.screen.kind) {
-                    "login" -> LoginScreen(model, state.busy) { editor = NativeForms.account(it) }
-                    "settings" -> SettingsScreen(model) { editor = it }
-                    "detail" -> DetailScreen(model, state, { editor = it }, ::confirm, ::withNotificationPermission)
-                    "occurrence" -> OccurrenceScreen(model, state, { editor = it }, ::confirm, ::withNotificationPermission)
-                    "policies" -> PoliciesScreen(state.data as? JSONObject)
-                    "follows" -> FollowsScreen(model, state, ::confirm)
-                    else -> ListScreen(model, state, banners, { editor = it }, ::confirm)
+            },
+            bottomBar = {
+                if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
+                    for ((key, glyph) in tabs) NavigationBarItem(selected = screen.title == key, onClick = { model.openTop(destination(key)) },
+                        icon = { AppGlyph(glyph) }, colors = catalogTabColors(),
+                        label = { Text(label(key), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }
-        } }
-        confirmation?.let { (title, action) ->
-            val cancelling = title == stringResource(R.string.cancel_registration)
-            CatalogConfirmation(title,
-                stringResource(if (cancelling) R.string.registration_cancellation_message else R.string.confirm_action),
-                title, onDismiss = { confirmation = null }, destructive = cancelling || title == label("cancel_event"),
-                dismiss = stringResource(if (cancelling) R.string.keep_registration else R.string.cancel)) {
-                confirmation = null
-                action()
-            }
-        }
-        if(onboarding){
-            val finish={onboarding=false;prefs.edit().putBoolean("onboarding_seen",true).apply()}
-            AlertDialog(onDismissRequest=finish,
-                icon={AppGlyph("events",Modifier.size(32.dp))},
-                title={Text(label("app_name"))},
-                text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    Text(label("onboarding_intro"))
-                    Text(label("privacy_intro"),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                }},
-                confirmButton={Button(onClick=finish){Text(label("get_started"))}})
-        }
-    }
-}
-
-@Composable
-private fun AppHeader(title: String, showBack: Boolean, onBack: () -> Unit, onSettings: () -> Unit) {
-    val settings = label("settings")
-    CatalogHeader(title, onBack.takeIf { showBack }) {
-        IconButton(onClick = onSettings, modifier = Modifier.semantics { contentDescription = settings }) {
-            AppGlyph("settings")
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun ListScreen(model:AppViewModel,state:UiState,banners:List<JSONObject>,edit:(FormSpec)->Unit,confirm:(String,()->Unit)->Unit){
-    val title=state.screen.title
-    val entries=rows(state.data)
-    val arabic=isArabic()
-    val isOrganizer=state.user?.optJSONArray("roles")?.toString()?.contains("organizer")==true
-    var followedCategories by remember(state.user){mutableStateOf(emptySet<Long>())}
-    LaunchedEffect(title,state.user){
-        if(title=="categories"&&state.user!=null)runCatching{
-            val ids=(model.lookup("me/follows/") as JSONObject).optJSONArray("category_ids")?:JSONArray()
-            followedCategories=(0 until ids.length()).map{ids.getLong(it)}.toSet()
-        }
-    }
-    CatalogPullToRefresh(isRefreshing=state.busy,onRefresh={model.refresh()},modifier=Modifier.fillMaxSize()){
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(top=8.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
-            if(title in listOf("events","services"))item{BrowseIntro(title)}
-            if(title=="events")items(banners){banner->
-                AnnouncementCard(banner.optString(if(arabic)"title_ar" else "title_en"),banner.optString(if(arabic)"body_ar" else "body_en"))
-            }
-            if(title in listOf("events","services"))item{FilterBar(model,title)}
-            if(title=="mine"&&isOrganizer)item{
-                CatalogCard{
-                    Text(label("organizer_guide"),style=MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        Button(onClick={edit(NativeForms.content("event"))}){Text(label("new_event"))}
-                        FilledTonalButton(onClick={edit(NativeForms.content("service"))}){Text(label("new_service"))}
+        ) { padding ->
+            Column(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
+                NoticeStack(notices(model, state, form != null, closedUpdate) { version ->
+                    closedUpdate = version
+                    prefs.edit().putInt("closed_update", version).apply()
+                }, Modifier.padding(horizontal = CatalogGutter, vertical = 4.dp))
+                BusyBar(state.working || state.busy && state.loaded && screen.kind != "list", Modifier.weight(1f).fillMaxWidth()) {
+                    if (form != null) CatalogContent(Modifier.fillMaxSize()) { FormsScreen(model, form.spec) { model.closeForm() } }
+                    else visited.SaveableStateProvider(state.entry) {
+                        if (screen.kind == "map") MapScreen(model)
+                        else CatalogContent(Modifier.fillMaxSize()) {
+                            when (screen.kind) {
+                                "login" -> LoginScreen(model, state.working)
+                                "settings" -> SettingsScreen(model, state) { question = it }
+                                "follows" -> FollowsScreen(model, state) { question = it }
+                                "list" -> ListScreen(model, state, { question = it }, ::withAccount)
+                                else -> LoadState(state.waiting, state.loadError, { model.refresh() }) {
+                                    when (screen.kind) {
+                                        "detail" -> DetailScreen(model, state, model::edit, ::withNotificationPermission, { question = it }, ::withAccount)
+                                        "occurrence" -> OccurrenceScreen(model, state, model::edit, ::confirm, ::withNotificationPermission, { question = it }, ::withAccount)
+                                        else -> PoliciesScreen(state.data as? JSONObject)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-            if(state.busy&&entries.isEmpty())items(3){SkeletonCard()}
-            items(entries,key={it.optLong("id")}){row->
-                CatalogRow(model,state,row,edit,confirm,followedCategories){id,followed->
-                    followedCategories=if(followed)followedCategories+id else followedCategories-id
-                }
+        }
+        question?.let { asked ->
+            CatalogConfirmation(asked.title, asked.message, asked.action, onDismiss = { question = null }, destructive = asked.destructive,
+                dismiss = asked.dismiss ?: stringResource(R.string.cancel)) {
+                question = null
+                asked.run()
             }
-            val value=state.data as? JSONObject
-            if(value?.optInt("next_page",0)?.let{it>0}==true)item{OutlinedButton(modifier=Modifier.fillMaxWidth(),onClick={
-                val path=state.screen.path.substringBefore('?');val query=Uri.parse(state.screen.path).buildUpon().clearQuery()
-                val original=Uri.parse(state.screen.path)
-                original.queryParameterNames.filter{it!="page"}.forEach{query.appendQueryParameter(it,original.getQueryParameter(it))}
-                query.appendQueryParameter("page",value.getInt("next_page").toString());model.open(state.screen.copy(path=path+"?"+query.build().encodedQuery))
-            }){Text(label("next"))}}
-            if(entries.isEmpty()&&!state.busy)item{
-                if(state.user==null&&title in listOf("registrations","mine"))
-                    EmptyState("user",label("signin_to_view"),actionLabel=label("login"),onAction={model.open(Screen("","login","login"))})
-                else EmptyState(if(title=="registrations")"registrations" else "search",label("empty"),
-                    body=label(when(title){"registrations"->"empty_registrations";"mine"->"empty_mine";else->"no_results_hint"}))
+        }
+        if (onboarding) {
+            val finish = {
+                onboarding = false
+                prefs.edit().putBoolean("onboarding_seen", true).apply()
             }
+            AlertDialog(onDismissRequest = finish, icon = { AppGlyph(Glyph.EVENTS, Modifier.size(32.dp)) }, title = { Text(label("app_name")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(label("onboarding_intro"))
+                        Text(label("privacy_intro"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                confirmButton = { Button(onClick = finish) { Text(label("get_started")) } })
         }
     }
 }
 
-private fun rowHeading(row:JSONObject,payload:JSONObject?,arabic:Boolean,fallback:String):String=
-    payload?.optString("title",payload.optString("name"))?:row.optString("name",row.optString(if(arabic)"name_ar" else "name_en",fallback))
-
-@Composable private fun CatalogRow(
-    model:AppViewModel,state:UiState,row:JSONObject,edit:(FormSpec)->Unit,confirm:(String,()->Unit)->Unit,
-    followedCategories:Set<Long>,onFollowChanged:(Long,Boolean)->Unit
-){
-    val arabic=isArabic()
-    val payload=row.optJSONObject("payload")
-    val screenTitle=state.screen.title
-    val zone=Uri.encode(ZoneId.systemDefault().id)
-    val id=row.optLong("id")
-    when{
-        row.has("occurrence_id")->{
-            var registrationTitle by remember(id){mutableStateOf("")}
-            LaunchedEffect(row.optLong("occurrence_id")){
-                runCatching{registrationTitle=(model.repository.load("occurrences/${row.optLong("occurrence_id")}/").value as JSONObject).optJSONObject("payload")?.optString("title").orEmpty()}
-            }
-            val cancelCaption=label("cancel_registration");val reconfirmCaption=label("reconfirm")
-            RegistrationCard(registrationTitle.ifBlank{rowHeading(row,payload,arabic,label("registration"))},row.optString("state"),
-                onOpen={model.open(Screen("occurrences/${row.getLong("occurrence_id")}/?time_zone=$zone","events","occurrence"))},
-                onCancel={confirm(cancelCaption){model.act("registrations/${row.getLong("id")}/cancel/")}},
-                onReconfirm={confirm(reconfirmCaption){model.act("registrations/${row.getLong("id")}/reconfirm/")}})
-        }
-        payload!=null->{
-            val kind=row.optString("kind","event")
-            val kindKey=if(kind=="service")"services" else if(kind=="event")"events" else screenTitle
-            ListingCard(row,payload,rowHeading(row,payload,arabic,label("details")),kindKey,if(kind=="service")"services" else "events",
-                onOpen={model.open(Screen("${kind}s/${row.getLong("id")}/?time_zone=$zone",if(kind=="event")"events" else "services","detail"))},
-                onEdit=if(screenTitle=="mine")({edit(NativeForms.content(kind,row.getLong("id"),payload))}) else null)
-        }
-        screenTitle=="categories"->{
-            val followed=id in followedCategories
-            CategoryCard(rowHeading(row,payload,arabic,label("categories")),followed,
-                onEvents={model.open(Screen("events/?category=$id","events"))},
-                onToggleFollow={model.act("me/follows/categories/$id/",if(followed)"DELETE" else "PUT"){onFollowChanged(id,!followed)}})
-        }
-        screenTitle=="requests"->RequestCard(rowHeading(row,payload,arabic,label("requests")),row.optString("status"),row.optString("decision_reason"))
-        else->CatalogCard{Text(rowHeading(row,payload,arabic,label("details")),style=MaterialTheme.typography.titleMedium)}
-    }
-}
-
-@Composable private fun PoliciesScreen(value:JSONObject?){
-    val arabic=isArabic()
-    val terms=value?.optString(if(arabic)"terms_ar" else "terms_en").orEmpty()
-    val privacy=value?.optString(if(arabic)"privacy_ar" else "privacy_en").orEmpty()
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
-        if(terms.isBlank()&&privacy.isBlank())items(2){SkeletonCard()}
-        else{
-            item{CatalogCard{Text(label("terms_title"),style=MaterialTheme.typography.titleMedium);Text(terms,style=MaterialTheme.typography.bodyMedium)}}
-            item{CatalogCard{Text(label("privacy_title"),style=MaterialTheme.typography.titleMedium);Text(privacy,style=MaterialTheme.typography.bodyMedium)}}
-        }
-    }
-}
-
-@Composable private fun LoginScreen(model:AppViewModel,busy:Boolean,form:(String)->Unit){
-    var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")};var visible by remember{mutableStateOf(false)}
-    val ready=email.isNotBlank()&&password.isNotEmpty()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-        Surface(shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.primaryContainer){
-            Row(Modifier.fillMaxWidth().padding(22.dp),horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically){
-                Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.65f)){AppGlyph("user",Modifier.padding(14.dp).size(30.dp))}
-                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Text(label("login"),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text(label("guest_hint"),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-            }
-        }
-        OutlinedTextField(email,{email=it},Modifier.fillMaxWidth(),label={Text(label("email"))},singleLine=true,
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email,imeAction=ImeAction.Next))
-        OutlinedTextField(password,{password=it},Modifier.fillMaxWidth(),label={Text(label("password"))},singleLine=true,
-            visualTransformation=if(visible)VisualTransformation.None else PasswordVisualTransformation(),
-            trailingIcon={PasswordVisibility(visible) { visible = !visible }},
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password,imeAction=ImeAction.Done),
-            keyboardActions=KeyboardActions(onDone={if(ready&&!busy)model.login(email,password)}))
-        ProgressButton(label("login"),{model.login(email,password)},Modifier.fillMaxWidth(),enabled=ready,busy=busy)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-            TextButton(onClick={form("signup")}){Text(label("signup"))};TextButton(onClick={form("forgot")}){Text(label("forgot"))}
-        }
-    }
-}
-
-@Composable private fun FilterBar(model:AppViewModel,kind:String){
-    var expanded by remember(kind){mutableStateOf(false)}
-    var query by remember(kind){mutableStateOf("")};var archive by remember(kind){mutableStateOf(false)};var open by remember(kind){mutableStateOf(false)}
-    var country by remember(kind){mutableStateOf("")};var city by remember(kind){mutableStateOf("")};var category by remember(kind){mutableStateOf("")};var sort by remember(kind){mutableStateOf(if(kind=="events")"date" else "name")};var currency by remember(kind){mutableStateOf("")}
-    val options=remember{mutableStateMapOf<String,List<Pair<String,String>>>()}
-    val arabic=isArabic()
-    LaunchedEffect(kind){for(key in listOf("countries","categories","currencies"))runCatching{options[key]=rows(model.lookup("$key/")).map{it.getLong("id").toString() to it.optString(if(arabic)"name_ar" else "name_en")}}}
-    Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-        CatalogSearch(query) { query = it }
-        TextButton(onClick={expanded=!expanded}){
-            AppGlyph("filter",Modifier.size(18.dp),LocalContentColor.current)
-            Spacer(Modifier.width(8.dp))
-            Text(label(if(expanded)"hide_filters" else "advanced_filters"))
-        }
-        AnimatedVisibility(expanded){
-            Surface(shape=RoundedCornerShape(24.dp),color=MaterialTheme.colorScheme.surfaceContainerLow){
-                Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
-                    Selection(label("country_id"),country,listOf("" to label("all"))+options["countries"].orEmpty()){country=it;city=""}
-                    ReferencePicker(model,label("city_id"),city,"cities/"+(if(country.isBlank())"" else "?country=$country"),true){city=it}
-                    Selection(label("category_ids"),category,listOf("" to label("all"))+options["categories"].orEmpty()){category=it}
-                    Selection(label("sort"),sort,(if(kind=="events")listOf("date","name")else listOf("name","price")).map{it to label(it)}){sort=it}
-                    if(kind=="services"){
-                        ToggleRow(label("open_now"),open){open=it}
-                        Selection(label("currency_id"),currency,listOf("" to label("none"))+options["currencies"].orEmpty()){currency=it}
-                    }else ToggleRow(label("archive"),archive){archive=it}
-                }
-            }
-        }
-        Button(modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),onClick={
-            val params=Uri.Builder().appendQueryParameter("q",query).appendQueryParameter("sort",sort)
-            if(country.isNotBlank())params.appendQueryParameter("country",country)
-            if(city.isNotBlank())params.appendQueryParameter("city",city)
-            if(category.isNotBlank())params.appendQueryParameter("category",category)
-            if(currency.isNotBlank())params.appendQueryParameter("currency",currency)
-            if(archive)params.appendQueryParameter("archive","true")
-            if(open)params.appendQueryParameter("open_now","true")
-            model.open(Screen("$kind/?"+params.build().encodedQuery,kind))
-        }){Text(label("apply_filters"))}
-    }
-}
-
-fun formatTime(context: Context, value: String): String = runCatching {
-    catalogDateTime(OffsetDateTime.parse(value), context.resources.configuration.locales[0])
-}.getOrDefault(value)
-
+/** What applies to the whole screen, most important first. */
 @Composable
-internal fun EventHijriCaption(value: String) {
+private fun notices(model: AppViewModel, state: UiState, formOpen: Boolean, closedUpdate: Int, onCloseUpdate: (Int) -> Unit): List<Notice> {
     val context = LocalContext.current
-    if (context.getSharedPreferences("display", 0).getBoolean("hijri", false)) {
-        val locale = LocalConfiguration.current.locales[0]
-        val date = runCatching { OffsetDateTime.parse(value).toLocalDate() }.getOrNull()
-        val caption = date?.let { catalogHijri(it, locale) }.orEmpty()
-        if (caption.isNotBlank()) Text(caption, style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable private fun FollowsScreen(model:AppViewModel,state:UiState,confirm:(String,()->Unit)->Unit){
-    val context=LocalContext.current
-    val arabic=isArabic()
-    val data=state.data as? JSONObject
-    var followed by remember(data){mutableStateOf(emptyList<Triple<String,Long,String>>())}
-    LaunchedEffect(data,arabic){
-        val result=mutableListOf<Triple<String,Long,String>>()
-        val categories=runCatching{rows(model.lookup("categories/"))}.getOrDefault(emptyList())
-        for(kind in listOf("organizer","category")){
-            val ids=data?.optJSONArray("${kind}_ids")?:JSONArray()
-            for(index in 0 until ids.length()){
-                val id=ids.optLong(index)
-                val name=if(kind=="organizer")runCatching{(model.lookup("organizers/$id/") as JSONObject).optString("name")}.getOrDefault(context.getString(org.munassiq.app.R.string.organizer))
-                    else categories.firstOrNull{it.optLong("id")==id}?.optString(if(arabic)"name_ar"else"name_en")?:context.getString(org.munassiq.app.R.string.categories)
-                result+=Triple(kind,id,name)
-            }
-        }
-        followed=result
-    }
-    val caption=label("unfollow")
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal=CatalogGutter),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(CatalogGap)){
-        if(followed.isEmpty())item{EmptyState("star",label("empty"))}
-        items(followed){(kind,id,name)->
-            CatalogCard{
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                    if(kind=="organizer")Avatar(name,size=44.dp)
-                    else Surface(shape=RoundedCornerShape(14.dp),color=MaterialTheme.colorScheme.primaryContainer){
-                        AppGlyph("filter",Modifier.padding(10.dp).size(24.dp),MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Text(name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                    val collection=if(kind=="category")"categories" else "organizers"
-                    OutlinedButton(onClick={confirm(caption){model.act("me/follows/$collection/$id/","DELETE")}}){Text(caption)}
-                }
-            }
-        }
-    }
+    val user = state.user
+    val settings = model.service
+    val version = settings?.optInt("apk_version_code") ?: 0
+    val download = settings?.text("apk_download_url").orEmpty()
+    val landing = state.depth == 0 || state.screen.kind == "settings"
+    return listOfNotNull(
+        state.error?.let { Notice(it, Tone.Error, onDismiss = model::clearError, action = label("retry").takeIf { state.retryable }, onAction = { model.refresh() }) },
+        Notice(label("offline"), Tone.Warning, label("retry"), onAction = { model.refresh() }).takeIf { state.offline && !formOpen },
+        // Registering needs a verified email, and an unverified account is deleted after a week.
+        if (user == null || user.optBoolean("email_verified", true) || !landing || formOpen) null
+            else Notice(stringResource(R.string.verify_note, technicalText(user.text("email"))), Tone.Warning, label("verify"), Glyph.MAIL) { model.resendVerification() },
+        if (version <= BuildConfig.VERSION_CODE || version <= closedUpdate || !download.startsWith("https://") || !landing || formOpen) null
+            else Notice(label("update_available"), Tone.Info, label("download_update"), Glyph.DOWNLOAD, onDismiss = { onCloseUpdate(version) }) {
+                DeviceActions.external(context, Uri.parse(download))
+            },
+        Notice(label("validation_build"), Tone.Warning).takeIf { BuildConfig.IS_VALIDATION }
+    )
 }

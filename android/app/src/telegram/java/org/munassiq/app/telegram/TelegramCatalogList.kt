@@ -1,0 +1,220 @@
+package org.munassiq.app.telegram
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import org.munassiq.app.R
+import org.munassiq.app.ui.*
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun TelegramCatalogList(
+    view: TelegramView, kind: ListingKind, turn: Turn?, now: Instant, trusted: Boolean, draft: Draft?,
+    archiveDelay: Int, archiveVisible: Boolean, preferenceVersion: Int, onArchive: (Boolean) -> Unit,
+    onRefresh: () -> Unit, onDetails: (String) -> Unit, onBookmark: (Listing) -> Unit, onReview: () -> Unit,
+    onAbandon: () -> Unit, onNewListing: (() -> Unit)?, canCreateDraft: Boolean
+) {
+    var query by rememberSaveable(kind) { mutableStateOf("") }
+    var period by rememberSaveable(kind) { mutableStateOf("all") }
+    var category by rememberSaveable(kind) { mutableStateOf("") }
+    var hasMap by rememberSaveable(kind) { mutableStateOf(false) }
+    var savedOnly by rememberSaveable(kind) { mutableStateOf(false) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
+    val workspace = view.workspace
+    val current = workspace.published
+    val filter = CatalogFilter(query, period, category, hasMap, savedOnly)
+    val event = kind == ListingKind.EVENT
+    val today = now.atZone(catalogZone).toLocalDate()
+    val shown = remember(current, draft, kind) { currentListings(current, draft, kind) }
+    val matches = remember(shown, filter, workspace.bookmarks, today, archiveVisible, preferenceVersion) {
+        matchingListings(shown, filter, workspace.bookmarks, now, archiveVisible)
+    }
+    val visible = if (event) matches.filter { isArchived(it, archiveDelay, now) == archiveVisible } else matches
+    val filterCount = filter.count + if (event && archiveVisible) 1 else 0
+    fun clearFilters() {
+        period = "all"; category = ""; hasMap = false; savedOnly = false
+        if (event && archiveVisible) onArchive(false)
+    }
+    val refreshLabel = stringResource(R.string.tg_kb_refresh)
+    val pending = workspace.attempt != null || workspace.move != null
+    CatalogPullToRefresh(isRefreshing = view.refreshing, onRefresh = onRefresh,
+        modifier = Modifier.widthIn(max = CatalogWidth).fillMaxSize().semantics {
+            customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
+        }) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = CatalogGutter), state = rememberLazyListState(),
+            contentPadding = PaddingValues(vertical = CatalogGap), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
+            if (pending && current == null && workspace.attempt?.commitStarted == false && !view.busy) item {
+                TextButton(onClick = onAbandon) { Text(stringResource(R.string.tg_abandon)) }
+            }
+            if (workspace.connection?.actor != null && current != null) stickyHeader {
+                DutyHeader(current, workspace.connection?.actor, turn, now, trusted, draft, onReview)
+            }
+            if (current != null) {
+                item(key = "controls") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (view.error != Problem.CONNECTION) VerifiedLine(workspace.refreshed, now)
+                        CatalogSearch(query) { query = it }
+                        FilterRow(filterCount, onOpen = { filtersOpen = true }, onClear = ::clearFilters) {
+                            if (onNewListing != null) Button(onClick = onNewListing, enabled = canCreateDraft && !view.busy,
+                                modifier = Modifier.testTag(telegramNewListingTag)) {
+                                AppGlyph(Glyph.PLUS, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(kind.newLabel()))
+                            }
+                        }
+                        if (onNewListing != null && workspace.move != null) DisabledReason(stringResource(R.string.tg_move_blocks_draft))
+                        Text(pluralStringResource(R.plurals.tg_listing_count, visible.size, visible.size),
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (visible.isEmpty()) item {
+                    EmptyState(kind.glyph(), stringResource(R.string.empty), body = stringResource(R.string.tg_empty_list_hint),
+                        actionLabel = stringResource(R.string.tg_clear_filters).takeIf { filterCount > 0 },
+                        onAction = ::clearFilters)
+                }
+                for ((date, entries) in visible.groupBy { if (event) it.start?.atZone(catalogZone)?.toLocalDate() else null }) {
+                    if (date != null) item(key = "date:$date") {
+                        Column {
+                            SectionHeader(telegramDay(date))
+                            TelegramHijriCaption(date)
+                        }
+                    }
+                    items(entries, key = { "listing:" + it.id }) { listing ->
+                        val unpublished = draft?.changes?.containsKey(listing.id) == true
+                        ListingCard(listing, listing.isOngoing(now), listing.hours?.isOpen(now) == true,
+                            listing.id in workspace.bookmarks, unpublished, groupedDay = date != null, bookmarkEnabled = !view.busy,
+                            onBookmark = if (unpublished || !event) null else ({ onBookmark(listing) })) { onDetails(listing.id) }
+                    }
+                }
+            } else if (!pending) item {
+                EmptyState(Glyph.ALERT, stringResource(R.string.tg_empty), actionLabel = stringResource(R.string.tg_refresh), onAction = onRefresh)
+            }
+        }
+    }
+    if (filtersOpen && current != null) FilterSheet(filter, current.categories, archiveVisible.takeIf { event }, onClose = { filtersOpen = false },
+        onArchive = { onArchive(it); period = "all" }, onClear = ::clearFilters) {
+        period = it.period; category = it.category; hasMap = it.hasMap; savedOnly = it.savedOnly
+    }
+}
+
+/** Who is on duty now, and when this admin's own turn comes. */
+@Composable
+private fun DutyHeader(current: Snapshot, actor: String?, turn: Turn?, now: Instant, trusted: Boolean, draft: Draft?, onReview: () -> Unit) {
+    val context = LocalContext.current
+    val mine = actor == turn?.editor
+    val assigned = turn?.let { current.editorName(it.editor) }
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            StatusPill(when {
+                !trusted -> stringResource(R.string.tg_turn_unknown)
+                turn == null || assigned == null -> stringResource(R.string.tg_no_turn)
+                else -> stringResource(R.string.tg_active_turn, assigned, telegramMoment(context, turn.until))
+            }, if (mine) Tone.Success else Tone.Neutral)
+            if (trusted && mine && turn != null && Duration.between(now, turn.until).toMinutes() < 10)
+                Text(stringResource(R.string.tg_turn_ends_soon), style = MaterialTheme.typography.labelMedium)
+            if (trusted && !mine) current.rota.next(now, actor)?.let { next ->
+                Text(stringResource(R.string.tg_next_turn, current.editorName(next.editor).orEmpty(), telegramMoment(context, next.from)),
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            if (draft != null) TextButton(onClick = onReview) { Text(stringResource(R.string.tg_review_draft, draft.changes.size)) }
+        }
+    }
+}
+
+@Composable
+private fun VerifiedLine(refreshed: Instant?, now: Instant) {
+    val context = LocalContext.current
+    val minutes = refreshed?.let { Duration.between(it, now).toMinutes().coerceAtLeast(0) }
+    val time = when {
+        refreshed == null || minutes == null -> null
+        minutes == 0L -> stringResource(R.string.tg_just_now)
+        minutes < 60 -> pluralStringResource(R.plurals.tg_minutes_ago, minutes.toInt(), minutes)
+        else -> telegramMoment(context, refreshed)
+    }
+    Text(if (time == null) stringResource(R.string.tg_verified) else stringResource(R.string.tg_verified_at, time),
+        style = MaterialTheme.typography.labelMedium, color = toneContent(Tone.Success))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilterRow(count: Int, onOpen: () -> Unit, onClear: () -> Unit, create: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = onOpen) {
+            AppGlyph(Glyph.FILTER, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(if (count == 0) stringResource(R.string.tg_filters) else stringResource(R.string.tg_filters_count, count))
+        }
+        create()
+        if (count > 0) TextButton(onClick = onClear) { Text(stringResource(R.string.tg_clear_filters)) }
+    }
+}
+
+/** [archive] is null for services, which have no dates and so no archive. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterSheet(
+    filter: CatalogFilter, categories: List<Category>, archive: Boolean?, onClose: () -> Unit,
+    onArchive: (Boolean) -> Unit, onClear: () -> Unit, onChange: (CatalogFilter) -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(CatalogGutter),
+            verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
+            SectionHeader(stringResource(R.string.tg_filters))
+            if (archive != null) {
+                ToggleRow(stringResource(R.string.archive), archive, onChange = onArchive)
+                if (!archive) ChoiceChips(listOf("all" to stringResource(R.string.all), "today" to stringResource(R.string.tg_today),
+                    "week" to stringResource(R.string.tg_this_week)), filter.period) { onChange(filter.copy(period = it)) }
+            }
+            ToggleRow(stringResource(R.string.tg_has_map), filter.hasMap) { onChange(filter.copy(hasMap = it)) }
+            ToggleRow(stringResource(R.string.tg_saved), filter.savedOnly) { onChange(filter.copy(savedOnly = it)) }
+            if (categories.isNotEmpty()) TelegramChoice(stringResource(R.string.tg_category),
+                listOf("" to stringResource(R.string.tg_all_categories)) + categories.map { it.id to it.name }, filter.category) {
+                onChange(filter.copy(category = it))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onClear) { Text(stringResource(R.string.tg_clear_filters)) }
+                Button(onClick = onClose) { Text(stringResource(R.string.close)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun telegramDay(date: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) {
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMM"),
+            locale).withDecimalStyle(DecimalStyle.STANDARD)
+    }
+    return formatter.format(date)
+}
+
+@Composable
+internal fun TelegramHijriCaption(date: LocalDate) {
+    if (!LocalTelegramHijri.current) return
+    val locale = LocalConfiguration.current.locales[0]
+    val text = remember(date, locale) { catalogHijri(date, locale) }
+    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.labelMedium)
+}

@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">منسق (تجريبي)</string>
-    <string name="app_launcher_name" translatable="false">منسق (تجريبي)</string>
+    <string name="app_name">مُنسِّق (تجريبي)</string>
+    <string name="app_launcher_name" translatable="false">مُنسِّق (تجريبي)</string>
     <string name="demo_admin">مدير تجريبي</string>
     <string name="demo_psychiatry">الطب النفسي</string>
     <string name="demo_psychology">علم النفس السريري</string>

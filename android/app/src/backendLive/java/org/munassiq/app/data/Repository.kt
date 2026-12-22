@@ -33,6 +33,11 @@ class Repository(val context: Context, val api: ApiClient, val vault: SessionVau
         val response = api.request("auth/login/", "POST", JSONObject().put("email", email).put("password", password), false) as JSONObject
         cache.clear(); vault.save(response)
     }
+    /** Picks up changes made elsewhere, such as a verified email or a new role. */
+    suspend fun refreshUser() {
+        val user = api.request("me/") as JSONObject
+        vault.read()?.let { vault.save(it.put("user", user)) }
+    }
     suspend fun signOut(all: Boolean = false): Boolean {
         var remote = true
         try { api.request(if (all) "auth/logout-all/" else "auth/logout/", "POST", JSONObject()) }

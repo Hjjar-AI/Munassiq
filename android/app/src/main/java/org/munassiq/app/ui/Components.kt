@@ -9,9 +9,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +23,7 @@ import org.munassiq.app.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +68,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 }
 
 /** Small rounded status/metadata label. */
-@Composable fun StatusPill(text: String, tone: Tone = Tone.Neutral, modifier: Modifier = Modifier, glyph: String? = null) {
+@Composable fun StatusPill(text: String, tone: Tone = Tone.Neutral, modifier: Modifier = Modifier, glyph: Glyph? = null) {
     val content = toneContent(tone)
     Surface(modifier, shape = RoundedCornerShape(50), color = toneContainer(tone), contentColor = content) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -74,35 +79,53 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
     }
 }
 
-/** Inline message with optional action and dismiss button, used for errors, offline state and notices. */
+/** Inline message with optional action and dismiss button. A long message keeps its button underneath, so the text gets the full width. */
 @Composable fun InlineBanner(
-    text: String, tone: Tone, modifier: Modifier = Modifier, glyph: String? = null,
+    text: String, tone: Tone, modifier: Modifier = Modifier, glyph: Glyph? = null,
     actionLabel: String? = null, onAction: (() -> Unit)? = null,
     onDismiss: (() -> Unit)? = null, dismissDescription: String = "", live: Boolean = false
 ) {
     val dismissLabel = if (dismissDescription.isBlank()) stringResource(R.string.close) else dismissDescription
     val content = toneContent(tone)
     val announce = if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+    val action: (@Composable (Modifier) -> Unit)? = if (actionLabel == null || onAction == null) null else ({ position ->
+        TextButton(onClick = onAction, modifier = position) { Text(actionLabel, color = content) }
+    })
+    val stacked = action != null && text.length + actionLabel.orEmpty().length > 48
     Surface(modifier.fillMaxWidth().then(announce), shape = RoundedCornerShape(18.dp), color = toneContainer(tone), contentColor = content) {
-        Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppGlyph(glyph ?: when (tone) {
-                Tone.Error, Tone.Warning -> "alert"
-                Tone.Success -> "check"
-                else -> "info"
-            }, Modifier.size(20.dp), content)
-            Text(text, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
-            if (actionLabel != null && onAction != null) TextButton(onClick = onAction) { Text(actionLabel, color = content) }
-            if (onDismiss != null) IconButton(onClick = onDismiss) {
-                AppGlyph("close", Modifier.size(18.dp).semantics { contentDescription = dismissLabel }, content)
+        Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppGlyph(glyph ?: when (tone) {
+                    Tone.Error, Tone.Warning -> Glyph.ALERT
+                    Tone.Success -> Glyph.CHECK
+                    else -> Glyph.INFO
+                }, Modifier.size(20.dp), content)
+                Text(text, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                if (!stacked) action?.invoke(Modifier)
+                if (onDismiss != null) IconButton(onClick = onDismiss) {
+                    AppGlyph(Glyph.CLOSE, Modifier.size(18.dp).semantics { contentDescription = dismissLabel }, content)
+                }
             }
+            if (stacked) action?.invoke(Modifier.padding(start = 18.dp))
         }
     }
 }
 
+/** One thing the reader should know about the whole screen. */
+internal class Notice(
+    val text: String, val tone: Tone, val action: String? = null, val glyph: Glyph? = null,
+    val onDismiss: (() -> Unit)? = null, val onAction: (() -> Unit)? = null
+)
+
+/** Shows only the first, most important notice. The others appear once it is dealt with. */
+@Composable internal fun NoticeStack(notices: List<Notice>, modifier: Modifier = Modifier) {
+    val notice = notices.firstOrNull() ?: return
+    InlineBanner(notice.text, notice.tone, modifier, notice.glyph, notice.action, notice.onAction, notice.onDismiss, live = true)
+}
+
 /** Friendly placeholder for lists without results. */
 @Composable fun EmptyState(
-    glyph: String, title: String, modifier: Modifier = Modifier, body: String? = null,
+    glyph: Glyph, title: String, modifier: Modifier = Modifier, body: String? = null,
     actionLabel: String? = null, onAction: (() -> Unit)? = null
 ) {
     Column(modifier.fillMaxWidth().padding(vertical = 36.dp, horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
@@ -117,8 +140,54 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
     }
 }
 
+/** Says why a screen has nothing to show, with a way to try again. */
+@Composable internal fun LoadFailure(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    EmptyState(Glyph.ALERT, stringResource(R.string.load_failed), modifier, body = message,
+        actionLabel = stringResource(R.string.retry), onAction = onRetry)
+}
+
+/** Loading, an error with Retry, or the content: always exactly one of them. */
+@Composable internal fun LoadState(loading: Boolean, error: String?, onRetry: () -> Unit, content: @Composable () -> Unit) {
+    when {
+        error != null -> LoadFailure(error, onRetry)
+        loading -> Column(Modifier.padding(horizontal = CatalogGutter, vertical = CatalogGap),
+            verticalArrangement = Arrangement.spacedBy(CatalogGap)) { repeat(3) { SkeletonCard() } }
+        else -> content()
+    }
+}
+
+/** The same states inside a list, where an empty message can also take the place of the rows. */
+internal fun LazyListScope.loadState(loading: Boolean, error: String?, onRetry: () -> Unit, empty: (@Composable () -> Unit)?) {
+    when {
+        error != null -> item(key = "load-state") { LoadFailure(error, onRetry) }
+        loading -> items(3) { SkeletonCard() }
+        empty != null -> item(key = "load-state") { empty() }
+    }
+}
+
+/** Progress drawn over the top edge of the content, so nothing below it moves. */
+@Composable internal fun BusyBar(busy: Boolean, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier) {
+        content()
+        if (busy) LinearProgressIndicator(Modifier.align(Alignment.TopCenter).fillMaxWidth())
+    }
+}
+
+/** Keeps the main action, and anything that explains it, in reach while the content scrolls. */
+@Composable internal fun BottomActionBar(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), tonalElevation = 3.dp, shadowElevation = 8.dp) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = CatalogGutter, vertical = CatalogGap),
+            verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+/** Why the control above or below it is disabled. */
+@Composable internal fun DisabledReason(text: String?) {
+    if (text != null) Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** Metadata with a leading glyph. */
-@Composable fun InfoLine(glyph: String, text: String, modifier: Modifier = Modifier, maxLines: Int = 3) {
+@Composable fun InfoLine(glyph: Glyph, text: String, modifier: Modifier = Modifier, maxLines: Int = 3) {
     Row(modifier, verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AppGlyph(glyph, Modifier.padding(top = 4.dp).size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -126,8 +195,20 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
     }
 }
 
+/** Long text that starts short. */
+@Composable internal fun ExpandableText(text: String, limit: Int = 420) {
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
+    val long = text.length > limit
+    SelectionContainer {
+        Text(if (long && !expanded) text.take(limit).trimEnd() + "…" else text, style = MaterialTheme.typography.bodyLarge)
+    }
+    if (long) TextButton(onClick = { expanded = !expanded }) {
+        Text(stringResource(if (expanded) R.string.read_less else R.string.read_more))
+    }
+}
+
 /** Labelled value row for detail groups. */
-@Composable fun InfoRow(glyph: String, caption: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+@Composable fun InfoRow(glyph: Glyph, caption: String, value: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val tap = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Row(modifier.fillMaxWidth().then(tap).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -142,7 +223,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 }
 
 /** Compact tonal action used in a wrapping row of quick actions. */
-@Composable fun QuickAction(glyph: String, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+@Composable fun QuickAction(glyph: Glyph, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
         AppGlyph(glyph, Modifier.size(18.dp), LocalContentColor.current)
         Spacer(Modifier.width(8.dp))
@@ -190,7 +271,7 @@ internal fun CatalogConfirmation(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = if (destructive) ({ AppGlyph("alert", color = MaterialTheme.colorScheme.error) }) else null,
+        icon = if (destructive) ({ AppGlyph(Glyph.ALERT, color = MaterialTheme.colorScheme.error) }) else null,
         title = { Text(title) }, text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
@@ -223,11 +304,39 @@ internal fun CatalogDropdown(
     }
 }
 
+/** Looks like the text fields around it and opens a picker. */
+@Composable
+internal fun PickerField(
+    caption: String, value: String, glyph: Glyph, modifier: Modifier = Modifier, error: String? = null,
+    enabled: Boolean = true, onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(onClick = onClick, modifier = Modifier.semantics { role = Role.Button }, enabled = enabled,
+            shape = MaterialTheme.shapes.extraSmall, color = Color.Transparent,
+            border = BorderStroke(1.dp, if (error != null) scheme.error else scheme.outline)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    val quiet = if (error != null) scheme.error else scheme.onSurfaceVariant
+                    if (value.isBlank()) Text(caption, style = MaterialTheme.typography.bodyLarge, color = quiet)
+                    else {
+                        Text(caption, style = MaterialTheme.typography.bodySmall, color = quiet)
+                        Text(value, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
+                    }
+                }
+                AppGlyph(glyph, Modifier.size(22.dp), scheme.onSurfaceVariant)
+            }
+        }
+        if (error != null) Text(error, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = scheme.error)
+    }
+}
+
 @Composable
 internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
     val action = stringResource(if (visible) R.string.hide_password else R.string.show_password)
     IconButton(onClick = onToggle, modifier = Modifier.semantics { contentDescription = action }) {
-        AppGlyph(if (visible) "eye_off" else "eye")
+        AppGlyph(if (visible) Glyph.EYE_OFF else Glyph.EYE)
     }
 }
 
@@ -235,23 +344,25 @@ internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .6f))
 }
 
-/** Tappable row for a GroupCard: glyph, title, optional subtitle and a trailing chevron. */
+/** Tappable row for a GroupCard: glyph, title, optional subtitle and a trailing chevron. A [reason] disables the row and says why. */
 @Composable fun ActionRow(
-    glyph: String, title: String, modifier: Modifier = Modifier, subtitle: String? = null, destructive: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit
+    glyph: Glyph, title: String, modifier: Modifier = Modifier, subtitle: String? = null, destructive: Boolean = false,
+    reason: String? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit
 ) {
-    val tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick)
+    val scheme = MaterialTheme.colorScheme
+    val tint = if (reason != null) scheme.onSurfaceVariant else if (destructive) scheme.error else scheme.primary
+    val ink = if (reason != null) scheme.onSurfaceVariant else if (destructive) scheme.error else scheme.onSurface
+    val note = reason ?: subtitle
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = reason == null, role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         AppGlyph(glyph, Modifier.size(22.dp), tint)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge,
-                color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
         }
         if (trailing != null) trailing()
-        else AppGlyph("forward", Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (reason == null) AppGlyph(Glyph.FORWARD, Modifier.size(18.dp), scheme.onSurfaceVariant)
     }
 }
 
@@ -271,13 +382,15 @@ internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
 /** Single choice from a short list; replaces dropdowns when there are only a few options. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun ChoiceChips(options: List<Pair<String, String>>, selected: String, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
-    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { (key, title) ->
             val isSelected = key == selected
             val icon: (@Composable () -> Unit)? = if (isSelected) ({
-                AppGlyph("check", Modifier.size(16.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+                AppGlyph(Glyph.CHECK, Modifier.size(16.dp), MaterialTheme.colorScheme.onSecondaryContainer)
             }) else null
-            FilterChip(selected = isSelected, onClick = { onSelect(key) }, label = { Text(title) }, leadingIcon = icon)
+            // Material announces every filter chip as a checkbox; only one of these can be on.
+            FilterChip(selected = isSelected, onClick = { onSelect(key) }, label = { Text(title) }, leadingIcon = icon,
+                modifier = Modifier.semantics { role = Role.RadioButton })
         }
     }
 }
@@ -289,7 +402,7 @@ internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
         options.forEach { (key, title) ->
             val isSelected = key in selected
             val icon: (@Composable () -> Unit)? = if (isSelected) ({
-                AppGlyph("check", Modifier.size(16.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+                AppGlyph(Glyph.CHECK, Modifier.size(16.dp), MaterialTheme.colorScheme.onSecondaryContainer)
             }) else null
             FilterChip(selected = isSelected, onClick = { onToggle(key, !isSelected) }, label = { Text(title) }, leadingIcon = icon)
         }
@@ -300,7 +413,7 @@ internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
     val initial = name.trim().firstOrNull()?.toString()
     Surface(modifier.size(size), shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
         Box(contentAlignment = Alignment.Center) {
-            if (initial == null) AppGlyph("user", Modifier.size(size / 2), MaterialTheme.colorScheme.onPrimary)
+            if (initial == null) AppGlyph(Glyph.USER, Modifier.size(size / 2), MaterialTheme.colorScheme.onPrimary)
             else Text(initial.uppercase(), style = MaterialTheme.typography.titleLarge)
         }
     }

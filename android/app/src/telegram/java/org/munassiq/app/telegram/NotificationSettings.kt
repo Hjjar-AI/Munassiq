@@ -1,0 +1,86 @@
+package org.munassiq.app.telegram
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
+import org.munassiq.app.R
+import org.munassiq.app.ui.*
+
+/** Reminders for saved events, and checks for new ones. */
+@Composable
+internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
+    val context = LocalContext.current
+    val prefs = scope.preferences
+    val hours = remember(snapshot.project, scope.version) { prefs.alertHours(snapshot.project) }
+    val categories = remember(snapshot.project, scope.version) { prefs.alertCategories(snapshot.project) }
+    val favoriteReminder = remember(snapshot.project, scope.version) { prefs.favoriteReminder(snapshot.project) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scope.onPreference() }
+    var testResult by rememberSaveable { mutableStateOf<Int?>(null) }
+    fun sendTest() {
+        testResult = if (postTelegramTestNotification(context)) R.string.tg_test_notification_sent
+            else R.string.tg_test_notification_blocked
+    }
+    val testPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) sendTest() else testResult = R.string.tg_test_notification_blocked
+    }
+    if (favoriteReminder != null || hours > 0) BlockedNotifications(reminderChannel, scope.version)
+    GroupCard(stringResource(R.string.tg_reminders_section)) {
+        GroupCardBody {
+            Text(stringResource(R.string.tg_favorite_reminder_hint), style = MaterialTheme.typography.bodySmall)
+            TelegramReminderChoice(stringResource(R.string.tg_favorite_reminder), favoriteReminder) { minutes ->
+                prefs.setFavoriteReminder(snapshot.project, minutes)
+                scope.onPreference()
+                if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+    GroupCard(stringResource(R.string.tg_new_events)) {
+        GroupCardBody {
+            Text(stringResource(if (scope.view.demo) R.string.tg_demo_notifications_hint else R.string.tg_background_alert_hint))
+            TelegramChoice(stringResource(R.string.tg_alert_frequency), listOf("0" to stringResource(R.string.tg_disabled)) +
+                listOf(1, 6, 24).map {
+                    it.toString() to when (it) {
+                        1 -> stringResource(R.string.tg_every_hour)
+                        24 -> stringResource(R.string.tg_every_day)
+                        else -> pluralStringResource(R.plurals.tg_alert_hours, it, it)
+                    }
+                }, hours.toString()) { key ->
+                val value = key.toInt()
+                prefs.setAlerts(snapshot.project, value, categories)
+                scope.onPreference()
+                if (value != 0 && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (hours > 0) {
+                Text(stringResource(R.string.tg_alert_categories))
+                MultiChoiceChips(snapshot.categories.map { it.id to it.name }, categories) { id, enabled ->
+                    prefs.setAlerts(snapshot.project, hours, if (enabled) categories + id else categories - id)
+                    scope.onPreference()
+                }
+            }
+        }
+    }
+    GroupCard {
+        GroupCardBody {
+            OutlinedButton(onClick = {
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED) {
+                    testPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else sendTest()
+            }) { Text(stringResource(R.string.tg_send_test_notification)) }
+            testResult?.let {
+                InlineBanner(stringResource(it), if (it == R.string.tg_test_notification_sent) Tone.Success else Tone.Warning,
+                    live = true)
+            }
+        }
+        ActionRow(Glyph.BELL, stringResource(R.string.tg_device_notification_settings)) { scope.launch(notificationSettings(context)) }
+    }
+}
