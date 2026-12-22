@@ -1,4 +1,4 @@
-# مُنسِّق / Munassiq — updated project prompt
+# مُنسِّق / Munassiq — updated project prompt
 
 Updated 2026-10-15. This is the consolidated target specification, including the
 user's later decisions. It is **not a claim that all features exist**. Before

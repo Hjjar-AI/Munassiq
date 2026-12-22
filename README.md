@@ -1,4 +1,4 @@
-# مُنسِّق / Munassiq
+# مُنسِّق / Munassiq
 
 A professional directory and event app. Never submit patient or clinical data.
 

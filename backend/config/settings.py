@@ -62,7 +62,7 @@ REST_FRAMEWORK = {"DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsA
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "core.messages.exception_handler"}
-SPECTACULAR_SETTINGS = {"TITLE": "مُنسِّق API", "DESCRIPTION": "Professional directory and events",
+SPECTACULAR_SETTINGS = {"TITLE": "مُنسِّق API", "DESCRIPTION": "Professional directory and events",
     "SERVE_INCLUDE_SCHEMA": False}
 LOG_FILE_NAME = os.environ.get("APP_LOG_NAME", "server")
 if not LOG_FILE_NAME.replace("-", "").replace("_", "").isalnum():
