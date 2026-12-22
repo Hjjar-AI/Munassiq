@@ -1,5 +1,6 @@
 import secrets
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from django.db import transaction
 from django.db.models import F, Q
 from django.http import FileResponse
@@ -20,12 +21,14 @@ from . import registration as reg, services as svc
 from .files import path_for, store
 from .models import (Asset, Category, City, Country, Currency, EventView, EventViewTotal, Feedback,
     Item, Notice, Occurrence, Registration, Report)
-from .presentation import display_zone, item_data, occurrence_data, registration_data
+from .presentation import (add_warnings, display_zone, item_data, my_registrations, occurrence_data,
+    reference_names, registration_data)
 from .search import normalize
 from .serializers import (AssetSerializer, CategorySerializer, CitySerializer, CountrySerializer,
     CurrencySerializer, DecisionSerializer, DuplicateCheckSerializer, DuplicateResultSerializer,
     DuplicateSerializer, EventSerializer, FeedbackResultSerializer, FeedbackSerializer,
-    ItemPageSerializer, ItemResultSerializer, OccurrenceSerializer, OccurrenceDetailSerializer, QuerySerializer,
+    ItemPageSerializer, ItemResultSerializer, MyRegistrationSerializer, OccurrenceSerializer,
+    OccurrenceDetailSerializer, QuerySerializer,
     RegistrationResultSerializer, RegistrantSerializer, RemoveRegistrationSerializer,
     ReportResolutionSerializer, ReportResultSerializer, ReportSerializer,
     RescheduleSerializer, ServiceSerializer, StatsSerializer, UploadSerializer, ViewResultSerializer)
@@ -41,8 +44,12 @@ def query_input(request):
     serializer.is_valid(raise_exception=True)
     result = serializer.validated_data
     display_zone(result['time_zone'])
-    if result['sort'] == 'price' and 'currency' not in result:
+    if result.get('sort') == 'price' and 'currency' not in result:
         raise ValidationError({'currency': 'Choose one currency for price sorting.'})
+    try:
+        result['ids'] = [int(value) for value in result['ids'].split(',') if value.strip()][:50]
+    except ValueError:
+        raise ValidationError({'ids': 'Choose event IDs separated by commas.'})
     return result
 
 
@@ -58,7 +65,11 @@ def matches(payload, options):
 
 def catalog_values(request, options, kind=None):
     values = []
-    for item in svc.public_items(kind).select_related('published_revision').order_by('pk'):
+    sort = options.get('sort') or ('date' if kind == 'event' else 'name')
+    items = svc.public_items(kind).select_related('published_revision').order_by('pk')
+    if options['ids']:
+        items = items.filter(pk__in=options['ids'])
+    for item in items:
         selected = None
         if item.kind == 'event':
             selected = []
@@ -67,6 +78,9 @@ def catalog_values(request, options, kind=None):
                 if (options['archived_only'] and not old) or (not options['archive'] and not options['archived_only'] and old):
                     continue
                 payload = (occurrence.revision or item.published_revision).payload
+                day = occurrence.starts_at.astimezone(ZoneInfo(occurrence.time_zone)).date()
+                if day < options.get('starts_from', day) or day > options.get('starts_until', day):
+                    continue
                 if matches(payload, options):
                     selected.append(occurrence.pk)
             if not selected:
@@ -77,13 +91,13 @@ def catalog_values(request, options, kind=None):
             archived_only=options['archived_only'], user_zone=options['time_zone'], occurrence_ids=selected)
         if item.kind == 'service' and options['open_now'] and not data['open_now']:
             continue
-        if options['sort'] == 'price' and data['payload'].get('price') is None:
+        if sort == 'price' and data['payload'].get('price') is None:
             continue
         values.append(data)
-    if options['sort'] == 'price':
+    if sort == 'price':
         from decimal import Decimal
         values.sort(key=lambda row: (Decimal(row['payload']['price']), row['id']))
-    elif kind == 'event' or options['sort'] == 'date':
+    elif sort == 'date':
         values.sort(key=lambda row: (row.get('date_range', {}).get('start', datetime.max.replace(tzinfo=timezone.now().tzinfo)), row['id']))
     else:
         query = normalize(options['q'])
@@ -110,6 +124,12 @@ class ReferenceListView(InputView):
                 except ValueError:
                     raise ValidationError({'country': 'Choose a country ID.'})
                 rows = rows.filter(country_id=country)
+            if 'id' in request.query_params:
+                # Names one saved choice that is not on the first page of results.
+                try:
+                    rows = rows.filter(pk=int(request.query_params['id']))
+                except ValueError:
+                    raise ValidationError({'id': 'Choose a city ID.'})
             for word in normalize(request.query_params.get('q', '')[:200]).split():
                 rows = rows.filter(search_text__contains=word)
             try:
@@ -207,11 +227,25 @@ class ItemDetailView(InputView):
     @extend_schema(responses=ItemResultSerializer)
     def get(self, request, item_id):
         item = get_object_or_404(Item.objects.select_related('published_revision', 'proposed_revision', 'reviewer'), pk=item_id, kind=self.kind)
+        owner = bool(request.user and item.owner_id == request.user.pk)
         if item.status not in svc.PUBLIC_STATUSES or not item.published_revision_id:
-            if not request.user or item.owner_id != request.user.pk:
+            if not owner:
                 raise PermissionDenied('This item is not public.')
-            return Response(item_data(item, request.user, private=True))
-        return Response(item_data(item, request.user, include_archive=True, user_zone=request.query_params.get('time_zone', 'UTC')))
+            data = item_data(item, request.user, private=True)
+        else:
+            data = item_data(item, request.user, include_archive=True, user_zone=request.query_params.get('time_zone', 'UTC'))
+            if owner:
+                # The live page is unchanged by a rejected edit, but its owner needs the reason.
+                data['rejection_reason'] = item.rejection_reason
+        if owner:
+            add_warnings(request.user, [data])
+        data['names'] = reference_names(data['payload'])
+        if item.kind == 'event' and request.user:
+            mine = {row.occurrence_id: registration_data(row)
+                for row in Registration.objects.filter(user=request.user, occurrence__event=item)}
+            for row in data['occurrences']:
+                row['registration'] = mine.get(row['id'])
+        return Response(data)
 
     @extend_schema(responses=ItemResultSerializer)
     def patch(self, request, item_id):
@@ -231,7 +265,7 @@ class MyItemsView(InputView):
     def get(self, request):
         options = query_input(request)
         values = [item_data(row, request.user, private=True) for row in Item.objects.filter(owner=request.user).select_related('published_revision', 'proposed_revision', 'reviewer').order_by('-pk')]
-        return Response(paged(values, options['page']))
+        return Response(paged(add_warnings(request.user, values), options['page']))
 
 
 class ReviewQueueView(InputView):
@@ -347,8 +381,17 @@ class OccurrenceView(InputView):
     def get(self, request, occurrence_id):
         row = get_object_or_404(Occurrence.objects.select_related('event'), pk=occurrence_id, event__in=svc.public_items('event'))
         result = occurrence_data(row, request.query_params.get('time_zone', 'UTC'))
+        result['event_id'] = row.event_id
         result['payload'] = dict((row.revision or row.event.published_revision).payload)
-        if not request.user:
+        result['names'] = reference_names(result['payload'])
+        result['registration'] = result['reminder'] = None
+        if request.user:
+            from .models import Reminder
+            record = Registration.objects.filter(user=request.user, occurrence=row).first()
+            offset = Reminder.objects.filter(user=request.user, occurrence=row).values_list('offset_minutes', flat=True).first()
+            result['registration'] = registration_data(record) if record else None
+            result['reminder'] = {'offset_minutes': offset} if offset else None
+        else:
             from .presentation import PROTECTED_FIELDS
             for key in PROTECTED_FIELDS:
                 result['payload'].pop(key, None)
@@ -380,12 +423,11 @@ class ReconfirmView(CancelRegistrationView):
 
 
 class MyRegistrationsView(InputView):
-    serializer_class = RegistrationResultSerializer
+    serializer_class = MyRegistrationSerializer
 
-    @extend_schema(responses=RegistrationResultSerializer(many=True))
+    @extend_schema(responses=MyRegistrationSerializer(many=True))
     def get(self, request):
-        rows = Registration.objects.filter(user=request.user).order_by('-pk')
-        return Response([registration_data(row) for row in rows])
+        return Response(my_registrations(request.user, request.query_params.get('time_zone', 'UTC')))
 
 
 class SeriesRegistrationView(InputView):
@@ -602,7 +644,8 @@ class RegistrantExportView(InputView):
         if svc.is_reviewer(request.user):
             audit(request.user, 'event.registrants_export', row, format=kind)
         rows = registrants(row, request.query_params.get('state'))
-        return export_csv(rows) if kind == 'csv' else export_pdf(rows)
+        waitlist = request.query_params.get('state') == 'waitlisted'
+        return (export_csv if kind == 'csv' else export_pdf)(rows, row, waitlist)
 
 
 class MapView(InputView):
@@ -682,13 +725,17 @@ class CalendarView(InputView):
         from django.http import HttpResponse
         row = get_object_or_404(Occurrence.objects.select_related('event__published_revision', 'revision'), pk=occurrence_id, event__in=svc.public_items('event'))
         payload = (row.revision or row.event.published_revision).payload
+        from django.conf import settings
+        page = f'{settings.APP_PUBLIC_URL}/dashboard/occurrences/{row.pk}/'
+        online = payload.get('online_url', '')
         def escape(value):
             return value.replace('\\', '\\\\').replace('\r', '').replace('\n', '\\n').replace(',', '\\,').replace(';', '\\;')
         # UTC calendar times work across zones; phone insertion is a client action.
         lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Munassiq//Events//EN', 'BEGIN:VEVENT',
             f'UID:occurrence-{row.pk}@munassiq', 'DTSTAMP:'+timezone.now().strftime('%Y%m%dT%H%M%SZ'),
             'DTSTART:'+row.starts_at.strftime('%Y%m%dT%H%M%SZ'), 'DTEND:'+row.ends_at.strftime('%Y%m%dT%H%M%SZ'),
-            'SUMMARY:'+escape(payload['title']), 'LOCATION:'+escape(payload.get('address', '')),
+            'SUMMARY:'+escape(payload['title']), 'LOCATION:'+escape(payload.get('address', '') or online),
+            'DESCRIPTION:'+escape('\n'.join(filter(None, [online, page]))), 'URL:'+(online or page),
             'STATUS:' + ('CANCELLED' if row.cancelled_at else 'CONFIRMED'), 'END:VEVENT', 'END:VCALENDAR', '']
         # Fold by UTF-8 bytes, never split a Unicode character.
         folded = []

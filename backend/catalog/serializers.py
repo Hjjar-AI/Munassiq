@@ -227,6 +227,21 @@ class OccurrenceSerializer(serializers.Serializer):
     seat_limit = serializers.IntegerField()
     registration_deadline = serializers.DateTimeField(allow_null=True)
     cancellation_cutoff_minutes = serializers.IntegerField()
+    registration_open = serializers.BooleanField(help_text='False once registration closes, the event starts or it is cancelled.')
+    registration = RegistrationResultSerializer(required=False, allow_null=True,
+        help_text='The signed-in account only, on detail endpoints.')
+
+
+class MyRegistrationSerializer(RegistrationResultSerializer):
+    event_id = serializers.IntegerField()
+    title = serializers.CharField()
+    mode = serializers.CharField()
+    address = serializers.CharField()
+    available = serializers.BooleanField(help_text='False when the event page is no longer public.')
+    upcoming = serializers.BooleanField()
+    cancel_reason = serializers.CharField(help_text='user.cancel, reconfirm.expired, event.cancelled, event.deleted or organizer.removed.')
+    removal_reason = serializers.CharField(help_text="The organizer's own explanation.")
+    occurrence = OccurrenceSerializer()
 
 
 class UploadSerializer(serializers.Serializer):
@@ -281,6 +296,8 @@ class ItemResultSerializer(serializers.Serializer):
     duplicate_flag = serializers.BooleanField(required=False)
     rejection_reason = serializers.CharField(required=False)
     proposed_revision_id = serializers.IntegerField(allow_null=True, required=False)
+    warning = serializers.CharField(required=False, help_text='Latest moderator warning, for the owner.')
+    names = serializers.DictField(required=False, help_text='Country, city, currency and category names, on detail endpoints.')
 
 
 class QuerySerializer(serializers.Serializer):
@@ -289,8 +306,13 @@ class QuerySerializer(serializers.Serializer):
     city = serializers.IntegerField(min_value=1, required=False)
     category = serializers.IntegerField(min_value=1, required=False)
     currency = serializers.IntegerField(min_value=1, required=False)
-    sort = serializers.ChoiceField(choices=['name', 'price', 'date'], default='name')
+    sort = serializers.ChoiceField(choices=['name', 'price', 'date'], required=False,
+        help_text='Events default to date; services and search default to name.')
+    ids = serializers.CharField(max_length=400, required=False, allow_blank=True, default='',
+        help_text='Comma-separated item IDs, as sent in a digest notification.')
     open_now = serializers.BooleanField(default=False)
+    starts_from = serializers.DateField(required=False, help_text='First event-local start date to include.')
+    starts_until = serializers.DateField(required=False, help_text='Last event-local start date to include.')
     archive = serializers.BooleanField(default=False)
     archived_only = serializers.BooleanField(default=False)
     time_zone = serializers.CharField(max_length=80, default='UTC')
@@ -332,4 +354,7 @@ class OrganizerSerializer(serializers.Serializer):
 
 
 class OccurrenceDetailSerializer(OccurrenceSerializer):
+    event_id = serializers.IntegerField()
     payload = serializers.DictField()
+    names = serializers.DictField()
+    reminder = ReminderSerializer(allow_null=True, help_text='The signed-in account only.')

@@ -22,5 +22,8 @@ class Reviewer(BasePermission):
 
 
 class VerifiedUser(BasePermission):
+    # Without this, a new account only sees "you do not have permission".
+    message = 'Verify your email first. The link is in your inbox.'
+
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_active and request.user.verified_at)

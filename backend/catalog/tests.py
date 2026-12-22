@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone as utc
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.parse import quote
 from django.conf import settings
 from django.db import close_old_connections
 from django.test import TestCase, TransactionTestCase, override_settings
@@ -859,3 +860,125 @@ class AdditionalLifecycleTests(FixtureMixin, TestCase):
         download = self.client.get(f'/api/v1/files/{asset.pk}/')
         self.assertEqual(download.status_code, 200)
         list(download.streaming_content)
+
+
+class PeopleFacingDetailTests(FixtureMixin, TestCase):
+    """Facts that apps and the website need in order to say what happened, and to whom."""
+
+    def test_details_include_only_the_readers_own_registration_and_reminder(self):
+        item = self.approved()
+        occurrence = item.occurrences.get()
+        reg.register(self.user, occurrence.pk)
+        Reminder.objects.create(user=self.user, occurrence=occurrence, offset_minutes=1440)
+        path = f'/api/v1/occurrences/{occurrence.pk}/'
+        guest = self.client.get(path).data
+        self.assertIsNone(guest['registration'])
+        self.assertIsNone(guest['reminder'])
+        self.assertNotIn('phone', guest['payload'])
+        self.signin(self.other)
+        self.assertIsNone(self.client.get(path).data['registration'])
+        self.assertIsNone(self.client.get(f'/api/v1/events/{item.pk}/').data['occurrences'][0]['registration'])
+        self.signin(self.user)
+        mine = self.client.get(path).data
+        self.assertEqual((mine['registration']['state'], mine['reminder'], mine['event_id']),
+            ('registered', {'offset_minutes': 1440}, item.pk))
+        event = self.client.get(f'/api/v1/events/{item.pk}/').data
+        self.assertEqual(event['occurrences'][0]['registration']['state'], 'registered')
+        self.assertEqual(event['names']['city'], {'ar': 'دمشق', 'en': 'Damascus'})
+        self.assertEqual(event['names']['categories'][0]['en'], 'Psychiatry')
+
+    def test_my_registrations_name_the_event_and_put_upcoming_first(self):
+        later = self.approved(title='Later', starts_at=(timezone.now()+timedelta(days=9)).isoformat())
+        sooner = self.approved(title='Sooner', starts_at=(timezone.now()+timedelta(days=2)).isoformat())
+        removed = self.approved(title='Removed', starts_at=(timezone.now()+timedelta(days=1)).isoformat())
+        for item in (later, removed, sooner):
+            reg.register(self.user, item.occurrences.get().pk)
+        row = Registration.objects.get(user=self.user, occurrence__event=removed)
+        reg.cancel(self.owner, row.pk, force=True, reason='Members only')
+        self.signin(self.user)
+        rows = self.client.get('/api/v1/me/registrations/').data
+        self.assertEqual([value['title'] for value in rows], ['Sooner', 'Later', 'Removed'])
+        self.assertEqual([value['upcoming'] for value in rows], [True, True, False])
+        self.assertEqual((rows[2]['cancel_reason'], rows[2]['removal_reason']), ('organizer.removed', 'Members only'))
+        self.assertEqual(rows[0]['occurrence']['time_zone'], 'Asia/Damascus')
+        self.assertTrue(rows[0]['available'])
+        reg.cancel(self.user, rows[0]['id'])
+        row = next(value for value in self.client.get('/api/v1/me/registrations/').data if value['title'] == 'Sooner')
+        self.assertEqual((row['cancel_reason'], row['removal_reason']), ('user.cancel', ''))
+
+    def test_events_sort_by_date_unless_a_name_order_is_requested(self):
+        self.approved(title='A later event', starts_at=(timezone.now()+timedelta(days=9)).isoformat())
+        first = self.approved(title='B sooner event', starts_at=(timezone.now()+timedelta(days=2)).isoformat())
+        names = lambda query: [row['payload']['title'] for row in self.client.get('/api/v1/events/'+query).data['results']]
+        self.assertEqual(names(''), ['B sooner event', 'A later event'])
+        self.assertEqual(names('?sort=date'), ['B sooner event', 'A later event'])
+        self.assertEqual(names('?sort=name'), ['A later event', 'B sooner event'])
+        self.assertEqual(names(f'?ids={first.pk}'), ['B sooner event'])
+        self.assertEqual(self.client.get('/api/v1/events/?ids=x').status_code, 400)
+
+    def test_one_city_can_be_named_by_its_id(self):
+        for number in range(60):
+            City.objects.create(country=self.country, name_ar=f'بلدة {number}', name_en=f'Town {number}')
+        last = City.objects.create(country=self.country, name_ar='ينبع', name_en='Zeta')
+        rows = self.client.get(f'/api/v1/cities/?id={last.pk}').data
+        self.assertEqual([row['name_en'] for row in rows], ['Zeta'])
+        self.assertEqual(self.client.get('/api/v1/cities/?id=abc').status_code, 400)
+
+    def test_editing_after_a_reschedule_shows_and_keeps_the_real_date(self):
+        start = (timezone.now()+timedelta(days=5)).replace(microsecond=0)
+        item = self.approved(starts_at=start.isoformat(), registration_deadline=(start-timedelta(hours=6)).isoformat())
+        occurrence = item.occurrences.get()
+        moved = start+timedelta(days=2)
+        reg.reschedule(self.owner, occurrence.pk, moved, 90, 'Asia/Damascus')
+        self.signin()
+        shown = self.client.get('/api/v1/me/items/').data['results'][0]['payload']
+        self.assertEqual(datetime.fromisoformat(shown['starts_at']), moved)
+        self.assertEqual(shown['duration_minutes'], 90)
+        self.assertEqual(datetime.fromisoformat(shown['registration_deadline']), moved-timedelta(hours=6))
+        # Sending the whole form back, with an earlier deadline, is not a schedule change.
+        response = self.client.patch(f'/api/v1/events/{item.pk}/', {**shown, 'title': 'Renamed',
+            'registration_deadline': (moved-timedelta(hours=8)).isoformat()}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(datetime.fromisoformat(response.data['payload']['registration_deadline']), moved-timedelta(hours=8))
+        svc.claim_review(self.mod, item.pk)
+        svc.decide(self.mod, item.pk, True, '')
+        occurrence.refresh_from_db()
+        self.assertEqual((occurrence.starts_at, occurrence.registration_deadline), (moved, moved-timedelta(hours=8)))
+        response = self.client.patch(f'/api/v1/events/{item.pk}/', {'starts_at': (moved+timedelta(days=1)).isoformat()}, format='json')
+        self.assertEqual(response.status_code, 400)
+
+    def test_written_warning_and_rejection_reason_reach_the_owner(self):
+        item = self.approved()
+        report = Report.objects.create(user=self.user, item=item, reason='wrong_info', text='Old address')
+        self.signin(self.mod)
+        self.assertEqual(self.post(f'moderation/reports/{report.pk}/resolve', {'action': 'warn', 'reason': 'Please update the address'}).status_code, 200)
+        svc.edit_item(self.owner, item.pk, {'title': 'Second title'})
+        svc.claim_review(self.mod, item.pk)
+        svc.decide(self.mod, item.pk, False, 'Title is unclear')
+        self.assertNotIn('warning', self.client.get(f'/api/v1/events/{item.pk}/').data)
+        self.signin()
+        for data in (self.client.get('/api/v1/me/items/').data['results'][0], self.client.get(f'/api/v1/events/{item.pk}/').data):
+            self.assertEqual((data['warning'], data['rejection_reason']), ('Please update the address', 'Title is unclear'))
+
+    def test_exports_and_calendar_name_the_event_place_and_link(self):
+        item = self.approved(title='Study: group / one', seat_limit=1)
+        occurrence = item.occurrences.get()
+        reg.register(self.user, occurrence.pk)
+        reg.register(self.other, occurrence.pk)
+        self.signin()
+        path = f'/api/v1/organizer/occurrences/{occurrence.pk}/registrants/export/'
+        for query, name in (('?format=csv', 'Registrants'), ('?format=csv&state=waitlisted', 'Waitlist')):
+            header = self.client.get(path+query, HTTP_ACCEPT_LANGUAGE='en')['Content-Disposition']
+            self.assertIn('attachment', header)
+            self.assertIn('Study group one', header)
+            self.assertIn(name+'.csv', header)
+        self.assertIn(quote('قائمة الانتظار'), self.client.get(path+'?format=csv&state=waitlisted', HTTP_ACCEPT_LANGUAGE='ar')['Content-Disposition'])
+        if Path(settings.EXPORT_FONT_PATH).is_file():
+            response = self.client.get(path+'?format=pdf&state=waitlisted', HTTP_ACCEPT_LANGUAGE='en')
+            text = PdfReader(io.BytesIO(response.content)).pages[0].extract_text()
+            self.assertIn('Study: group / one', text)
+            self.assertIn('Waitlist', text)
+        calendar = self.client.get(f'/api/v1/occurrences/{occurrence.pk}/calendar.ics').content.decode().replace('\r\n ', '')
+        self.assertIn('URL:https://example.org/meeting', calendar)
+        self.assertIn(f'/dashboard/occurrences/{occurrence.pk}/', calendar)
+        self.assertIn('LOCATION:https://example.org/meeting', calendar)

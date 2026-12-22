@@ -1,12 +1,16 @@
 """Browser-facing integration checks; no external browser, maps or real mail."""
+import re
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from django.core.files.uploadedfile import SimpleUploadedFile
 from accounts.models import Policy, Session
 from accounts.services import issue_session, digest
 from catalog.tests import FixtureMixin
-from catalog.models import Item
+from catalog import registration, services as svc
+from catalog.models import Item, Occurrence
+from core import dates
 from .operations import OPERATIONS
 from .middleware import ACCESS,REFRESH
 
@@ -216,3 +220,134 @@ class DashboardTests(FixtureMixin,TestCase):
         self.browser.get(f'/events/{item.pk}/')
         self.browser.get(f'/events/{item.pk}/')
         self.assertEqual(EventViewTotal.objects.get(event=item).count,1)
+
+
+class ReadablePageTests(FixtureMixin, TestCase):
+    """What people read: words, dates and names instead of API fields and record numbers."""
+    def setUp(self):
+        super().setUp()
+        self.browser = Client()
+        self.browser.cookies['munassiq_language'] = 'en'
+        self.event = self.approved()
+        self.date = self.event.occurrences.get()
+
+    def sign_in(self, user):
+        tokens = issue_session(user)
+        self.browser.cookies[ACCESS], self.browser.cookies[REFRESH] = tokens['access_token'], tokens['refresh_token']
+
+    def text(self, path, status=200):
+        response = self.browser.get(path)
+        self.assertEqual(response.status_code, status, path)
+        return response.content.decode()
+
+    def test_no_page_shows_raw_fields_or_a_record_number_as_its_title(self):
+        registration.register(self.user, self.date.pk)
+        self.approved('service')
+        svc.create_item(self.owner, 'event', self.event_payload(title='Waiting'))
+        pages = {None: ['/', '/dashboard/section/services/', '/dashboard/section/categories/', f'/events/{self.event.pk}/', f'/dashboard/occurrences/{self.date.pk}/'],
+            self.user: ['/dashboard/section/registrations/', '/dashboard/section/mine/', '/dashboard/section/devices/'],
+            self.owner: ['/dashboard/section/mine/', f'/dashboard/occurrences/{self.date.pk}/', f'/dashboard/form/reschedule/{self.date.pk}/'],
+            self.admin: [f'/dashboard/section/{name}/' for name in ('reviews', 'manage', 'users', 'statistics', 'audit', 'announcements', 'locations')]
+                +[f'/dashboard/review/{self.event.pk}/']}
+        for user, paths in pages.items():
+            if user:
+                self.sign_in(user)
+            for path in paths:
+                body = re.sub(r'<(script|style)[\s\S]*?</\1>|<[^>]*>', ' ', self.text(path))
+                self.assertNotRegex(body, r'\b[a-z]+_[a-z_]+\b|\b(True|False|None)\b|\d{4}-\d\d-\d\dT|#\d', path)
+
+    def test_event_pages_state_the_date_place_and_what_the_visitor_can_do(self):
+        body = self.text(f'/events/{self.event.pk}/')
+        self.assertIn(dates.span(self.date.starts_at, self.date.ends_at, self.date.time_zone, 'en'), body)
+        self.assertIn('Sign in to register', body)
+        self.assertIn('?next=%2Fevents%2F'+str(self.event.pk), body)
+        self.sign_in(self.user)
+        self.assertIn(f'/dashboard/action/register/{self.date.pk}/', self.text(f'/events/{self.event.pk}/'))
+        # A one-off event has no series to register for.
+        self.assertNotIn('series-register', self.text(f'/events/{self.event.pk}/'))
+
+    def test_registering_says_whether_it_is_a_seat_or_the_waitlist(self):
+        path = f'/dashboard/action/register/{self.date.pk}/'
+        self.sign_in(self.other)
+        self.assertContains(self.browser.post(path, {'confirm': 'on'}), 'You have a seat')
+        self.sign_in(self.user)
+        self.assertContains(self.browser.post(path, {'confirm': 'on'}), 'You are on the waitlist')
+        self.assertIn('Leave the waitlist', self.text('/dashboard/section/registrations/'))
+
+    def test_a_rescheduled_event_asks_for_reconfirmation_by_a_deadline(self):
+        record, _ = registration.register(self.user, self.date.pk)
+        registration.reschedule(self.owner, self.date.pk, self.date.starts_at+timedelta(days=1), 60, 'Asia/Damascus')
+        record.refresh_from_db()
+        self.sign_in(self.user)
+        for path in ('/dashboard/section/registrations/', f'/dashboard/occurrences/{self.date.pk}/'):
+            body = self.text(path)
+            self.assertIn(dates.moment(record.reconfirm_deadline, 'Asia/Damascus', 'en'), body)
+            self.assertIn(f'/dashboard/action/reconfirm/{record.pk}/', body)
+        self.assertContains(self.browser.post(f'/dashboard/action/reconfirm/{record.pk}/', {'confirm': 'on'}), 'You have a seat')
+
+    def test_confirmations_name_what_they_change_and_hide_other_peoples_records(self):
+        record, _ = registration.register(self.user, self.date.pk)
+        self.sign_in(self.owner)
+        for path in (f'/dashboard/action/cancel-event/{self.date.pk}/', f'/dashboard/form/reschedule/{self.date.pk}/'):
+            self.assertIn(self.event.published_revision.payload['title'], self.text(path))
+        self.assertIn(self.user.email, self.text(f'/dashboard/form/remove-registration/{record.pk}/'))
+        self.sign_in(self.other)
+        self.assertNotIn(self.user.email, self.text(f'/dashboard/form/remove-registration/{record.pk}/', 404))
+        self.text(f'/dashboard/action/cancel-registration/{record.pk}/', 404)
+
+    def test_signing_in_returns_to_the_page_but_never_to_another_site(self):
+        path = f'/dashboard/occurrences/{self.date.pk}/'
+        details = {'email': self.user.email, 'password': 'secret123'}
+        self.assertRedirects(self.browser.post('/dashboard/login/', {**details, 'next': path}), path)
+        for unsafe in ('https://example.com/', '//example.com/', '/\\example.com/', 'javascript:alert(1)', '/dashboard/logout/'):
+            response = Client().post('/dashboard/login/', {**details, 'next': unsafe})
+            self.assertEqual(response.headers['Location'], '/dashboard/', unsafe)
+
+    def test_language_switch_stays_on_the_same_page(self):
+        path = f'/events/{self.event.pk}/'
+        self.assertEqual(self.browser.post('/dashboard/language/', {'language': 'ar', 'next': path}).headers['Location'], path)
+
+    def test_reschedule_starts_from_the_current_date_in_the_event_zone(self):
+        self.sign_in(self.owner)
+        body = self.text(f'/dashboard/form/reschedule/{self.date.pk}/')
+        self.assertIn(self.date.starts_at.astimezone(ZoneInfo('Asia/Damascus')).strftime('%Y-%m-%dT%H:%M'), body)
+        self.assertIn('value="60"', body)
+
+    def test_editing_a_published_event_leaves_the_date_to_reschedule(self):
+        self.sign_in(self.owner)
+        body = self.text(f'/dashboard/edit/event/{self.event.pk}/')
+        self.assertNotIn('name="starts_at"', body)
+        self.assertIn(f'/dashboard/form/reschedule/{self.date.pk}/', body)
+
+    def test_reminder_offers_only_times_still_ahead_and_keeps_the_saved_one(self):
+        Occurrence.objects.filter(pk=self.date.pk).update(starts_at=timezone.now()+timedelta(hours=5), ends_at=timezone.now()+timedelta(hours=6))
+        self.sign_in(self.user)
+        path = f'/dashboard/form/reminder/{self.date.pk}/'
+        body = self.text(path)
+        self.assertIn('3 hours before', body)
+        self.assertNotIn('1 day before', body)
+        self.assertContains(self.browser.post(path, {'offset_minutes': '90'}), 'Select a valid choice')
+        self.assertEqual(self.browser.post(path, {'offset_minutes': '180'}).status_code, 200)
+        self.assertIn('Reminder: 3 hours before', self.text(f'/dashboard/occurrences/{self.date.pk}/'))
+
+    def test_owner_sees_why_an_item_was_rejected(self):
+        item = svc.create_item(self.owner, 'event', self.event_payload(title='Unclear'))
+        svc.claim_review(self.mod, item.pk)
+        svc.decide(self.mod, item.pk, False, 'The address is missing.')
+        self.sign_in(self.owner)
+        self.assertIn('The address is missing.', self.text('/dashboard/section/mine/'))
+        self.assertIn('The address is missing.', self.text(f'/events/{item.pk}/'))
+
+    def test_error_pages_explain_themselves_in_the_readers_language(self):
+        for language, words in (('en', 'We could not find this page'), ('ar', 'لم نعثر على هذه الصفحة')):
+            self.browser.cookies['munassiq_language'] = language
+            with override_settings(DEBUG=False):
+                self.assertContains(self.browser.get('/nothing-here/'), words, status_code=404)
+        guarded = Client(enforce_csrf_checks=True)
+        self.assertContains(guarded.post('/dashboard/login/', {}), 'انتهت صلاحية هذه الصفحة', status_code=403)
+
+    def test_current_section_is_marked_and_account_deletion_is_set_apart(self):
+        self.sign_in(self.user)
+        body = self.text('/dashboard/section/account/')
+        self.assertRegex(body, r'href="/dashboard/section/account/"[^>]*aria-current="page"')
+        self.assertRegex(body, r'class="button danger" href="/dashboard/form/delete-account/0/"')

@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from django.test import TestCase, override_settings
 from django.core.management import call_command, CommandError
 from django.utils import timezone
-from accounts.models import AuditEntry, MaintenanceRun, User
+from accounts.models import AuditEntry, EmailMessage, MaintenanceRun, User
 from accounts.services import set_ban
 from catalog.models import Notice, Reminder
 from catalog.tests import FixtureMixin
@@ -341,3 +341,100 @@ class NotificationTests(FixtureMixin, TestCase):
         self.assertEqual(response.status_code,204,response.data)
         self.assertFalse(Device.objects.filter(user_id=self.user.pk).exists())
         self.assertFalse(Notice.objects.filter(user_id=self.user.pk).exists())
+
+
+class MessageTextTests(FixtureMixin, TestCase):
+    """What people read: the event, its time, and what a change means for them."""
+
+    def push(self, notice, **pref):
+        device = SimpleNamespace(token='token')
+        user = notice.user
+        row = Preferences.objects.filter(user=user).first() or Preferences.objects.create(user=user, time_zone='Asia/Damascus', **pref)
+        now = timezone.now()
+        return payload(Notice.objects.select_related('user').get(pk=notice.pk), device, row, now, now+timedelta(hours=1))['data']
+
+    def test_registration_reminder_and_cancellation_name_the_event_and_time(self):
+        start = datetime(timezone.now().year+1, 6, 3, 15, 30, tzinfo=dt_timezone.utc)
+        item = self.approved(title='Sleep workshop', starts_at=start.isoformat(), mode='both', address='Hall 2',
+            latitude=33.5, longitude=36.3)
+        occurrence = item.occurrences.get()
+        registration.register(self.user, occurrence.pk)
+        data = self.push(Notice.objects.get(user=self.user, kind='registration.registered'))
+        self.assertIn('Sleep workshop', data['title'])
+        self.assertIn('6:30', data['body'])
+        self.user.language = 'en'
+        self.user.save()
+        notice = Notice.objects.create(user=self.user, kind='reminder', metadata={'occurrence_id': occurrence.pk})
+        data = self.push(notice)
+        self.assertEqual(data['title'], 'Reminder: Sleep workshop')
+        self.assertIn('6:30\u00a0PM to 7:30\u00a0PM', data['body'])
+        self.assertIn('Hall 2 · online', data['body'])
+        self.assertNotIn('time)', data['body'])
+        Preferences.objects.filter(user=self.user).update(time_zone='Europe/Berlin')
+        self.assertIn('(Damascus time)', self.push(notice)['body'])
+        registration.cancel_event(self.owner, occurrence.pk)
+        self.assertIn('Cancelled: Sleep workshop', self.push(Notice.objects.get(user=self.user, kind='event.cancelled'))['title'])
+
+    def test_reschedule_says_when_and_what_happens_to_the_seat(self):
+        self.user.language = self.other.language = 'en'
+        self.user.save(); self.other.save()
+        item = self.approved(title='Sleep workshop')
+        occurrence = item.occurrences.get()
+        registration.register(self.user, occurrence.pk)
+        registration.register(self.other, occurrence.pk)
+        registration.reschedule(self.owner, occurrence.pk, timezone.now()+timedelta(days=6), 60, 'Asia/Damascus')
+        seated = self.push(Notice.objects.get(user=self.user, kind='event.rescheduled'))
+        self.assertIn('It is now', seated['body'])
+        self.assertIn('Reconfirm before', seated['body'])
+        self.assertIn('someone else', seated['body'])
+        self.assertIn('still on the waitlist', self.push(Notice.objects.get(user=self.other, kind='event.rescheduled'))['body'])
+        registration.reschedule(self.owner, occurrence.pk, timezone.now()+timedelta(hours=5), 60, 'Asia/Damascus')
+        self.assertIn('Your seat is kept', self.push(Notice.objects.filter(user=self.user, kind='event.rescheduled').last())['body'])
+
+    def test_reasons_digest_titles_and_every_moderation_notice_have_words(self):
+        self.user.language = self.owner.language = 'en'
+        self.user.save(); self.owner.save()
+        item = self.approved(title='Sleep workshop')
+        record, _ = registration.register(self.user, item.occurrences.get().pk)
+        registration.cancel(self.owner, record.pk, force=True, reason='Members only')
+        data = self.push(Notice.objects.get(user=self.user, kind='registration.removed'))
+        self.assertEqual((data['title'], data['body']), ('Registration removed: Sleep workshop', 'Reason: Members only'))
+        for kind in ('item.hide', 'item.unhide', 'item.delete', 'item.restore', 'item.moderator_edit', 'item.approved', 'item.rejected'):
+            data = self.push(Notice.objects.create(user=self.owner, kind=kind, metadata={'item_id': item.pk}))
+            self.assertIn('Sleep workshop', data['title'], kind)
+            self.assertNotIn('Open the app for details', data['body'], kind)
+        warning = Notice.objects.create(user=self.owner, kind='organizer.warning', metadata={'item_id': item.pk, 'reason': 'Fix the address'})
+        self.assertEqual(self.push(warning)['body'], 'Fix the address')
+        CategoryFollow.objects.create(user=self.user, category=self.category)
+        digest = Notice.objects.create(user=self.user, kind='event.digest', metadata={'item_ids': [item.pk]})
+        self.assertIn('Sleep workshop', self.push(digest)['body'])
+
+    def test_removed_event_still_produces_a_readable_push(self):
+        for kind in ('event.deleted', 'reminder', 'item.hide', 'event.rescheduled'):
+            data = self.push(Notice.objects.create(user=self.user, kind=kind, metadata={'occurrence_id': 99999}))
+            self.assertNotEqual(data['title'], 'مُنسِّق', kind)
+            self.assertTrue(data['body'], kind)
+
+    def test_people_without_the_app_get_an_email_about_essential_changes(self):
+        item = self.approved(title='Sleep\nworkshop')
+        occurrence = item.occurrences.get()
+        registration.register(self.user, occurrence.pk)
+        self.assertFalse(EmailMessage.objects.filter(user=self.user).exists())
+        registration.reschedule(self.owner, occurrence.pk, timezone.now()+timedelta(days=6), 60, 'Asia/Damascus')
+        row = EmailMessage.objects.get(user=self.user)
+        self.assertNotIn('\n', row.subject)
+        self.assertIn('Munassiq', row.subject)
+        self.assertIn('Reconfirm before', row.body)
+        self.assertIn('أكّد حضورك قبل', row.body)
+        self.assertIn(f'/dashboard/occurrences/{occurrence.pk}/', row.body)
+
+    @override_settings(FCM_ENABLED=True)
+    def test_people_with_the_app_get_the_push_only(self):
+        self.signin(self.user)
+        self.client.put('/api/v1/me/devices/', {'installation_id': str(uuid4()), 'token': 'example-device-token-'+str(uuid4())}, format='json')
+        item = self.approved()
+        occurrence = item.occurrences.get()
+        registration.register(self.user, occurrence.pk)
+        registration.cancel_event(self.owner, occurrence.pk)
+        self.assertTrue(Notice.objects.filter(user=self.user, kind='event.cancelled').exists())
+        self.assertFalse(EmailMessage.objects.filter(user=self.user).exists())

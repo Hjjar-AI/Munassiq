@@ -6,41 +6,23 @@ from django.utils import timezone
 from accounts.models import MaintenanceRun, User
 from catalog.models import Item, Notice
 from .fcm import PushError
-from .models import Announcement, Delivery, Device, Dispatch, Preferences
+from .models import Delivery, Device, Dispatch, Preferences
 from .services import eligible, expiry, generate_follow_notices, generate_reminders, quiet_now, public_upcoming, event_still_followed
-
-TEXT = {
-    'reminder': ('تذكير بموعد فعالية', 'Event reminder'),
-    'event.cancelled': ('أُلغيت الفعالية', 'Event cancelled'),
-    'event.deleted': ('حُذفت الفعالية', 'Event removed'),
-    'event.rescheduled': ('تغيّر موعد الفعالية', 'Event rescheduled'),
-    'waitlist.promoted': ('أصبح لك مقعد في الفعالية', 'Your waitlist place is confirmed'),
-    'registration.registered': ('تأكيد التسجيل', 'Registration confirmed'),
-    'registration.waitlisted': ('أُضيف اسمك إلى قائمة الانتظار', 'You are on the waitlist'),
-    'registration.pending_reconfirm': ('يرجى إعادة تأكيد التسجيل', 'Please reconfirm your registration'),
-    'registration.cancelled': ('أُلغي التسجيل', 'Registration cancelled'),
-    'item.approved': ('تمت الموافقة على المحتوى', 'Submission approved'),
-    'item.rejected': ('لم تتم الموافقة على المحتوى', 'Submission rejected'),
-    'organizer_request.approved': ('تمت الموافقة على طلب المنظّم', 'Organizer application approved'),
-    'organizer_request.rejected': ('لم تتم الموافقة على طلب المنظّم', 'Organizer application rejected'),
-    'organizer.warning': ('تنبيه بخصوص المحتوى', 'Notice about your content'),
-    'event.followed': ('فعالية جديدة من متابعاتك', 'New event from your follows'),
-    'event.digest': ('ملخص فعاليات متابعاتك', 'Your followed events digest'),
-}
+from .text import compose
 
 
 def payload(notice, device, pref, now, expires_at):
-    arabic = notice.user.language == 'ar'
-    title = TEXT.get(notice.kind, ('مُنسِّق', 'Munassiq'))[0 if arabic else 1]
-    body = 'افتح التطبيق للاطلاع على التفاصيل.' if arabic else 'Open the app for details.'
-    if notice.kind == 'announcement':
-        row = Announcement.objects.get(pk=notice.metadata['announcement_id'])
-        title = row.title_ar if arabic else row.title_en
-        body = (row.body_ar if arabic else row.body_en)[:600]
+    events = []
+    if notice.kind == 'event.digest':
+        events = [row for row in Item.objects.select_related('published_revision').filter(pk__in=notice.metadata.get('item_ids', []))
+            if public_upcoming(row, now) and event_still_followed(notice.user_id, row)]
+    title, body = compose(notice, notice.user.language, pref.time_zone,
+        [row.published_revision.payload['title'] for row in events])
     silent = quiet_now(pref, now)
     data = {'notice_id': str(notice.pk), 'kind': notice.kind, 'silent': str(silent).lower(),
         'time_zone': pref.time_zone, 'quiet_start': str(pref.quiet_start or ''),
-        'quiet_end': str(pref.quiet_end or ''), 'title': title, 'body': body,
+        # Reasons and titles can be long; FCM accepts 4 KB of data in total.
+        'quiet_end': str(pref.quiet_end or ''), 'title': title[:160], 'body': body[:600],
         'expires_at': expires_at.isoformat()}
     for key in ('item_id', 'occurrence_id', 'registration_id', 'announcement_id'):
         if notice.metadata.get(key) is not None:
@@ -50,9 +32,7 @@ def payload(notice, device, pref, now, expires_at):
         if item:
             data['item_kind'] = item.kind
     if notice.kind == 'event.digest':
-        events = [row.pk for row in Item.objects.filter(pk__in=notice.metadata.get('item_ids', []))
-            if public_upcoming(row, now) and event_still_followed(notice.user_id, row)]
-        data['item_ids'] = json.dumps(events[:20])
+        data['item_ids'] = json.dumps([row.pk for row in events[:20]])
         data['count'] = str(len(events))
     # Data-only messages let Android enforce quiet hours at receipt, rather than
     # letting FCM auto-display a channel chosen before a delayed delivery.

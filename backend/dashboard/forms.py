@@ -5,7 +5,8 @@ from django import forms
 from django.utils import timezone
 from django.conf import settings
 from rest_framework import serializers as api
-from .labels import label, word
+from core import dates
+from .labels import choice, label, word
 
 
 class MultipleInput(forms.ClearableFileInput):
@@ -17,15 +18,36 @@ class MultipleFiles(forms.FileField):
         return [super(MultipleFiles, self).clean(value, initial) for value in (data if isinstance(data, list) else [data]) if value]
 
 
+# What people know first comes first. Fields not listed keep the API's order after these.
+ORDER = ['title', 'name', 'type', 'description', 'speaker_name', 'topic', 'category_ids', 'time_zone', 'starts_at', 'duration_minutes',
+    'recurrence', 'occurrence_count', 'mode', 'online_url', 'country_id', 'city_id', 'service_id', 'address', 'latitude', 'longitude',
+    'seat_limit', 'registration_deadline', 'cancellation_cutoff_minutes', 'price', 'currency_id']
+
+
 class DashboardForm(forms.Form):
-    def __init__(self, serializer, language, data=None, files=None, initial=None, references=None):
-        self.api_serializer, self.language = serializer, language
-        self.references = references or {}
+    """`omit` leaves out fields the API would refuse. `zone` reads dates when the form has no zone field."""
+
+    def __init__(self, serializer, language, data=None, files=None, initial=None, references=None, omit=(), zone=None, choices=None):
+        self.api_serializer, self.language, self.omit = serializer, language, omit
+        self.references, self.zone = references or {}, zone
         super().__init__(data=data, files=files, initial=initial)
-        for name, field in serializer().fields.items():
-            if field.read_only or name in ('id', 'created_at', 'policy_id', 'item_id', 'token'):
+        fields = serializer().fields.items()
+        if serializer.__name__ in ('EventSerializer', 'ServiceSerializer'):
+            fields = sorted(fields, key=lambda entry: ORDER.index(entry[0]) if entry[0] in ORDER else len(ORDER))
+        for name, field in fields:
+            if field.read_only or name in omit or name in ('id', 'created_at', 'policy_id', 'item_id', 'token'):
                 continue
             options = {'label': label(name, language), 'required': field.required and not field.allow_null}
+            if isinstance(field, api.DateTimeField):
+                if 'time_zone' in serializer().fields and 'time_zone' not in omit:
+                    options['help_text'] = word(language, 'بتوقيت المنطقة الزمنية المحددة في هذا النموذج.', 'In the time zone chosen in this form.')
+                else:
+                    options['label'] += f' ({dates.zone_label(zone or "UTC", language)})'
+            if name == 'approved':
+                options['help_text'] = word(language, 'اتركه دون تحديد للرفض، واكتب السبب.', 'Leave it unticked to reject, and give the reason.')
+            if name in (choices or {}):
+                self.fields[name] = forms.TypedChoiceField(choices=choices[name], coerce=int, **options)
+                continue
             default = field.default
             if default is not api.empty:
                 options['initial'] = default() if callable(default) else default
@@ -38,13 +60,13 @@ class DashboardForm(forms.Form):
             if name == 'hours':
                 continue
             if name in self.references:
-                choices = self.references[name]
+                listed = self.references[name]
                 if name == 'category_ids':
-                    html = forms.TypedMultipleChoiceField(choices=choices,coerce=int,**options)
+                    html = forms.TypedMultipleChoiceField(choices=listed,coerce=int,widget=forms.CheckboxSelectMultiple,**options)
                 else:
-                    html = forms.TypedChoiceField(choices=[('',word(language,'اختر','Choose'))]+choices,coerce=int,empty_value=None,**options)
+                    html = forms.TypedChoiceField(choices=[('',word(language,'اختر','Choose'))]+listed,coerce=int,empty_value=None,**options)
             elif isinstance(field,api.ChoiceField):
-                html = forms.ChoiceField(choices=[(value,label(value,language)) for value in field.choices],**options)
+                html = forms.ChoiceField(choices=[(value,choice(value,language)) for value in field.choices],**options)
             elif isinstance(field,api.BooleanField):
                 html = forms.BooleanField(**{**options,'required':False})
             elif isinstance(field,api.IntegerField):
@@ -60,7 +82,7 @@ class DashboardForm(forms.Form):
             elif isinstance(field,api.EmailField):
                 html = forms.EmailField(**options)
             else:
-                attrs = {}
+                attrs = {'list': 'time-zones', 'autocomplete': 'off', 'dir': 'ltr'} if name == 'time_zone' else {}
                 widget = forms.TextInput
                 if 'password' in name:
                     widget=forms.PasswordInput
@@ -81,17 +103,17 @@ class DashboardForm(forms.Form):
         if 'password' in self.fields and serializer.__name__ not in ('LoginSerializer','ChangeEmailSerializer','DeleteSerializer'):
             self.fields['password'].help_text=word(language,f'على الأقل {settings.PASSWORD_MIN_LENGTH} أحرف',f'At least {settings.PASSWORD_MIN_LENGTH} characters')
         if initial:
-            zone = ZoneInfo(initial.get('time_zone') or 'UTC')
+            local = ZoneInfo(initial.get('time_zone') or zone or 'UTC')
             for name, field in serializer().fields.items():
                 value = initial.get(name)
                 if value and isinstance(field,api.DateTimeField):
                     parsed = datetime.fromisoformat(str(value).replace('Z','+00:00'))
-                    self.initial[name] = parsed.astimezone(zone).replace(tzinfo=None).isoformat()
+                    self.initial[name] = parsed.astimezone(local).replace(tzinfo=None).isoformat()
             self.initial['image_ids'] = ','.join(map(str,initial.get('image_ids',[])))
 
     def api_data(self):
         data = {key:value for key,value in self.cleaned_data.items() if key not in ('image_files','pdf_file','photo_file')}
-        zone = data.get('time_zone') or 'UTC'
+        zone = data.get('time_zone') or self.zone or 'UTC'
         try:
             local_zone=ZoneInfo(zone)
         except (ValueError,ZoneInfoNotFoundError):
@@ -119,7 +141,7 @@ class DashboardForm(forms.Form):
                 data[key]=value.isoformat() if value else None
             elif isinstance(field,api.ListField) and key=='image_ids':
                 try: data[key]=[int(value) for value in value.split(',') if value]
-                except ValueError: raise forms.ValidationError('Invalid photos')
+                except ValueError: raise forms.ValidationError(word(self.language,'تعذر قراءة قائمة الصور. أعد تحميل الصفحة ثم حاول مجدداً.','The photo list could not be read. Reload the page and try again.'))
             elif value is None and not field.allow_null:
                 data.pop(key)
         return data

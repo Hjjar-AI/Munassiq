@@ -1,5 +1,5 @@
 from django import template
-from dashboard.labels import word
+from dashboard.labels import choice, word
 
 register=template.Library()
 
@@ -7,6 +7,22 @@ register=template.Library()
 @register.simple_tag(takes_context=True)
 def bi(context,arabic,english):
     return word(context.get('lang','ar'),arabic,english)
+
+
+@register.simple_tag(takes_context=True)
+def state(context,value):
+    return choice(value,context.get('lang','ar'))
+
+
+@register.filter
+def words(value):
+    return value.split()
+
+
+@register.filter
+def filled(values):
+    """The links this person may use; `link()` returns None for the others."""
+    return [value for value in values or [] if value]
 
 
 @register.filter

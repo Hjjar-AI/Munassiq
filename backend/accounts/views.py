@@ -1,4 +1,5 @@
 from datetime import timedelta
+from django.conf import settings
 from django.db import transaction
 from django.core.exceptions import RequestDataTooBig
 from django.shortcuts import get_object_or_404, render
@@ -293,7 +294,7 @@ class AdminAuditView(InputView):
 
 
 def account_link(request):
-    response = render(request, 'accounts/account_link.html')
+    response = render(request, 'accounts/account_link.html', {'password_length': settings.PASSWORD_MIN_LENGTH})
     response['Cache-Control'] = 'no-store'
     response['Referrer-Policy'] = 'no-referrer'
     return response

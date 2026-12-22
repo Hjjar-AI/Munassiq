@@ -1,0 +1,7 @@
+{% load dashboard_tags l10n %}{% if payload.online_url %}<p><a href="{{ payload.online_url }}" rel="noopener noreferrer">{% bi 'رابط الحضور عبر الإنترنت' 'Online attendance link' %}</a></p>{% endif %}
+{% if payload.registration_url %}<p><a href="{{ payload.registration_url }}" rel="noopener noreferrer">{% bi 'رابط التسجيل الخارجي' 'External registration link' %}</a></p>{% endif %}
+{% if payload.service_id %}<p><a href="{% url 'dashboard:detail' 'service' payload.service_id %}">{% bi 'نقطة الخدمة المستضيفة' 'Service venue' %}</a></p>{% endif %}
+<div class="actions">{% if payload.phone %}<a class="button" href="tel:{{ payload.phone }}">{% bi 'اتصال' 'Call' %}</a>{% endif %}
+{% if payload.latitude != None and payload.longitude != None %}<a class="button secondary" href="https://www.openstreetmap.org/directions?to={{ payload.latitude|unlocalize }}%2C{{ payload.longitude|unlocalize }}" rel="noopener noreferrer">{% bi 'الاتجاهات' 'Directions' %}</a>{% endif %}
+{% if payload.address %}<button type="button" data-copy="{{ payload.address }}">{% bi 'نسخ العنوان' 'Copy address' %}</button>{% endif %}
+<button type="button" data-share data-title="{{ title }}">{% bi 'مشاركة' 'Share' %}</button></div>

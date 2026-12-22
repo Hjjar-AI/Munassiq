@@ -19,6 +19,13 @@ TRANSITIONS = {
 }
 
 
+def notify(user, kind, **metadata):
+    """Queue a push, or an email when this person has no phone to send it to."""
+    notice = Notice.objects.create(user=user, kind=kind, metadata=metadata)
+    from notifications.services import email_without_app
+    email_without_app(notice)
+
+
 def occupied(occurrence):
     return occurrence.registrations.filter(state__in=SEATED).count()
 
@@ -34,11 +41,10 @@ def transition(record, state, reason, notice_kind=None):
         record.reconfirm_deadline = None
     record.save()
     RegistrationTransition.objects.create(registration=record, occurrence_key=str(record.occurrence_id), old_state=old, new_state=state, reason=reason)
-    Notice.objects.create(user=record.user, kind=notice_kind or ('waitlist.promoted' if reason == 'waitlist.promotion' else 'registration.'+state),
-        metadata={'occurrence_id': record.occurrence_id, 'registration_id': record.pk,
-            'old_state': old, 'state': state, 'reason': reason,
-            'starts_at': record.occurrence.starts_at.isoformat(),
-            'reconfirm_deadline': record.reconfirm_deadline.isoformat() if record.reconfirm_deadline else None})
+    notify(record.user, notice_kind or ('waitlist.promoted' if reason == 'waitlist.promotion' else 'registration.'+state),
+        occurrence_id=record.occurrence_id, registration_id=record.pk, old_state=old, state=state, reason=reason,
+        starts_at=record.occurrence.starts_at.isoformat(),
+        reconfirm_deadline=record.reconfirm_deadline.isoformat() if record.reconfirm_deadline else None)
     return record
 
 
@@ -121,7 +127,8 @@ def cancel(user, registration_id, force=False, reason='user.cancel'):
         deadline = record.reconfirm_deadline if record.state == 'pending_reconfirm' else cutoff
         if timezone.now() >= deadline:
             raise ValidationError('Cancellation cutoff has passed.')
-    transition(record, 'cancelled', reason)
+    # A removal is somebody else's decision, so it carries the written reason.
+    transition(record, 'cancelled', reason, notice_kind='registration.removed' if force else None)
     if force:
         from .services import is_reviewer
         if is_reviewer(user):
@@ -191,9 +198,9 @@ def reschedule(actor, occurrence_id, starts_at, duration_minutes, time_zone):
                     transition(record, 'pending_reconfirm', 'event.rescheduled', 'event.rescheduled')
         # Unchanged states also need the new-time notification.
         if record.state == old_state:
-            Notice.objects.create(user=record.user, kind='event.rescheduled', metadata={
-                'occurrence_id': occurrence.pk, 'starts_at': starts_at.isoformat(), 'optional_reconfirm': short_notice, 'state': record.state,
-                'reconfirm_deadline': record.reconfirm_deadline.isoformat() if record.reconfirm_deadline else None})
+            notify(record.user, 'event.rescheduled', occurrence_id=occurrence.pk, starts_at=starts_at.isoformat(),
+                optional_reconfirm=short_notice, state=record.state,
+                reconfirm_deadline=record.reconfirm_deadline.isoformat() if record.reconfirm_deadline else None)
     if is_reviewer(actor):
         audit(actor, 'event.reschedule', occurrence)
     return occurrence

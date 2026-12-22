@@ -69,11 +69,19 @@ def queue_token(user, purpose, target_email=''):
     labels = {'verify': ('تأكيد البريد الإلكتروني', 'Verify email'),
         'reset': ('إعادة تعيين كلمة المرور', 'Reset password'),
         'change_email': ('تأكيد تغيير البريد الإلكتروني', 'Confirm email change')}
-    ar, en = labels[purpose]
-    EmailMessage.objects.filter(user=user, subject=f'{ar} / {en}', sent_at=None).delete()
-    EmailMessage.objects.create(user=user, recipient=target_email or user.email,
-        subject=f'{ar} / {en}', expires_at=record.expires_at,
-        body=f'{ar}\nاستخدم الرابط التالي. لا تشاركه مع أحد.\n\n{en}\nUse this link. Do not share it.\n\n{link}')
+    purposes = {'verify': ('لتأكيد بريدك في حسابك على مُنسِّق', 'to verify the email address of your Munassiq account'),
+        'reset': ('لاختيار كلمة مرور جديدة لحسابك على مُنسِّق', 'to choose a new password for your Munassiq account'),
+        'change_email': ('لاستخدام هذا البريد في حسابك على مُنسِّق', 'to use this address for your Munassiq account')}
+    (ar, en), (ar_use, en_use) = labels[purpose], purposes[purpose]
+    ar_life, en_life = ('24 ساعة', '24 hours') if purpose == 'verify' else ('ساعة واحدة', '1 hour')
+    subject = f'{ar} · مُنسِّق / {en} · Munassiq'
+    EmailMessage.objects.filter(user=user, subject=subject, sent_at=None).delete()
+    # The link stays on the last line, where mail apps reliably make it tappable.
+    EmailMessage.objects.create(user=user, recipient=target_email or user.email, subject=subject, expires_at=record.expires_at,
+        body=f'{ar}\nاستخدم الرابط أدناه {ar_use}. تنتهي صلاحيته بعد {ar_life}، ويعمل مرة واحدة. لا تشاركه مع أحد.\n'
+            'إن لم تطلب هذه الرسالة، فتجاهلها ولن يتغير شيء.\n\n'
+            f'{en}\nUse the link below {en_use}. It works once and expires in {en_life}. Do not share it.\n'
+            f'If you did not ask for this, ignore this email and nothing will change.\n\n{link}')
 
 
 @transaction.atomic
