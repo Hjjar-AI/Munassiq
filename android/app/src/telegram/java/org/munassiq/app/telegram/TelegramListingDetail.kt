@@ -71,7 +71,7 @@ internal fun ListingDetail(
             onPreference()
             if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        if (offset != null) BlockedNotifications(reminderChannel, preferenceVersion)
+        if (offset != null) BlockedNotifications(listOf(reminderChannel), preferenceVersion)
     }
     if (listing.description.isNotBlank()) {
         ExpandableText(listing.description)

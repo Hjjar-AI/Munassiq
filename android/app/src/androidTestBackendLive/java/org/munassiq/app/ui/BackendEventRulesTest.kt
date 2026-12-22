@@ -85,6 +85,15 @@ class BackendEventRulesTest {
     }
 
     @Test
+    fun aSearchCanHaveSeveralWordsAndIsSentWithoutTheSpacesAroundIt() {
+        // The field shows the draft after every key, so the space before the second word has to survive.
+        val typing = BrowseFilters.of(BrowseFilters("علم ", sort = "date").path("events"), "events")
+        assertEquals("علم ", typing.query)
+        assertEquals("علم النفس", typing.copy(query = typing.query + "النفس ").tidy.query)
+        assertEquals(BrowseFilters("علم", sort = "date"), typing.tidy)
+    }
+
+    @Test
     fun workingHoursKeepOvernightRangesAndTheApisDayNumbers() {
         val rows = JSONArray().put(JSONObject().put("day", 5).put("start", "22:00").put("end", "02:00"))
             .put(JSONObject().put("day", 0).put("start", "09:00").put("end", "17:00"))

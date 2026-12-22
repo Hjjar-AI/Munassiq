@@ -1,12 +1,14 @@
 package org.munassiq.app.telegram
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.munassiq.app.ui.DayHours
 import org.munassiq.app.ui.nextHours
 import org.munassiq.app.ui.openReminders
+import org.munassiq.app.ui.reminderAhead
 import java.time.Instant
 
 class CatalogFilterTest {
@@ -65,6 +67,16 @@ class CatalogFilterTest {
         assertEquals(listOf(15, 45, 60), openReminders(presets, 45, now.plusSeconds(3 * 3600), now))
         assertEquals(emptyList<Int>(), openReminders(presets, null, now.plusSeconds(600), now))
         assertEquals(presets, openReminders(presets, null, null, now))
+    }
+
+    @Test
+    fun aReminderIsOverFromItsOwnMinuteOnAndNeverInSettings() {
+        val start = now.plusSeconds(3600)
+        assertTrue(reminderAhead(59, start, now))
+        assertFalse(reminderAhead(60, start, now))
+        // An event that was moved closer can leave its reminder behind.
+        assertFalse(reminderAhead(1440, start, now))
+        assertTrue(reminderAhead(1440, null, now))
     }
 
     @Test

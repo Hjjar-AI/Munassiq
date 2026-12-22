@@ -491,3 +491,9 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   eight device tests listed for workflow 03.
 - Kotlin was checked for syntax, imports, call arguments and resources only. Nothing
   was compiled and no emulator ran. The build is the user's next step.
+- Follow-up: the forms split further (`FormFields.kt`); a multi-word
+  search can be typed without the app sending the spaces around it; scroll positions
+  are kept per model, not borrowed across restarts; a failed download now carries the
+  server's message; and the blocked-notification warnings name the channel in use, so
+  turning off new-event alerts alone does not warn about reminders. Two more tests
+  (reminder boundary, multi-word search). Still nothing compiled.

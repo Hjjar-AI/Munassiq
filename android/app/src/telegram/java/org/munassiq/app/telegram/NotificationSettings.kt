@@ -32,7 +32,9 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
     val testPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) sendTest() else testResult = R.string.tg_test_notification_blocked
     }
-    if (favoriteReminder != null || hours > 0) BlockedNotifications(reminderChannel, scope.version)
+    // Reminders and new events can be turned off one by one in Android, so only what is in use here counts.
+    val channels = listOfNotNull(reminderChannel.takeIf { favoriteReminder != null }, alertsChannel.takeIf { hours > 0 })
+    if (channels.isNotEmpty()) BlockedNotifications(channels, scope.version)
     GroupCard(stringResource(R.string.tg_reminders_section)) {
         GroupCardBody {
             Text(stringResource(R.string.tg_favorite_reminder_hint), style = MaterialTheme.typography.bodySmall)

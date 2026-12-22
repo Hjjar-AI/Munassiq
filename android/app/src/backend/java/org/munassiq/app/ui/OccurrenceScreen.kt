@@ -44,6 +44,7 @@ internal fun LazyListScope.registrationStatus(
     if (!row.has("starts_at")) return
     val payload = row.optJSONObject("payload") ?: JSONObject()
     val context = LocalContext.current
+    val arabic = isArabic()
     val now = Instant.now()
     val date = EventDate(row)
     val id = date.id
@@ -92,7 +93,7 @@ internal fun LazyListScope.registrationStatus(
                     }
                 }
             }
-            val facts = itemFacts(context, payload, row.optJSONObject("names"), isArabic()) + dateFacts(context, date)
+            val facts = itemFacts(context, payload, row.optJSONObject("names"), arabic) + dateFacts(context, date)
             if (facts.isNotEmpty()) item { FactGroup(facts) }
             val online = payload.text("online_url")
             if (online.isNotBlank() || eventId != 0L) item {

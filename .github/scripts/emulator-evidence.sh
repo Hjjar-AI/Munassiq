@@ -39,6 +39,7 @@ backend_cases=(
   org.munassiq.app.ui.BackendEventRulesTest#theServersClockWinsOverOutdatedRulesOnThePhone
   org.munassiq.app.ui.BackendEventRulesTest#registrationButtonsDisappearWhenTheirDeadlineHasPassed
   org.munassiq.app.ui.BackendEventRulesTest#filtersSurviveTheirOwnAddress
+  org.munassiq.app.ui.BackendEventRulesTest#aSearchCanHaveSeveralWordsAndIsSentWithoutTheSpacesAroundIt
   org.munassiq.app.ui.BackendEventRulesTest#workingHoursKeepOvernightRangesAndTheApisDayNumbers
   org.munassiq.app.ui.BackendEventRulesTest#publishedEventsLeaveTheirDatesToReschedulingWhichKeepsTheLength
   org.munassiq.app.ui.BackendLocalDataTest#cachedQueriesAreIsolatedByAccountAndOnlyMatchingRowsAreReplaced

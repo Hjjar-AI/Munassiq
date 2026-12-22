@@ -98,7 +98,8 @@ class ApiClient(private val vault: SessionVault, private val language: () -> Str
         if (vault.read() != null) request("me/")
         val connection = connection(path, "GET", vault.read()?.optString("access_token"))
         try {
-            if (connection.responseCode !in 200..299) throw ApiFailure(connection.responseCode, "")
+            val status = connection.responseCode
+            if (status !in 200..299) throw ApiFailure(status, connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty().take(8000))
             connection.inputStream.use { stream ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)

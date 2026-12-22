@@ -31,6 +31,7 @@ internal fun TelegramSaved(
     }, now)
     if (entries.isEmpty()) EmptyState(if (reminders != null) Glyph.BELL else Glyph.HEART,
         stringResource(if (reminders != null) R.string.tg_reminders_empty else R.string.tg_saved_empty))
+    else if (reminders != null) BlockedNotifications(listOf(reminderChannel))
     for (entry in entries) ListingCard(entry, entry.isOngoing(now), entry.hours?.isOpen(now) == true, saved = true, unpublished = false,
         bookmarkEnabled = idle, onBookmark = if (entry.kind != ListingKind.EVENT) null else ({ onBookmark(entry) })) { onOpen(entry.id) }
 }

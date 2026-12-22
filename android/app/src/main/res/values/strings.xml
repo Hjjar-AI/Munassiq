@@ -349,7 +349,8 @@
     <string name="read_more">عرض المزيد</string>
     <string name="read_less">عرض أقل</string>
     <string name="reminder_too_late">فات وقت ضبط تذكير لهذا الموعد.</string>
-    <string name="notifications_blocked">الإشعارات متوقفة لهذا التطبيق في إعدادات أندرويد، فلن تصلك التذكيرات.</string>
+    <string name="reminder_passed">فات وقت هذا التذكير.</string>
+    <string name="notifications_blocked">الإشعارات متوقفة لهذا التطبيق في إعدادات أندرويد، فلن تصلك.</string>
     <string name="notification_settings">إعدادات الإشعارات</string>
     <string name="state_registered">مقعدك محفوظ.</string>
     <string name="registered_too_late">مقعدك محفوظ. انتهت مهلة إلغاء التسجيل.</string>

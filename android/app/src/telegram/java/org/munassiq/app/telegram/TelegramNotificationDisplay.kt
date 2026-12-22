@@ -17,7 +17,7 @@ import org.munassiq.app.withDisplayLanguage
 import java.time.Instant
 
 internal const val reminderChannel = "telegram-event-reminders"
-private const val alertsChannel = "telegram-new-events"
+internal const val alertsChannel = "telegram-new-events"
 internal const val telegramTestNotificationId = 0x4D4E
 /** The listing a notification is about, so that opening it leads there. */
 internal const val telegramListingExtra = "org.munassiq.app.telegram.LISTING"

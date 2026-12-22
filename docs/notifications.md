@@ -55,8 +55,10 @@ People without the app get changes to their own place by email: an event that wa
 cancelled, removed or moved, a seat from the waitlist, and a registration that was
 removed or expired (`EMAILED` in `notifications/services.py`). `send_account_emails`
 sends them, so this works without Firebase. The email is skipped only when
-`FCM_ENABLED` is on and the person has a registered device. Everything else stays
-push-only, and the website says that reminders need the app.
+`FCM_ENABLED` is on and the person has a registered device. Decisions on organizer
+applications are emailed directly too, whatever the person's devices (see
+`accounts.md`); every other notice stays push-only, and the website says that
+reminders need the app.
 
 Tapping a push opens the event or listing it is about. Removed events and lost
 registrations open My registrations, digests open their events, and application

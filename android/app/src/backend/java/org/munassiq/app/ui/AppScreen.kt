@@ -63,7 +63,9 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
     var question by remember { mutableStateOf<Confirmation?>(null) }
     var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     var closedUpdate by remember { mutableIntStateOf(prefs.getInt("closed_update", 0)) }
-    val visited = rememberSaveableStateHolder()
+    // Tied to this model: after Android ends the app, a new model numbers its screens from zero again, and they must not
+    // take over the scroll positions of other pages.
+    val visited = key(model) { rememberSaveableStateHolder() }
     val snackbar = remember { SnackbarHostState() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         DeviceSync.enqueue(context)

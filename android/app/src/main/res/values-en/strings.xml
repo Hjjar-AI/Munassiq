@@ -348,7 +348,8 @@
     <string name="read_more">Read more</string>
     <string name="read_less">Read less</string>
     <string name="reminder_too_late">It is too late to set a reminder for this date.</string>
-    <string name="notifications_blocked">Android is blocking notifications from this app, so reminders will not reach you.</string>
+    <string name="reminder_passed">The time of this reminder has passed.</string>
+    <string name="notifications_blocked">Android is blocking notifications from this app, so they will not reach you.</string>
     <string name="notification_settings">Notification settings</string>
     <string name="state_registered">Your seat is confirmed.</string>
     <string name="registered_too_late">Your seat is confirmed. It is too late to cancel.</string>

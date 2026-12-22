@@ -91,8 +91,8 @@ review package/signing identity before the first real distribution.
 - `ui/EventFacts.kt`: what API rows mean, in the website's words. Keep it in step with
   `backend/dashboard/cards.py`. `ui/AppScreen.kt` holds navigation, notices and dialogs;
   lists, filters, login, follows, event, date and settings screens have their own files.
-- `ui/NativeForms.kt`, `FormSession.kt`, `FormsScreen.kt`: form definitions, typed
-  values with their conversion, and the fields themselves.
+- `ui/NativeForms.kt`, `FormSession.kt`, `FormsScreen.kt`, `FormFields.kt`: form
+  definitions, typed values with their conversion, and the fields themselves.
 - `ui/MapScreen.kt`: Compose OpenStreetMap canvas, manual pan/zoom/pick and service
   marker grouping; no WebView, GPS, or location permission.
 - `notifications/`: session-bound FCM device sync and receipt-time quiet-hour

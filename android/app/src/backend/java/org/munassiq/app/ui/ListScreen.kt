@@ -1,6 +1,5 @@
 package org.munassiq.app.ui
 
-import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -32,7 +31,6 @@ internal suspend fun followed(model: AppViewModel, key: String): Set<Long> {
 internal fun ListScreen(model: AppViewModel, state: UiState, ask: (Confirmation) -> Unit, withAccount: (Boolean, () -> Unit) -> Unit) {
     val title = state.screen.title
     val entries = rows(state.data)
-    val context = LocalContext.current
     val arabic = isArabic()
     val now = Instant.now()
     val user = state.user?.optLong("id")
@@ -64,11 +62,11 @@ internal fun ListScreen(model: AppViewModel, state: UiState, ask: (Confirmation)
                 item { EmptyState(Glyph.USER, label("signin_to_view"), actionLabel = label("login"), onAction = { model.open(loginScreen) }) }
                 return@LazyColumn
             }
-            if (title == "events" && state.depth == 0) announcements(model, context, arabic)
+            if (title == "events" && state.depth == 0) announcements(model, arabic)
             if (browsing) item(key = "filters") {
                 val filters = BrowseFilters.of(draft, title)
                 FilterBar(model, title, filters, applied, references, onChange = { draft = it.path(title) },
-                    onApply = { if (filters != applied) apply(filters) }, onClear = { model.clearFilters(title) })
+                    onApply = { if (filters.tidy != applied) apply(filters.tidy) }, onClear = { model.clearFilters(title) })
             }
             if (title == "mine" && hasRole(state.user, "organizer")) item(key = "guide") { OrganizerGuide(model, arabic) }
             loadState(state.waiting, state.loadError, { model.refresh() }, if (entries.isEmpty()) ({ EmptyList(model, state, withAccount) }) else null)
@@ -98,7 +96,7 @@ internal fun ListScreen(model: AppViewModel, state: UiState, ask: (Confirmation)
 }
 
 /** Notices from the team. Closing one hides it for good on this device. */
-private fun LazyListScope.announcements(model: AppViewModel, context: Context, arabic: Boolean) {
+private fun LazyListScope.announcements(model: AppViewModel, arabic: Boolean) {
     val language = if (arabic) "ar" else "en"
     items(model.announcements.filter { it.optLong("id") !in model.closedAnnouncements }, key = { "announcement:" + it.optLong("id") }) { row ->
         AnnouncementCard(row.text("title_$language"), row.text("body_$language")) { model.closeAnnouncement(row.optLong("id")) }

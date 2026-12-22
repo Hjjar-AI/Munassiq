@@ -23,10 +23,12 @@ internal data class BrowseFilters(
 ) {
     /** How many of the hidden controls are in use. */
     val count: Int get() = listOf(country, city, category, currency).count(String::isNotBlank) + listOf(archive, openNow).count { it }
+    /** What to search for. The draft itself keeps the space after a word, or a second word could not be typed. */
+    val tidy: BrowseFilters get() = copy(query = query.trim())
 
     fun path(kind: String): String {
         val address = Uri.Builder()
-        for ((key, value) in listOf("q" to query.trim(), "sort" to sort, "country" to country, "city" to city, "category" to category,
+        for ((key, value) in listOf("q" to query, "sort" to sort, "country" to country, "city" to city, "category" to category,
             "currency" to currency, "archive" to (if (archive) "true" else ""), "open_now" to (if (openNow) "true" else "")))
             if (value.isNotBlank()) address.appendQueryParameter(key, value)
         return "$kind/?" + address.build().encodedQuery
@@ -83,7 +85,7 @@ internal fun FilterBar(
                 }
             }
         }
-        if (filters != applied) Button(onClick = onApply, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        if (filters.tidy != applied) Button(onClick = onApply, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             enabled = filters.sort != "price" || filters.currency.isNotBlank()) { Text(label("apply_filters")) }
         else if (applied != BrowseFilters.of("", kind)) TextButton(onClick = onClear) { Text(stringResource(R.string.clear_filters)) }
     }
