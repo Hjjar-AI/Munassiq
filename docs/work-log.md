@@ -467,3 +467,27 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
 - Added host regression tests and offline Live emulator fixtures. Hosted signing,
   Gradle compilation, Android instrumentation, live Telegram acceptance, signed
   update installation, and physical-device behavior await their verification runs.
+
+## 2026-12-21 — UI review, implemented
+
+- Backend: Arabic wording for every API error, event times in words (`core/dates.py`),
+  pushes and emails that name the event, essential emails for people without the app,
+  and written reasons that reach the person concerned. The API gained registration
+  details, place and category names, date filters and lookups by ID. No migration.
+- Dashboard: one card builder per section (`cards.py`), readable pages in place of raw
+  data, named confirmations, a date filter, error pages, and restyled account links.
+  Full suite passed: 194 tests, 33 of them new. Viewed in headless Chromium with no
+  axe-core violations; limits are listed in dashboard.md.
+- Backend Android app: event times in the event's own zone, registration state and
+  reconfirmation, guest and unverified-email prompts, Retry for failed loads, Back that
+  keeps its place, forms that survive rotation, searchable city and zone pickers,
+  reminder presets, and notification taps that lead to the right screen.
+- Telegram app: undo for removed favourites, reasons and next-turn times on actions
+  that need a turn, a rota timeline with a colour per admin, rename dialogs, sorted
+  Saved and Reminders, and reminders that show the time and place and open the event.
+- Split the large screen files, shared their pickers and states in `main`, and gave
+  both apps one icon enum. Removed 45 unused or duplicated Telegram strings.
+- Added 14 Android tests: six JVM tests for filtering, ordering and reminder rules, and
+  eight device tests listed for workflow 03.
+- Kotlin was checked for syntax, imports, call arguments and resources only. Nothing
+  was compiled and no emulator ran. The build is the user's next step.

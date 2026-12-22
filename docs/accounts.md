@@ -46,6 +46,10 @@ organizer and rejection leaves roles unchanged. Documents are removed after the
 committed decision. Decisions queue bilingual email and an essential push intent;
 the configured notification worker attempts delivery.
 
+Account emails name Munassiq, say how long the link lasts and what to do if you did
+not ask for it. API errors follow `Accept-Language`: `core/messages.py` holds the
+Arabic wording, and a test fails when an error in the code has none.
+
 ## Data deletion and export
 
 Account export includes current account details, consents, application metadata

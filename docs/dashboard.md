@@ -35,7 +35,9 @@ This runs isolated tests and does not launch a browser or compile/build assets.
 - Organizers: My items, event/service creation, image/PDF uploads, multiple daily
   service-hour ranges, standard location choices and manual map picking. Edits
   await review while the live version remains visible; statuses/reasons appear
-  in My items. Duplicate-event forms require a new start. Similar service names
+  in My items, with the reviewer's reason or warning. A published event's edit form
+  leaves out its date and length and links to Reschedule, because only that tells
+  registrants. Duplicate-event forms require a new start. Similar service names
   require an explicit confirmation before creating the pending item.
 - Event occurrence: registration, calendar download and reminders. Owners see
   registrants, required-reason removal, stats and private CSV/PDF links (including
@@ -43,6 +45,8 @@ This runs isolated tests and does not launch a browser or compile/build assets.
   Moderators see rosters only where the existing API allows stewardship; they
   do not gain statistics access. Past/cancelled/archived occurrences show a
   read-only notice; staff descriptive archive corrections use the review editor.
+  Results say whether the person got a seat or joined the waitlist, and pages offer
+  only the actions that can still work.
 - Moderators: content queue, reviewer names/locks, claim/decision, all-status
   management list, immediate audited corrections, hide/delete/restore, applications
   and private credential download, reports, feedback, category editing.
@@ -78,9 +82,9 @@ both clients. No access/refresh tokens are placed in HTML or JavaScript storage.
 Credential/media/export downloads reuse API permissions. Dashboard responses
 are not cached. Templates escape submitted text; policy text is displayed as
 text, not trusted HTML. Signup submits the displayed policy version and rejects
-stale consent if an admin publishes a new version in the meantime. Some API
-validation detail remains in its existing server language (often English); full
-Arabic error-copy review remains part of localization acceptance.
+stale consent if an admin publishes a new version in the meantime. Errors appear
+in the page's language beside the field they concern. Expired forms, missing pages
+and server errors have their own bilingual pages with a way back.
 
 Photo/PDF selection uploads files individually with CSRF when JavaScript is
 enabled, avoiding one large multi-file request. Save the form to attach uploaded
@@ -91,8 +95,8 @@ removing a PDF has a separate checkbox. File limits/types still apply server-sid
 
 Local event times are converted using the selected IANA zone, rejecting ambiguous
 or nonexistent DST times. Date precision is preserved when editing existing API
-content. Public detail cards show event-local dates and browser-local dates;
-browser date formatting follows the phone/computer locale.
+content. Pages write event dates in words in the event's own time zone. They name
+the zone only for readers whose own clock shows a different time.
 
 ## Maps and verification limits
 
@@ -108,7 +112,9 @@ shown in the footer.
 
 Server integration tests exercise rendered HTML, form submissions, permissions,
 CSRF, cookies/refresh, multipart credentials/media, exports and workflow behavior.
-No supported browser-preview tool was available: layout, map tile requests,
-interactive clustering, clipboard/share, screen readers and actual mobile browser
-behavior have not been visually/runtime verified. No builds, compilation,
-packaging, production services or public deployment ran.
+On 21 December 2026 about 35 pages were viewed in headless Chromium with seeded
+data, in Arabic and English, at 1280 and 390 px. axe-core reported no violations on
+22 of them at both widths. Still unverified in a browser: map tiles, city search,
+a failed upload, submitting the emailed account link, the live 500 page, clipboard
+and share, real screen readers and real phones. No production services or public
+deployment ran.

@@ -2,7 +2,8 @@
 
 Milestone 4 supplies device/follow/preferences APIs, reminder/digest generation,
 FCM delivery/retries, announcements/banners, public app settings and admin-wide
-statistics. Android is not implemented; real Firebase delivery is unverified.
+statistics. The Android app receives these messages; real Firebase delivery is
+unverified.
 There is no notification inbox.
 
 ## Setup
@@ -41,6 +42,25 @@ due deliveries. Disabled FCM refuses to consume work. Run every minute using the
 customized notification systemd examples; none is installed automatically. Keep
 existing account-email/cleanup/content jobs running too. Batches are deliberately
 small; backlogs need repeated runs. Each invocation records a maintenance run.
+
+## What messages say
+
+`notifications/text.py` writes every push and email, so both name the event, its
+date and anything the reader must do. A reschedule states the new date and the
+reconfirmation deadline, or that the seat is kept. Rejections, warnings and
+removals include the written reason. Push titles are capped at 160 characters and
+bodies at 600. Pushes follow the account's language; emails are bilingual.
+
+People without the app get changes to their own place by email: an event that was
+cancelled, removed or moved, a seat from the waitlist, and a registration that was
+removed or expired (`EMAILED` in `notifications/services.py`). `send_account_emails`
+sends them, so this works without Firebase. The email is skipped only when
+`FCM_ENABLED` is on and the person has a registered device. Everything else stays
+push-only, and the website says that reminders need the app.
+
+Tapping a push opens the event or listing it is about. Removed events and lost
+registrations open My registrations, digests open their events, and application
+decisions open My applications.
 
 ## API paths
 
