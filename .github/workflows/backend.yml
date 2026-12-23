@@ -10,6 +10,15 @@ jobs:
   backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      DJANGO_SETTINGS_MODULE: config.test_settings
+      DJANGO_SECRET_KEY: munassiq-ci-test-key-munassiq-ci-test-key-munassiq-ci-test
+      DJANGO_DEBUG: "true"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DJANGO_HTTPS_ONLY: "false"
+      APP_PUBLIC_URL: http://127.0.0.1:8765
+      APP_RUNTIME_DIR: ${{ runner.temp }}/munassiq-runtime
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -18,17 +27,13 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/ci-python"
           "$RUNNER_TEMP/ci-python/bin/pip" install --disable-pip-version-check --only-binary=:all: -r backend/requirements.txt
+      - name: Check migrations are complete
+        working-directory: backend
+        run: |
+          mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
+          "$RUNNER_TEMP/ci-python/bin/python" -B -m django makemigrations --check --dry-run
       - name: Run backend tests
         working-directory: backend
-        env:
-          DJANGO_SETTINGS_MODULE: config.test_settings
-          DJANGO_SECRET_KEY: munassiq-ci-test-key-munassiq-ci-test-key-munassiq-ci-test
-          DJANGO_DEBUG: "true"
-          DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
-          DJANGO_HTTPS_ONLY: "false"
-          APP_PUBLIC_URL: http://127.0.0.1:8765
-          APP_RUNTIME_DIR: ${{ runner.temp }}/munassiq-runtime
-          PYTHONDONTWRITEBYTECODE: "1"
         run: |
           set -o pipefail
           mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
