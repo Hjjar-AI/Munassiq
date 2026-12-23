@@ -56,8 +56,8 @@ internal fun ListingDetail(
         ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
     }) else null
     CatalogDetailTitle(listing.kind.glyph(), telegramListingTitle(listing.title), titleAction = favoriteAction) {
-        if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), Tone.Warning)
-        else if (listing.isOngoing(now)) StatusPill(stringResource(R.string.tg_ongoing), Tone.Success)
+        if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), tone = Tone.Warning)
+        else if (listing.isOngoing(now)) StatusPill(stringResource(R.string.tg_ongoing), tone = Tone.Success)
         EventHeader(listing.start?.let { catalogEventTime(context, it, listing.end, catalogZone, weekday = true) }, listing.location, damascusNotes(listing))
         listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
     }
@@ -100,7 +100,7 @@ internal fun ListingDetail(
             GroupCardBody {
                 Text(if (hours.zone == "Asia/Damascus") stringResource(R.string.tg_damascus) else zone.getDisplayName(java.time.format.TextStyle.FULL, locale))
                 val openNow = hours.isOpen(now)
-                StatusPill(stringResource(if (openNow) R.string.tg_open_now else R.string.tg_closed_now), if (openNow) Tone.Success else Tone.Neutral)
+                StatusPill(stringResource(if (openNow) R.string.tg_open_now else R.string.tg_closed_now), tone = if (openNow) Tone.Success else Tone.Neutral)
                 WeeklyHoursTable(hours.byDay(), now.atZone(zone).dayOfWeek)
             }
         }

@@ -117,7 +117,7 @@ internal fun BackupSettings(scope: SettingsScope, current: Snapshot, onRota: () 
                 OutlinedButton(enabled = scope.idle, onClick = { verify.launch(inviteTypes) }) {
                     Text(stringResource(R.string.tg_verify_backup))
                 }
-                if (demoBackupVerified) StatusPill(stringResource(R.string.tg_demo_backup_verified), Tone.Success)
+                if (demoBackupVerified) StatusPill(stringResource(R.string.tg_demo_backup_verified), tone = Tone.Success)
             } else {
                 Box(Modifier.bringIntoViewRequester(inviteFields)) {
                     SecretField(stringResource(R.string.tg_invite_password), model.exportPassword, { model.exportPassword = it })

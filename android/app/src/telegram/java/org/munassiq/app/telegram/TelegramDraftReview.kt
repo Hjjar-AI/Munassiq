@@ -33,7 +33,7 @@ internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: B
             CatalogCard {
                 Text(local?.title ?: remote?.title ?: id, style = MaterialTheme.typography.titleMedium)
                 val tone = when { local == null -> Tone.Error; remote == null -> Tone.Success; else -> Tone.Info }
-                StatusPill(stringResource(if (local == null) R.string.tg_removed else if (remote == null) R.string.tg_added else R.string.tg_edited), tone)
+                StatusPill(stringResource(if (local == null) R.string.tg_removed else if (remote == null) R.string.tg_added else R.string.tg_edited), tone = tone)
                 for (field in changes) {
                     SectionHeader(stringResource(field))
                     Text(stringResource(R.string.tg_current_version), style = MaterialTheme.typography.labelMedium)

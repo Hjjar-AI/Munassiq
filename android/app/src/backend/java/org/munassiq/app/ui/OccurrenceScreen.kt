@@ -67,8 +67,8 @@ internal fun LazyListScope.registrationStatus(
             verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
             item {
                 CatalogDetailTitle(Glyph.EVENTS, title) {
-                    if (special != null) StatusPill(stringResource(special.first), special.second)
-                    else if (!date.isAhead(now)) StatusPill(stringResource(R.string.happening_now), Tone.Success)
+                    if (special != null) StatusPill(stringResource(special.first), tone = special.second)
+                    else if (!date.isAhead(now)) StatusPill(stringResource(R.string.happening_now), tone = Tone.Success)
                     EventHeader(date.words(context), placeText(context, payload), zoneNotes(date))
                     EventHijriCaption(date)
                 }
@@ -164,7 +164,7 @@ private fun LazyListScope.management(
                     Text(name, style = MaterialTheme.typography.titleSmall)
                     Text(person.text("email"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                StatusPill(label(status), statusTone(status))
+                StatusPill(label(status), tone = statusTone(status))
             }
             if (status != "cancelled") TextButton(onClick = { edit(NativeForms.removeRegistration(person.optLong("id"))) },
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(label("remove_registration")) }

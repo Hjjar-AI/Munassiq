@@ -34,10 +34,10 @@ internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, s
         val savedPill = saved && onBookmark == null
         if (ongoing || openNow || savedPill || unpublished)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (ongoing) StatusPill(stringResource(R.string.tg_ongoing), Tone.Success)
-                if (openNow) StatusPill(stringResource(R.string.tg_open_now), Tone.Success)
+                if (ongoing) StatusPill(stringResource(R.string.tg_ongoing), tone = Tone.Success)
+                if (openNow) StatusPill(stringResource(R.string.tg_open_now), tone = Tone.Success)
                 if (savedPill) StatusPill(stringResource(R.string.tg_saved))
-                if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), Tone.Warning)
+                if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), tone = Tone.Warning)
             }
     }
 }

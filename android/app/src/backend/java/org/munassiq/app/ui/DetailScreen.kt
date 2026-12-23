@@ -67,8 +67,8 @@ import java.time.ZoneId
                 CatalogDetailTitle(if (event) Glyph.EVENTS else Glyph.SERVICES, title) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         payload.text(if (event) "mode" else "type").takeIf(String::isNotBlank)?.let { StatusPill(label(it)) }
-                        if (status.isNotBlank() && status != "approved") StatusPill(label(status), statusTone(status))
-                        else if (special != null) StatusPill(stringResource(special.first), special.second)
+                        if (status.isNotBlank() && status != "approved") StatusPill(label(status), tone = statusTone(status))
+                        else if (special != null) StatusPill(stringResource(special.first), tone = special.second)
                     }
                     EventHeader(shownDate?.words(context), placeText(context, payload), shownDate?.let { zoneNotes(it) }.orEmpty(), moreDates(dates, now))
                     shownDate?.let { EventHijriCaption(it) }
@@ -196,8 +196,8 @@ import java.time.ZoneId
     val special = eventState(listOf(date), now)
     CatalogCard(onClick = onOpen) {
         if (special != null || state.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.isNotBlank()) StatusPill(label(state), statusTone(state), glyph = Glyph.REGISTRATIONS)
-            if (special != null) StatusPill(stringResource(special.first), special.second)
+            if (state.isNotBlank()) StatusPill(label(state), tone = statusTone(state), glyph = Glyph.REGISTRATIONS)
+            if (special != null) StatusPill(stringResource(special.first), tone = special.second)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { EventHeader(date.words(LocalContext.current), "", zoneNotes(date)) }
@@ -215,7 +215,7 @@ import java.time.ZoneId
             Avatar(name)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium)
-                if (organizer.optBoolean("verified")) StatusPill(label("verified"), Tone.Success, glyph = Glyph.VERIFIED)
+                if (organizer.optBoolean("verified")) StatusPill(label("verified"), tone = Tone.Success, glyph = Glyph.VERIFIED)
             }
         }
         organizer.text("bio").takeIf(String::isNotBlank)?.let {

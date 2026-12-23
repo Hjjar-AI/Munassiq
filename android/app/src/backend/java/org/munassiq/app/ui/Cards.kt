@@ -63,8 +63,8 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
         if (owned || state != null || hours) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (owned) StatusPill(stringResource(if (event) R.string.event_kind else R.string.service_kind),
                 glyph = if (event) Glyph.EVENTS else Glyph.SERVICES)
-            if (state != null && (!owned || status == "approved")) StatusPill(stringResource(state.first), state.second)
-            else if (owned && status.isNotBlank()) StatusPill(label(status), statusTone(status))
+            if (state != null && (!owned || status == "approved")) StatusPill(stringResource(state.first), tone = state.second)
+            else if (owned && status.isNotBlank()) StatusPill(label(status), tone = statusTone(status))
             if (hours) OpenPill(row.optBoolean("open_now"))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -81,7 +81,7 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
 }
 
 @Composable internal fun OpenPill(open: Boolean) =
-    StatusPill(stringResource(if (open) R.string.open_now else R.string.closed_now), if (open) Tone.Success else Tone.Neutral)
+    StatusPill(stringResource(if (open) R.string.open_now else R.string.closed_now), tone = if (open) Tone.Success else Tone.Neutral)
 
 /** A moderator's own words to the organizer. */
 @Composable internal fun ReviewNotes(row: JSONObject) {
@@ -98,7 +98,7 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
     time: String? = null, place: String = "", zones: List<String> = emptyList(), note: String = "", finished: Boolean = false
 ) {
     CatalogCard(onClick = onOpen) {
-        if (finished) StatusPill(stringResource(R.string.finished)) else StatusPill(label(state), statusTone(state))
+        if (finished) StatusPill(stringResource(R.string.finished)) else StatusPill(label(state), tone = statusTone(state))
         Text(heading, style = MaterialTheme.typography.titleMedium)
         EventHeader(time, place, zones)
         RegistrationText(state, note)
@@ -127,7 +127,7 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun RegistrationStatus(note: RegistrationNote, onCancel: () -> Unit, onReconfirm: () -> Unit) {
     CatalogCard {
-        StatusPill(label(note.state), statusTone(note.state), glyph = Glyph.REGISTRATIONS)
+        StatusPill(label(note.state), tone = statusTone(note.state), glyph = Glyph.REGISTRATIONS)
         RegistrationText(note.state, note.text)
         if (note.reconfirm || note.cancel) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (note.reconfirm) Button(onClick = onReconfirm) { Text(label("reconfirm")) }
@@ -165,7 +165,7 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
     val status = row.text("status")
     CatalogCard {
         // "Approved" means published for a listing, and accepted for a person.
-        if (status.isNotBlank()) StatusPill(if (status == "approved") stringResource(R.string.accepted) else label(status), statusTone(status), glyph = Glyph.REQUESTS)
+        if (status.isNotBlank()) StatusPill(if (status == "approved") stringResource(R.string.accepted) else label(status), tone = statusTone(status), glyph = Glyph.REQUESTS)
         Text(row.text("name").ifBlank { label("requests") }, style = MaterialTheme.typography.titleMedium)
         row.text("workplace").takeIf(String::isNotBlank)?.let { InfoLine(Glyph.SERVICES, it) }
         row.instant("created_at")?.let {
