@@ -30,12 +30,13 @@ fi
 # Name the failure in a workflow annotation, so it is readable without the raw logs.
 report_gradle_failure() {
   local log=$1 status=$2 failure_details='' part
-  local exec_failed lint_found lint_errors top_warnings
+  local exec_failed lint_found lint_errors kotlin_errors top_warnings
   exec_failed=$(grep -m 3 "Execution failed for task" "$log" || true)
   lint_found=$(grep -m 3 "Lint found" "$log" || true)
   lint_errors=$(grep -m 40 ": Error:" "$log" | sed 's#.*/##' | awk '!seen[$0]++ { print; if (++n >= 6) exit }' | cut -c 1-180 || true)
+  kotlin_errors=$(grep -m 40 "^e: " "$log" | awk '!seen[$0]++ { print; if (++n >= 6) exit }' | cut -c 1-200 || true)
   top_warnings=$(top_warning_checks "$log")
-  for part in "$exec_failed" "$lint_found" "$lint_errors"; do
+  for part in "$exec_failed" "$lint_found" "$lint_errors" "$kotlin_errors"; do
     [[ -n $part ]] || continue
     failure_details+="${failure_details:+$'\n'}$part"
   done
