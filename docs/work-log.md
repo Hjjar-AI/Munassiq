@@ -590,3 +590,8 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   `selection=baseline`: runner-only config insertion, all three lint tasks
   with `-Dlint.baselines.continue=true`, verified file uploaded as a one-day
   `lint-baseline` artifact. Workflow 12 file removed; docs updated to match.
+- Baseline generation correction: one Gradle invocation with all three lint
+  tasks does not merge — the first variant creates the file and the rest
+  filter against it (first generated file held only backendLive's 230
+  issues). Generation now runs per variant and merges the three baselines
+  by issue identity in the runner.
