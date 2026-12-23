@@ -504,7 +504,10 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   publishes the failing test names, the first failure line and the test's own
   source line; `run-android-gradle.sh` publishes the Gradle failure block.
   This exposed one real failure: `savedListingOpensFromYouAndCanBeRemoved`
-  times out on API 35 (API 24 passes; backend and live suites pass on both).
+  timed out on API 35 (API 24 passes; backend and live suites pass on both).
+  Root cause: the test tapped the detail header's remove button after scrolling
+  it off-screen; on API 35's profile the tap landed outside the window and
+  silently did nothing. The test now scrolls the button into view first.
 - Workflow 03's build step failed intermittently twice (2 of 5 attempts) with
   no cause captured then; the new annotation will name the next occurrence.
 - Removed 8 strings from `main/res` that no code path uses in either language

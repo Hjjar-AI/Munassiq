@@ -300,7 +300,9 @@ class DemoDeviceTest {
         app.onNodeWithText(title).performScrollTo().performClick()
         app.onNode(hasText(string(R.string.tg_event_reminder)) and hasText(oneHour))
             .performScrollTo().assertIsDisplayed()
-        app.onNodeWithContentDescription(remove).assertIsOn().performClick()
+        // The reminder assertion scrolled the header button off-screen; bring it back
+        // into view, as a reader would, before tapping it.
+        app.onNodeWithContentDescription(remove).performScrollTo().assertIsOn().performClick()
         app.waitUntil(10_000) {
             app.onAllNodes(hasContentDescription(bookmark)).fetchSemanticsNodes().isNotEmpty()
         }
