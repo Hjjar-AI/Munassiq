@@ -68,7 +68,9 @@ private fun zoneSearchKey(value: String) = value.lowercase(Locale.ROOT).replace(
 private fun zoneChoices(locale: Locale): List<ZoneChoice> {
     val names = android.icu.text.TimeZoneNames.getInstance(locale)
     val now = Instant.now()
-    return android.icu.util.TimeZone.getAvailableIDs(android.icu.util.TimeZone.SystemTimeZoneType.CANONICAL_LOCATION, null, null)
+    // The no-argument overload exists since API 14; the filtered one (and its
+    // SystemTimeZoneType argument) needs API 28, which would crash on API 24-27.
+    return android.icu.util.TimeZone.getAvailableIDs()
         .mapNotNull { id -> runCatching { id to zoneRules(id).rules.getOffset(now) }.getOrNull() }
         .sortedWith(compareBy<Pair<String, ZoneOffset>> { it.second.totalSeconds }.thenBy { it.first })
         .map { (id, offset) ->
