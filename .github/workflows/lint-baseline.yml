@@ -1,4 +1,5 @@
 name: 12 - Generate lint baseline
+# Manual dispatch only. The artifact expires after one day; commit the file with the lint config (see docs/git.md).
 'on':
   workflow_dispatch:
 permissions:
