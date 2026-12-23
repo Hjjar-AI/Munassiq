@@ -131,7 +131,7 @@ private fun DutyHeader(current: Snapshot, actor: String?, turn: Turn?, now: Inst
                 !trusted -> stringResource(R.string.tg_turn_unknown)
                 turn == null || assigned == null -> stringResource(R.string.tg_no_turn)
                 else -> stringResource(R.string.tg_active_turn, assigned, telegramMoment(context, turn.until))
-            }, if (mine) Tone.Success else Tone.Neutral)
+            }, tone = if (mine) Tone.Success else Tone.Neutral)
             if (trusted && mine && turn != null && Duration.between(now, turn.until).toMinutes() < 10)
                 Text(stringResource(R.string.tg_turn_ends_soon), style = MaterialTheme.typography.labelMedium)
             if (trusted && !mine) current.rota.next(now, actor)?.let { next ->
