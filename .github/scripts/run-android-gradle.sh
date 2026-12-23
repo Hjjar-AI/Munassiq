@@ -29,15 +29,36 @@ if (( status != 0 )); then
 fi
 # Name the failure in a workflow annotation, so it is readable without the raw logs.
 report_gradle_failure() {
-  local log=$1 status=$2 failure_details
-  failure_details=$(awk '
-    /^FAILURE: Build failed/ { grab = 1 }
-    grab { print; if (++lines >= 14) exit }
-  ' "$log")
-  [[ -n $failure_details ]] || failure_details=$(tail -n 10 "$log")
+  local log=$1 status=$2 failure_details='' part
+  local exec_failed lint_found lint_errors
+  exec_failed=$(grep -m 3 "Execution failed for task" "$log" || true)
+  lint_found=$(grep -m 3 "Lint found" "$log" || true)
+  lint_errors=$(grep -m 6 ": Error:" "$log" | sed 's#.*/##' | cut -c 1-180 || true)
+  for part in "$exec_failed" "$lint_found" "$lint_errors"; do
+    [[ -n $part ]] || continue
+    failure_details+="${failure_details:+$'\n'}$part"
+  done
+  if [[ -z $failure_details ]]; then
+    failure_details=$(awk '
+      /FAILURE: Build failed/ { grab = 1 }
+      grab { print; if (++lines >= 8) exit }
+    ' "$log")
+  fi
+  [[ -n $failure_details ]] || failure_details=$(tail -n 6 "$log")
   failure_details=${failure_details//%/%25}
   failure_details=${failure_details//$'\n'/%0A}
   printf '::error title=Android build failed::Gradle exited with status %s. %s\n' "$status" "$failure_details"
+}
+
+# Count lint and Kotlin compiler warnings so a successful build still reports them.
+report_gradle_warnings() {
+  local log=$1 lint_warnings kotlin_warnings
+  lint_warnings=$(grep -c ": Warning:" "$log" || true)
+  kotlin_warnings=$(grep -c "^w: " "$log" || true)
+  if (( lint_warnings > 0 || kotlin_warnings > 0 )); then
+    printf '::notice title=Gradle warnings::%s lint warnings and %s Kotlin warnings in the build log.\n' \
+      "$lint_warnings" "$kotlin_warnings"
+  fi
 }
 
 duration=$((SECONDS - start))
@@ -50,5 +71,7 @@ restored_tasks=$(awk '/^> Task .* FROM-CACHE[[:space:]]*$/ {hits++} END {print h
 } >> "$GITHUB_STEP_SUMMARY"
 if (( status != 0 )); then
   report_gradle_failure "$gradle_log" "$status"
+else
+  report_gradle_warnings "$gradle_log"
 fi
 exit "$status"
