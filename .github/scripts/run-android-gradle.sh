@@ -27,6 +27,19 @@ if (( status != 0 )); then
     "${gradle_command[@]}" "${retry_options[@]}" 2>&1 | tee -a "$gradle_log" || status=$?
   fi
 fi
+# Name the failure in a workflow annotation, so it is readable without the raw logs.
+report_gradle_failure() {
+  local log=$1 status=$2 failure_details
+  failure_details=$(awk '
+    /^FAILURE: Build failed/ { grab = 1 }
+    grab { print; if (++lines >= 14) exit }
+  ' "$log")
+  [[ -n $failure_details ]] || failure_details=$(tail -n 10 "$log")
+  failure_details=${failure_details//%/%25}
+  failure_details=${failure_details//$'\n'/%0A}
+  printf '::error title=Android build failed::Gradle exited with status %s. %s\n' "$status" "$failure_details"
+}
+
 duration=$((SECONDS - start))
 restored_tasks=$(awk '/^> Task .* FROM-CACHE[[:space:]]*$/ {hits++} END {print hits+0}' "$gradle_log")
 {
@@ -35,4 +48,7 @@ restored_tasks=$(awk '/^> Task .* FROM-CACHE[[:space:]]*$/ {hits++} END {print h
   printf -- '- Gradle ran for %s seconds and exited with status %s.\n' "$duration" "$status"
   printf -- '- Gradle restored %s tasks from its build cache.\n\n' "$restored_tasks"
 } >> "$GITHUB_STEP_SUMMARY"
+if (( status != 0 )); then
+  report_gradle_failure "$gradle_log" "$status"
+fi
 exit "$status"
