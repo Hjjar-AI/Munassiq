@@ -57,7 +57,7 @@ internal fun TelegramSettings(
 @Composable
 private fun SettingsIndex(scope: SettingsScope, onSection: (AccessSection) -> Unit) {
     val current = scope.current
-    if (current != null) GroupCard(stringResource(R.string.tg_your_role)) {
+    if (current != null) GroupCard(title = stringResource(R.string.tg_your_role)) {
         GroupCardBody {
             val role = current.editorName(scope.workspace.connection?.actor) ?: stringResource(R.string.tg_reader)
             Row(horizontalArrangement = Arrangement.spacedBy(CatalogGap)) {
@@ -87,7 +87,7 @@ private fun AppearanceSettings(scope: SettingsScope, theme: String, onLanguage: 
     val language = LocalConfiguration.current.locales[0].language
     val appearance = remember(scope.version) { preferences.dynamicColor to preferences.hijri }
     val archive = remember(scope.version) { preferences.archiveDelay to preferences.archiveVisible }
-    GroupCard(stringResource(R.string.tg_appearance)) {
+    GroupCard(title = stringResource(R.string.tg_appearance)) {
         GroupCardBody {
             SectionHeader(stringResource(R.string.language))
             ChoiceChips(listOf("ar" to "العربية", "en" to "English"), language, onSelect = { if (language != it) onLanguage(it) })
@@ -104,7 +104,7 @@ private fun AppearanceSettings(scope: SettingsScope, theme: String, onLanguage: 
             scope.onPreference()
         }
     }
-    GroupCard(stringResource(R.string.tg_catalog_preferences)) {
+    GroupCard(title = stringResource(R.string.tg_catalog_preferences)) {
         GroupCardBody {
             TelegramChoice(stringResource(R.string.tg_archive_timing), listOf("-1" to stringResource(R.string.tg_archive_immediate),
                 "0" to stringResource(R.string.tg_archive_midnight)) + (1..7).map { it.toString() to pluralStringResource(R.plurals.tg_archive_days, it, it) },
@@ -125,7 +125,7 @@ private fun SupportSettings(scope: SettingsScope, onReset: () -> Unit) {
     val context = LocalContext.current
     val view = scope.view
     val current = scope.current
-    GroupCard(stringResource(R.string.tg_diagnostics)) {
+    GroupCard(title = stringResource(R.string.tg_diagnostics)) {
         GroupCardBody {
             val version = stringResource(R.string.tg_version_info, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, catalogSchema)
             val diagnostics = buildList {
@@ -140,9 +140,9 @@ private fun SupportSettings(scope: SettingsScope, onReset: () -> Unit) {
             if (!view.demo) TextButton(onClick = { scope.open(telegramReleases) }) { Text(stringResource(R.string.tg_github_update)) }
         }
     }
-    GroupCard(stringResource(R.string.tg_reader_help)) { GroupCardBody { Text(stringResource(R.string.tg_reader_help_text)) } }
-    GroupCard(stringResource(R.string.tg_privacy)) { GroupCardBody { Text(stringResource(R.string.tg_privacy_text)) } }
-    if (!view.demo) GroupCard(stringResource(R.string.tg_device_data)) {
+    GroupCard(title = stringResource(R.string.tg_reader_help)) { GroupCardBody { Text(stringResource(R.string.tg_reader_help_text)) } }
+    GroupCard(title = stringResource(R.string.tg_privacy)) { GroupCardBody { Text(stringResource(R.string.tg_privacy_text)) } }
+    if (!view.demo) GroupCard(title = stringResource(R.string.tg_device_data)) {
         // The row stays, so people can see that the option exists and what it is waiting for.
         ActionRow(Glyph.TRASH, stringResource(R.string.tg_reset_local), destructive = true, reason = when {
             scope.needsBackup -> stringResource(R.string.tg_reset_needs_backup)

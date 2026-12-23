@@ -29,7 +29,7 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
 
 @Composable private fun EntryGroup(title: String, entries: List<SettingsEntry>) {
     if (entries.isEmpty()) return
-    GroupCard(title) {
+    GroupCard(title = title) {
         entries.forEachIndexed { index, entry ->
             if (index > 0) RowDivider()
             ActionRow(entry.glyph, entry.title, subtitle = entry.subtitle, onClick = entry.onClick)
@@ -102,7 +102,7 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
         }
         if (organizer.isNotEmpty()) item { EntryGroup(label("organizer_section"), organizer) }
         item {
-            GroupCard(label("display_section")) {
+            GroupCard(title = label("display_section")) {
                 GroupCardBody {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppGlyph(Glyph.GLOBE, Modifier.size(20.dp))
@@ -140,12 +140,12 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
         item { EntryGroup(label("privacy_section"), privacy) }
         if (session.isNotEmpty()) item { EntryGroup(label("logout"), session) }
         if (user != null) item {
-            GroupCard(stringResource(R.string.account_deletion_section)) {
+            GroupCard(title = stringResource(R.string.account_deletion_section)) {
                 ActionRow(Glyph.TRASH, label("delete_account"), destructive = true) { openForm("delete_account") }
             }
         }
         item {
-            GroupCard(stringResource(R.string.about_section)) {
+            GroupCard(title = stringResource(R.string.about_section)) {
                 GroupCardBody {
                     Text(stringResource(R.string.app_version, BuildConfig.VERSION_NAME))
                     if ((model.service?.optInt("apk_version_code") ?: 0) > BuildConfig.VERSION_CODE)

@@ -191,7 +191,7 @@ internal fun dateFacts(context: Context, date: EventDate): List<Fact> {
 
 @Composable
 internal fun FactGroup(facts: List<Fact>) {
-    GroupCard(stringResource(R.string.details_section)) {
+    GroupCard(title = stringResource(R.string.details_section)) {
         facts.forEachIndexed { index, fact ->
             if (index > 0) RowDivider()
             InfoRow(fact.glyph, fact.caption, fact.value)

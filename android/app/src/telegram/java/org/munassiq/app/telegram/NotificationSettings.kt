@@ -35,7 +35,7 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
     // Reminders and new events can be turned off one by one in Android, so only what is in use here counts.
     val channels = listOfNotNull(reminderChannel.takeIf { favoriteReminder != null }, alertsChannel.takeIf { hours > 0 })
     if (channels.isNotEmpty()) BlockedNotifications(channels, scope.version)
-    GroupCard(stringResource(R.string.tg_reminders_section)) {
+    GroupCard(title = stringResource(R.string.tg_reminders_section)) {
         GroupCardBody {
             Text(stringResource(R.string.tg_favorite_reminder_hint), style = MaterialTheme.typography.bodySmall)
             TelegramReminderChoice(stringResource(R.string.tg_favorite_reminder), favoriteReminder) { minutes ->
@@ -45,7 +45,7 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
             }
         }
     }
-    GroupCard(stringResource(R.string.tg_new_events)) {
+    GroupCard(title = stringResource(R.string.tg_new_events)) {
         GroupCardBody {
             Text(stringResource(if (scope.view.demo) R.string.tg_demo_notifications_hint else R.string.tg_background_alert_hint))
             TelegramChoice(stringResource(R.string.tg_alert_frequency), listOf("0" to stringResource(R.string.tg_disabled)) +

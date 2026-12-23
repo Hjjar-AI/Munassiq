@@ -137,7 +137,7 @@ private fun LazyListScope.management(
     }
     item {
         val scope = rememberCoroutineScope()
-        GroupCard(label("export_section")) {
+        GroupCard(title = label("export_section")) {
             listOf("csv", "pdf", "waitlist_csv", "waitlist_pdf").forEachIndexed { index, format ->
                 val type = format.substringAfterLast('_')
                 val waiting = format.startsWith("waitlist")

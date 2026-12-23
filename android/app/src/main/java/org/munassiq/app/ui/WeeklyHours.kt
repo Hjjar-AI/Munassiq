@@ -81,7 +81,7 @@ internal fun WeeklyHoursEditor(
     val separator = if (locale.language == "ar") "، " else ", "
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var copying by rememberSaveable { mutableStateOf<String?>(null) }
-    GroupCard(title) {
+    GroupCard(title = title) {
         for ((position, day) in catalogWeek.withIndex()) key(day) {
             if (position > 0) RowDivider()
             val ranges = hours[day].orEmpty()

@@ -8,7 +8,7 @@ import java.time.Instant
 
 @Composable
 internal fun TelegramYou(connected: Boolean, onSaved: () -> Unit, onReminders: () -> Unit, onSettings: () -> Unit) {
-    GroupCard(stringResource(R.string.you_tab)) {
+    GroupCard(title = stringResource(R.string.you_tab)) {
         // The same heart that saves a listing.
         ActionRow(Glyph.HEART, stringResource(R.string.tg_saved), onClick = onSaved)
         if (connected) {

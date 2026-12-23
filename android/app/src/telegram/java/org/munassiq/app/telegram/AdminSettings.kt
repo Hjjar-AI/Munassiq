@@ -28,11 +28,11 @@ internal fun AdminSettings(scope: SettingsScope, current: Snapshot, onRota: () -
     }
     fun ask(message: Int, action: Int, destructive: Boolean = false, run: () -> Unit) =
         scope.ask(TelegramPrompt(context.getString(message), context.getString(action), destructive, run))
-    GroupCard(stringResource(R.string.tg_rota)) {
+    GroupCard(title = stringResource(R.string.tg_rota)) {
         if (scope.owner) ActionRow(Glyph.CLOCK, stringResource(R.string.tg_rota), onClick = onRota)
         GroupCardBody { WeeklySchedule(current, model.now()) }
     }
-    GroupCard(stringResource(R.string.tg_exports)) {
+    GroupCard(title = stringResource(R.string.tg_exports)) {
         GroupCardBody {
             Text(stringResource(R.string.tg_export_plaintext))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,8 +42,8 @@ internal fun AdminSettings(scope: SettingsScope, current: Snapshot, onRota: () -
         }
     }
     if (!scope.owner) return
-    GroupCard(stringResource(R.string.tg_catalog_categories)) { CategorySettings(scope, current) }
-    GroupCard(stringResource(R.string.tg_recovery)) {
+    GroupCard(title = stringResource(R.string.tg_catalog_categories)) { CategorySettings(scope, current) }
+    GroupCard(title = stringResource(R.string.tg_recovery)) {
         // Nothing can be repaired while a publication is unresolved.
         val waiting = if (workspace.attempt != null || workspace.move != null) stringResource(R.string.tg_uncertain) else busyReason(scope.view)
         ActionRow(Glyph.BACKWARD, stringResource(R.string.tg_restore), reason = when {

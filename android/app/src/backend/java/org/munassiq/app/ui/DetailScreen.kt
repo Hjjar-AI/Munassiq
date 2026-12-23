@@ -105,7 +105,7 @@ import java.time.ZoneId
             if (hours.isNotEmpty()) item {
                 val zoneId = payload.text("time_zone").ifBlank { "UTC" }
                 val zone = runCatching { zoneRules(zoneId) }.getOrDefault(ZoneId.systemDefault())
-                GroupCard(label("hours")) {
+                GroupCard(title = label("hours")) {
                     GroupCardBody {
                         OpenPill(item.optBoolean("open_now"))
                         WeeklyHoursTable(hours, now.atZone(zone).dayOfWeek)
@@ -119,7 +119,7 @@ import java.time.ZoneId
                 items(dates, key = { it.id }) { date -> DateCard(date, now) { model.open(occurrenceScreen(date.id)) } }
             }
             if (links.isNotEmpty() || !payload.isNull("pdf_id")) item {
-                GroupCard(label("links_section")) {
+                GroupCard(title = label("links_section")) {
                     links.forEachIndexed { index, key ->
                         if (index > 0) RowDivider()
                         ActionRow(Glyph.LINK, label(key)) { DeviceActions.external(context, Uri.parse(payload.text(key))) }
@@ -152,7 +152,7 @@ import java.time.ZoneId
                 }
             }
             if (linked.isNotEmpty()) item {
-                GroupCard(label("related_events")) {
+                GroupCard(title = label("related_events")) {
                     linked.forEachIndexed { index, row ->
                         if (index > 0) RowDivider()
                         val next = mainDate(eventDates(row), now)
@@ -163,7 +163,7 @@ import java.time.ZoneId
                 }
             }
             item {
-                GroupCard(label("more_section")) {
+                GroupCard(title = label("more_section")) {
                     ActionRow(Glyph.ALERT, label("report")) { withAccount(false) { edit(NativeForms.report(id)) } }
                     if (event && user == owner) {
                         RowDivider()

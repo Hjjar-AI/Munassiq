@@ -93,7 +93,7 @@ internal fun BackupSettings(scope: SettingsScope, current: Snapshot, onRota: () 
     // Exports are signed off by whoever is on duty, so say when that is before asking for anything else.
     val exportReason = scope.publishReason ?: if (validPassword) null else stringResource(R.string.tg_password_first)
     val ready = exportReason == null && scope.idle
-    if (!view.demo) GroupCard(stringResource(R.string.tg_setup_checklist)) {
+    if (!view.demo) GroupCard(title = stringResource(R.string.tg_setup_checklist)) {
         ActionRow(if (needsBackup) Glyph.LOCK else Glyph.CHECK,
             stringResource(if (needsBackup) R.string.tg_backup_pending else R.string.tg_backup_verified),
             reason = busyReason(view), onClick = { verify.launch(inviteTypes) })
@@ -107,7 +107,7 @@ internal fun BackupSettings(scope: SettingsScope, current: Snapshot, onRota: () 
             scrollScope.launch { inviteFields.bringIntoView() }
         }
     }
-    GroupCard(stringResource(R.string.tg_invites_backup)) {
+    GroupCard(title = stringResource(R.string.tg_invites_backup)) {
         GroupCardBody {
             if (view.demo) {
                 Text(stringResource(R.string.tg_demo_backup_hint), style = MaterialTheme.typography.bodySmall)

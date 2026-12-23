@@ -13,7 +13,7 @@ import org.munassiq.app.ui.*
 internal fun TelegramDemoPanel(model: TelegramModel, view: TelegramView, onEnrollment: () -> Unit, feedback: (Int) -> Unit) {
     val connection = view.workspace.connection
     val current = view.workspace.published
-    if (connection != null && current != null) GroupCard(stringResource(R.string.tg_your_role)) {
+    if (connection != null && current != null) GroupCard(title = stringResource(R.string.tg_your_role)) {
         GroupCardBody {
             TelegramChoice(stringResource(R.string.tg_your_role),
                 listOf("" to stringResource(R.string.tg_reader), ownerId to stringResource(R.string.tg_owner)) +
@@ -22,14 +22,14 @@ internal fun TelegramDemoPanel(model: TelegramModel, view: TelegramView, onEnrol
             }
         }
     }
-    GroupCard(stringResource(R.string.tg_demo_time_connection)) {
+    GroupCard(title = stringResource(R.string.tg_demo_time_connection)) {
         GroupCardBody {
             Text(stringResource(R.string.tg_demo_clock_value, telegramMoment(LocalContext.current, model.now())))
             for ((action, title) in listOf(DemoAction.ADVANCE to R.string.tg_demo_advance, DemoAction.OFFLINE to R.string.tg_demo_offline))
                 OutlinedButton(enabled = !view.busy, onClick = { model.simulate(action) }) { Text(stringResource(title)) }
         }
     }
-    GroupCard(stringResource(R.string.tg_demo_failures)) {
+    GroupCard(title = stringResource(R.string.tg_demo_failures)) {
         GroupCardBody {
             for ((action, title) in listOf(DemoAction.RACE to R.string.tg_demo_race, DemoAction.INTERRUPT to R.string.tg_demo_interrupt,
                 DemoAction.RESET to R.string.tg_demo_reset)) {

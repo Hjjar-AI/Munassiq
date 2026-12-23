@@ -90,13 +90,13 @@ internal fun ListingDetail(
         Triple(Glyph.INFO, R.string.tg_topic, listing.topic),
         Triple(Glyph.INFO, R.string.tg_price, if (listing.price.isBlank()) "" else technicalText("${listing.price} ${listing.currency}"))
     ).filter { it.third.isNotBlank() }
-    if (facts.isNotEmpty()) GroupCard(stringResource(R.string.tg_listing_info)) {
+    if (facts.isNotEmpty()) GroupCard(title = stringResource(R.string.tg_listing_info)) {
         for ((glyph, caption, value) in facts) InfoRow(glyph, stringResource(caption), value)
     }
     listing.hours?.let { hours ->
         val locale = LocalConfiguration.current.locales[0]
         val zone = if (hours.zone == "Asia/Damascus") catalogZone else ZoneId.of(hours.zone)
-        GroupCard(stringResource(R.string.tg_service_hours)) {
+        GroupCard(title = stringResource(R.string.tg_service_hours)) {
             GroupCardBody {
                 Text(if (hours.zone == "Asia/Damascus") stringResource(R.string.tg_damascus) else zone.getDisplayName(java.time.format.TextStyle.FULL, locale))
                 val openNow = hours.isOpen(now)
