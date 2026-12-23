@@ -14,9 +14,9 @@ event-time/registration/reminder fixes in both Android apps, and the dashboard
 redesign. The server suite passes with 194 tests. GitHub Actions (all manual
 workflows): 02 `review` compiles all three Android variants and runs the
 Telegram JVM tests (passing); 02 `preview` builds installable debug APKs; 03
-runs 76 device tests on API 24 and 35 emulators. API 24 passes fully; one demo
-test (`savedListingOpensFromYouAndCanBeRemoved`) times out on API 35 and is
-being fixed. No physical-device acceptance yet; real Firebase/SMTP/production
+runs 76 device tests on API 24 and 35 emulators; both levels pass (one API 35
+demo-test timeout was traced to an off-screen tap in the test and fixed;
+verified green in run 51226794222). No physical-device acceptance yet; real Firebase/SMTP/production
 deployment remain unverified. The user runs Gradle builds personally on their
 machine; CI builds happen only through the manual workflows. Ship the new
 server and new app builds together: older apps send no `Accept-Language`, and
@@ -129,9 +129,9 @@ Source map:
 
 - [x] Choose/document minimum Android version (7.0/API 24), structure and candidate dependencies.
 The source for every item below is implemented. CI compiles all three variants
-(workflow 02) and workflow 03 runs 76 device tests on API 24/35 emulators:
-API 24 passes fully and one demo test times out on API 35 (being fixed; see the
-checkpoint at the end of this file). Physical-device acceptance is still
+(workflow 02) and workflow 03 runs 76 device tests on API 24/35 emulators;
+both levels pass (see the checkpoint at the end of this file). Physical-device
+acceptance is still
 pending. Local Gradle builds remain the user's to run; provide the command.
 - [x] Compose/MVVM navigation, API/session client and safe token storage, Room
   cache, own-data cleanup on logout/deletion, refresh/offline/retry behavior.
@@ -151,7 +151,7 @@ pending. Local Gradle builds remain the user's to run; provide the command.
   share text, Gregorian/Hijri display settings.
 - [x] APK update metadata/check/install instructions, certificate trust scoped to
   intended server; explain moving to a real domain/certificate.
-- [x] Emulator tests run in CI via workflow 03 (API 24/35, 76 tests); one API 35 timeout failure tracked. Physical-device acceptance still pending.
+- [x] Emulator tests run in CI via workflow 03 (API 24/35, 76 tests), both levels passing. Physical-device acceptance still pending.
 
 ### Operations and final acceptance
 
@@ -244,10 +244,10 @@ their pending verification are described in [Telegram and demo](telegram.md).
 > Continue Munassiq from this existing workspace. Read original.propmpt.md and
 > docs/handoff.md, docs/plan.md and docs/work-log.md first, then verify current
 > source and the root Git status. Backends 1-5 and the Android apps are
-> implemented; the UI-review fixes are on branch arena/55eccdac-munassiq. First
-> open item: fix the API 35 emulator timeout in
-> DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved (annotations name the
-> failing line). Local Gradle builds are mine to run; CI builds use the manual
+> implemented; the UI-review fixes are on branch arena/55eccdac-munassiq, and
+> workflow 03 is green on API 24/35. Next steps are physical-device acceptance,
+> a lint run (workflow 02, selection `lint`), and the merge decision. Local
+> Gradle builds are mine to run; CI builds use the manual
 > workflows 02/03, and their job annotations name any failure. Real
 > browser/Firebase/production integration is still pending. Preserve confirmed
 > decisions and local history. Git is already consolidated; do not recreate
@@ -260,12 +260,13 @@ The 2026-12-21 UI review is implemented (see `work-log.md`). Both Android apps
 compile in CI: workflow 02 `review` (backendLive, telegramLive, telegramDemo
 plus Telegram JVM tests) passed at `433da25`, and workflow 02 `preview` built
 debug APKs for all three variants. Workflow 03 runs 76 device tests on API
-24/35 emulators. Open items: (1) `DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved`
-times out on API 35 only (3 of 3 runs; API 24 passes) - the emulator annotations
-now include the failing test line; (2) workflow 03's build step failed
-intermittently twice with no cause captured at the time - `run-android-gradle.sh`
-now publishes the Gradle failure block as an annotation, so read annotations
-first. Real-device acceptance, real Firebase/SMTP and production deployment
+24/35 emulators; run 51226794222 is green on both levels. The earlier API 35
+timeout in `DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved` was an
+off-screen tap in the test (the header button had scrolled out of the window),
+not an app bug; the test now scrolls the button into view first. Workflow 03's
+build step failed intermittently twice with no cause captured at the time -
+`run-android-gradle.sh` now publishes the Gradle failure block as an annotation,
+so read annotations first if it recurs. Real-device acceptance, real Firebase/SMTP and production deployment
 remain unverified. Ship the server and app builds together (older apps receive
 Arabic answers from the new server). The October 2026 finishing checkpoint is
 superseded by this section; its detail remains in android.md and work-log.md.

@@ -508,6 +508,8 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   Root cause: the test tapped the detail header's remove button after scrolling
   it off-screen; on API 35's profile the tap landed outside the window and
   silently did nothing. The test now scrolls the button into view first.
+  Verified: workflow 03 run 51226794222 passed on API 24 and 35 (all 76 device
+  tests), so both emulator levels are green.
 - Workflow 03's build step failed intermittently twice (2 of 5 attempts) with
   no cause captured then; the new annotation will name the next occurrence.
 - Removed 8 strings from `main/res` that no code path uses in either language
