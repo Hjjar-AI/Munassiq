@@ -5,6 +5,7 @@
 {% bi 'لتغيير الموعد استخدم «تغيير موعد الفعالية»، حتى يُبلَّغ المسجلون.' 'To change the date, use Reschedule event so that registrants are told.' %}{% if schedule.link %} <a href="{{ schedule.link.url }}">{{ schedule.link.text }}</a>{% endif %}</div>{% endif %}
 {% if policy %}<details class="card"><summary>{% bi 'الشروط وسياسة الخصوصية الحالية' 'Current Terms and Privacy' %}</summary>{% if rtl %}<h2>الشروط</h2><p class="prose">{{ policy.terms_ar }}</p><h2>الخصوصية</h2><p class="prose">{{ policy.privacy_ar }}</p>{% else %}<h2>Terms</h2><p class="prose">{{ policy.terms_en }}</p><h2>Privacy</h2><p class="prose">{{ policy.privacy_en }}</p>{% endif %}</details>{% endif %}
 <form method="post" enctype="multipart/form-data" class="editor" data-editor>{% csrf_token %}{{ form.non_field_errors }}
+{% if schedule %}<input type="hidden" name="schedule_start" value="{{ schedule.start }}">{% endif %}
 {% if return_to %}<input type="hidden" name="next" value="{{ return_to }}">{% endif %}
 {% if policy %}<input type="hidden" name="displayed_policy_id" value="{{ policy.id }}">{% endif %}
 {% for image in new_image_ids %}<input type="hidden" name="new_image_id" value="{{ image }}">{% endfor %}

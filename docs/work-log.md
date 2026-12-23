@@ -606,3 +606,13 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   `github-actions[bot]` (feature branches only — never the default branch).
   The `verify` job carries `contents: write` solely for this step; it is
   the one deliberate exception in `WRITE_JOBS` (`check-ci-policy.py`).
+
+## 2026-12-23 — Arena integration fixes
+
+- Deadline-only API edits keep the original schedule as their reference. The
+  dashboard sends the occurrence start shown in the form and asks organizers to
+  review the deadline if the schedule changed before submission.
+- Essential email checks the same active device sessions as push fanout.
+  Expired or revoked sessions no longer suppress the email fallback.
+- Android workflow 02 uploads generated lint baselines for review and uses
+  read-only repository permissions for every selection.

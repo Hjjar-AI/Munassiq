@@ -8,17 +8,16 @@ snapshot, not an automatic guarantee about subsequent edits.
 
 Milestones 1-5 are implemented, and the Android apps and Telegram client have
 complete source under milestone 6. The UI-review pass (Google Doc "Munassiq UI
-review", 2026-12-21) is implemented on branch `arena/55eccdac-munassiq`, based on
-`Final` at `eb006e3`: localized API errors and a readable bilingual website,
+review", 2026-12-21) originated on branch `arena/55eccdac-munassiq`, based on
+`Final` at `eb006e3`. It includes localized API errors and a readable bilingual website,
 event-time/registration/reminder fixes in both Android apps, and the dashboard
 redesign. The server suite passes with 197 tests. GitHub Actions (all manual
 workflows): 02 `review` compiles all three Android variants and runs the
 Telegram JVM tests (passing); 02 `preview` builds installable debug APKs; 03
 runs 76 device tests on API 24 and 35 emulators; both levels pass (one API 35
 demo-test timeout was traced to an off-screen tap in the test and fixed;
-verified green in run 51226794222); 02 `lint` passes (errors fixed;
-remaining warnings to be frozen by a lint baseline (workflow 02
-`selection=baseline` generates it; see below); 11 `- Verify backend` runs
+verified green in run 51226794222); 02 `lint` passes with the committed
+baseline (run 51263485502); 11 `- Verify backend` runs
 suite in CI (passing). No physical-device acceptance yet; real Firebase/SMTP/production
 deployment remain unverified. The user runs Gradle builds personally on their
 machine; CI builds happen only through the manual workflows. Ship the new
@@ -215,8 +214,7 @@ Latest full backend run: 197 tests passed (33 added by the UI-review pass,
 registration races. Configuration/OpenAPI validation passed. Android CI
 evidence (2026-12-22/23): workflow 02 `review` passed (all three variants
 compile; Telegram JVM tests pass), `preview` built debug APKs for all
-variants, and `lint` passes (remaining warnings await a baseline — see
-Suggested opening message). Workflow 03 runs the 76 listed device tests on
+variants, and `lint` passes with the committed baseline. Workflow 03 runs the 76 listed device tests on
 API 24 and 35
 emulators; both levels pass (the API 35 demo timeout was an off-screen tap in
 the test, fixed; see the checkpoint below). These validate compilation
@@ -237,8 +235,8 @@ setup before management commands. Runtime files are ignored by Git. Tests use
 
 ## Git layout
 
-The active checkout tracks `origin/Final`; the December 2026 UI-review work
-lives on branch `arena/55eccdac-munassiq`, based on `Final` at `eb006e3` (see
+The active checkout tracks `origin/Final`. The December 2026 UI-review work
+originated on branch `arena/55eccdac-munassiq`, based on `Final` at `eb006e3` (see
 `work-log.md` for the commit list). The October 2026 consolidation and
 publication to `master` are historical evidence. See [Git and GitHub](git.md)
 for current branch and manual workflow instructions. The Android flavors and
@@ -249,14 +247,11 @@ their verification are described in [Telegram and demo](telegram.md).
 > Continue Munassiq from this existing workspace. Read original.propmpt.md and
 > docs/handoff.md, docs/plan.md and docs/work-log.md first, then verify current
 > source and the root Git status. Backends 1-5 and the Android apps are
-> implemented; the UI-review fixes are on branch arena/55eccdac-munassiq, and
+> implemented. The UI-review fixes originated on branch arena/55eccdac-munassiq, and
 > workflow 03 is green on API 24/35 and lint (workflow 02) passes. Next steps
-> are physical-device acceptance, freezing the lint warnings in a baseline
-> (dispatch workflow 02 with `selection=baseline`; it generates the file
-> and commits it with the config block to this branch as
-> `github-actions[bot]` — config and file land together, or CI lint fails
-> in baseline-creation mode), and the merge
-> decision. Local Gradle builds are mine to run; CI builds use the manual
+> include physical-device acceptance. Workflow 02 with `selection=baseline`
+> uploads a combined lint baseline for review. Local Gradle builds are mine
+> to run. CI builds use the manual
 > workflows 02/03, and their job annotations name any failure. Real
 > browser/Firebase/production integration is still pending. Preserve confirmed
 > decisions and local history. Git is already consolidated; do not recreate

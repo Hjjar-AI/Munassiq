@@ -377,6 +377,13 @@ def item_form(request, kind, item_id=0, staff=False):
     if request.method == 'POST' and form.is_valid():
         try:
             data = form.api_data()
+            if scheduled:
+                start = request.POST.get('schedule_start')
+                if start != scheduled.starts_at.isoformat():
+                    raise forms.ValidationError(t(request,
+                        'تغيّر الموعد أثناء التعديل. راجع آخر مهلة للتسجيل ثم احفظ مجدداً.',
+                        'The schedule changed while you were editing. Check the registration deadline and save again.'))
+                data['starts_at'] = start
             wrong_photos = t(request, 'تعذر قراءة قائمة الصور. أعد تحميل الصفحة ثم حاول مجدداً.', 'The photo list could not be read. Reload the page and try again.')
             try:
                 if request.POST.get('attachments_present'):
@@ -422,7 +429,8 @@ def item_form(request, kind, item_id=0, staff=False):
         ('service', False): ('نقطة خدمة جديدة', 'New service point'), ('service', True): ('تعديل نقطة الخدمة', 'Edit service point')}
     change = None
     if scheduled:
-        change = {'text': dates.span(scheduled.starts_at, scheduled.ends_at, scheduled.time_zone, request.dashboard_language),
+        change = {'start': scheduled.starts_at.isoformat(),
+            'text': dates.span(scheduled.starts_at, scheduled.ends_at, scheduled.time_zone, request.dashboard_language),
             'link': None if staff and not allowed(request, 'reviewer') else link(request, 'reschedule', scheduled.pk)}
     return page(request, 'dashboard/form.html', title=t(request, *titles[kind, bool(item_id)]), current='manage' if staff else 'mine',
         form=form, errors=issues, service_hours=kind == 'service', hours=hours, day_names=day_names(request), schedule=change,

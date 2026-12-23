@@ -30,7 +30,7 @@ python3 -B -m unittest discover -s .github/scripts/tests
 
 - Backend suite: locally via `bash operations/scripts/run_management.sh test ...`, or dispatch workflow 11 `- Verify backend` (optional `tests` input for targeted labels).
 - Android builds, lint, and device tests: the user runs Gradle on their own machine. In CI use the manual workflows 02 `- Verify and preview Android` (compile/jvm/review/lint/preview) and 03 `- Verify Android on emulators` (optional single API level). Read the job annotations first — they name the failure; artifact downloads may be unavailable in sandboxes.
-- Lint warnings are frozen by `android/app/lint-baseline.xml` once committed. Workflow 02 with `selection=baseline` generates the file and commits it with the config to feature branches (config and file land together, or CI lint fails in creation mode; see `docs/handoff.md`); fix new warnings instead of silently rebasing the baseline.
+- `android/app/lint-baseline.xml` records existing lint findings. Workflow 02 with `selection=baseline` uploads a generated baseline for review. Commit the baseline and any corresponding Gradle config change together. Fix new warnings instead of silently updating the baseline.
 
 ## Shared Android workstation
 

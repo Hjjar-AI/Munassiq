@@ -438,3 +438,28 @@ class MessageTextTests(FixtureMixin, TestCase):
         registration.cancel_event(self.owner, occurrence.pk)
         self.assertTrue(Notice.objects.filter(user=self.user, kind='event.cancelled').exists())
         self.assertFalse(EmailMessage.objects.filter(user=self.user).exists())
+
+    @override_settings(FCM_ENABLED=True)
+    def test_expired_and_revoked_device_sessions_fall_back_to_email(self):
+        item = self.approved(seat_limit=2)
+        occurrence = item.occurrences.get()
+        now = timezone.now()
+        for user, session_change in (
+            (self.user, {'expires_at': now-timedelta(seconds=1)}),
+            (self.other, {'revoked_at': now}),
+        ):
+            self.signin(user)
+            response = self.client.put('/api/v1/me/devices/', {
+                'installation_id': str(uuid4()), 'token': 'example-device-token-'+str(uuid4()),
+            }, format='json')
+            self.assertLess(response.status_code, 300, response.data)
+            registration.register(user, occurrence.pk)
+            session = Device.objects.get(user=user).session
+            for field, value in session_change.items():
+                setattr(session, field, value)
+            session.save(update_fields=list(session_change))
+
+        registration.cancel_event(self.owner, occurrence.pk)
+        self.assertCountEqual(EmailMessage.objects.values_list('user_id', flat=True), [self.user.pk, self.other.pk])
+        expand_notices()
+        self.assertFalse(Delivery.objects.filter(dispatch__notice__kind='event.cancelled').exists())

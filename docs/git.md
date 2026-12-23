@@ -47,18 +47,11 @@ against local validation or demo data. Django tests run manually via workflow 11
 deployment are deferred. CodeQL on a private repository requires existing code-scanning access.
 Set `MUNASSIQ_CODEQL_READY=true` only after confirming that access.
 
-Lint warnings are frozen by a baseline (`android/app/lint-baseline.xml`). The
-`lint { baseline = file("lint-baseline.xml") }` config and the generated file
-must land in the same commit: with the config alone, CI lint fails in
-baseline-creation mode. To (re)generate locally, delete the file and run all
-three lint tasks from the repo root with `-Dlint.baselines.continue=true`
-(exact command in `handoff.md`), then commit both. New warnings after that
-fail lint until fixed or deliberately baselined. Workflow 02 with
-`selection=baseline` generates the file in CI and commits it together with
-the config block to the dispatched branch (feature branches only; the
-`verify` job's `contents: write` permission exists for this step and is the
-one deliberate exception in `check-ci-policy.py`). A one-day artifact is
-also uploaded.
+Android lint uses `android/app/lint-baseline.xml` to suppress existing findings.
+Review new warnings in the lint reports. Workflow 02 with `selection=baseline`
+generates a combined baseline across all three variants and uploads it as a
+one-day artifact. Review the XML diff and commit it with any corresponding
+Gradle config change. The workflow has read-only repository access.
 
 The December 12 dependency run reported advisories in the buildscript and Room
 processor graphs. The remediation updates Kotlin/KSP and places the Netty BOM and

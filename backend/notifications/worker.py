@@ -6,8 +6,9 @@ from django.utils import timezone
 from accounts.models import MaintenanceRun, User
 from catalog.models import Item, Notice
 from .fcm import PushError
-from .models import Delivery, Device, Dispatch, Preferences
-from .services import eligible, expiry, generate_follow_notices, generate_reminders, quiet_now, public_upcoming, event_still_followed
+from .models import Delivery, Dispatch, Preferences
+from .services import (eligible, event_still_followed, expiry, generate_follow_notices,
+    generate_reminders, public_upcoming, push_devices, quiet_now)
 from .text import compose
 
 
@@ -56,8 +57,7 @@ def expand_notices(limit=200):
                 expanded_at=now, suppressed=suppressed)
             if not suppressed:
                 Delivery.objects.bulk_create([Delivery(dispatch=dispatch, device=device)
-                    for device in Device.objects.filter(user=notice.user,
-                        session__revoked_at=None, session__expires_at__gt=now)])
+                    for device in push_devices(notice.user_id, now)])
             count += 1
     return count
 

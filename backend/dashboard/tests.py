@@ -105,6 +105,7 @@ class DashboardTests(FixtureMixin,TestCase):
         self.assertEqual(self.browser.get(f'/dashboard/edit/event/{item.pk}/').status_code,200)
         original=item.published_revision_id
         data['title']='Updated title'
+        data['schedule_start']=item.occurrences.get().starts_at.isoformat()
         self.browser.post(f'/dashboard/edit/event/{item.pk}/',data)
         item.refresh_from_db()
         self.assertEqual(item.status,'pending_changes')
@@ -327,6 +328,29 @@ class ReadablePageTests(FixtureMixin, TestCase):
         body = self.text(f'/dashboard/edit/event/{self.event.pk}/')
         self.assertNotIn('name="starts_at"', body)
         self.assertIn(f'/dashboard/form/reschedule/{self.date.pk}/', body)
+
+    def test_deadline_edit_uses_the_occurrence_shown_in_the_form(self):
+        self.sign_in(self.owner)
+        path = f'/dashboard/edit/event/{self.event.pk}/'
+        original_start = self.date.starts_at
+        moved = original_start+timedelta(days=2)
+        registration.reschedule(self.owner, self.date.pk, moved, 60, 'Asia/Damascus')
+        self.date.refresh_from_db()
+        moved = self.date.starts_at
+        deadline = moved-timedelta(hours=3)
+        data = self.event_payload(category_ids=[str(self.category.pk)], image_ids='',
+            registration_deadline=deadline.isoformat(), schedule_start=original_start.isoformat())
+        self.assertContains(self.browser.post(path, data), 'The schedule changed while you were editing.')
+        self.event.refresh_from_db()
+        self.assertIsNone(self.event.proposed_revision_id)
+
+        self.assertIn(f'name="schedule_start" value="{moved.isoformat()}"', self.text(path))
+        data['schedule_start'] = moved.isoformat()
+        self.assertContains(self.browser.post(path, data), 'Sent for review')
+        svc.claim_review(self.mod, self.event.pk)
+        svc.decide(self.mod, self.event.pk, True, '')
+        self.date.refresh_from_db()
+        self.assertEqual(self.date.registration_deadline, deadline)
 
     def test_reminder_offers_only_times_still_ahead_and_keeps_the_saved_one(self):
         Occurrence.objects.filter(pk=self.date.pk).update(starts_at=timezone.now()+timedelta(hours=5), ends_at=timezone.now()+timedelta(hours=6))

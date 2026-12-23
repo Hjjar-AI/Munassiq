@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from accounts.models import User
 from catalog.models import Item, Notice, Occurrence, Reminder
-from .models import Announcement, CategoryFollow, DigestRun, Dispatch, OrganizerFollow, PendingFollow, Preferences
+from .models import Announcement, CategoryFollow, Device, DigestRun, Dispatch, OrganizerFollow, PendingFollow, Preferences
 
 
 def announcement_matches(row, user, pref=None):
@@ -28,19 +28,24 @@ EMAILED = ('event.cancelled', 'event.deleted', 'event.rescheduled', 'waitlist.pr
     'registration.removed', 'registration.expired')
 
 
+def push_devices(user_id, now):
+    return Device.objects.filter(user_id=user_id, session__user_id=user_id,
+        session__revoked_at=None, session__expires_at__gt=now)
+
+
 def email_without_app(notice):
     """Email an essential change when no phone can receive it as a push."""
     from django.conf import settings
     from accounts.models import EmailMessage
-    from .models import Device
     from .text import compose
     expired = notice.kind == 'registration.cancelled' and notice.metadata.get('reason') == 'reconfirm.expired'
     if (notice.kind not in EMAILED and not expired) or not notice.user.is_active:
         return
-    if settings.FCM_ENABLED and Device.objects.filter(user=notice.user).exists():
+    now = timezone.now()
+    if settings.FCM_ENABLED and push_devices(notice.user_id, now).exists():
         return
     until = expiry(notice)
-    if until <= timezone.now():
+    if until <= now:
         return
     (ar_title, ar_body), (en_title, en_body) = (compose(notice, language) for language in ('ar', 'en'))
     gone = notice.kind == 'event.deleted'

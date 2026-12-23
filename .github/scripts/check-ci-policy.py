@@ -7,7 +7,6 @@ GITHUB = Path(__file__).resolve().parents[1]
 SHA = re.compile(r'[^@]+@[0-9a-f]{40}')
 NON_DEFAULT_BRANCH = "${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}"
 WRITE_JOBS = {
-    ('android.yml', 'verify'): {'contents': 'write'},
     ('delivery.yml', 'reserve'): {'contents': 'write'},
     ('delivery.yml', 'draft'): {'contents': 'write'},
     ('maintenance.yml', 'delete'): {'actions': 'write'},

@@ -79,13 +79,13 @@ def editing_payload(item, payload):
 def reviewed_changes(item, baseline, changes):
     """Undo editing_payload(): the stored deadline is a gap before the reviewed start.
 
-    Changes that name the reviewed start itself keep their literal meaning.
+    A partial edit without an occurrence start uses the reviewed schedule.
     """
     row, changes = next_date(item), dict(changes)
-    if not row:
+    if not row or 'starts_at' not in changes:
         return changes
     try:
-        if 'starts_at' in changes and instant(str(changes['starts_at'])) != row.starts_at:
+        if instant(str(changes['starts_at'])) != row.starts_at:
             return changes
         chosen = instant(str(changes['registration_deadline'])) if changes.get('registration_deadline') else None
         gap = row.starts_at-chosen if chosen else None

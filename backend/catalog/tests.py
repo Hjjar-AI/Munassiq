@@ -987,6 +987,26 @@ class PeopleFacingDetailTests(FixtureMixin, TestCase):
         response = self.client.patch(f'/api/v1/events/{item.pk}/', {'starts_at': (moved+timedelta(days=1)).isoformat()}, format='json')
         self.assertEqual(response.status_code, 400)
 
+    def test_deadline_only_edit_keeps_the_reviewed_schedule_as_its_reference(self):
+        start = (timezone.now()+timedelta(days=5)).replace(microsecond=0)
+        item = self.approved(starts_at=start.isoformat(), recurrence='weekly', occurrence_count=2)
+        occurrence = item.occurrences.order_by('starts_at').first()
+        moved = start+timedelta(days=2)
+        reg.reschedule(self.owner, occurrence.pk, moved, 60, 'Asia/Damascus')
+        deadline = start-timedelta(hours=3)
+        self.signin()
+
+        response = self.client.patch(f'/api/v1/events/{item.pk}/',
+            {'registration_deadline': deadline.isoformat()}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        svc.claim_review(self.mod, item.pk)
+        svc.decide(self.mod, item.pk, True, '')
+
+        item.refresh_from_db()
+        self.assertEqual(datetime.fromisoformat(item.published_revision.payload['registration_deadline']), deadline)
+        self.assertEqual(list(item.occurrences.order_by('starts_at').values_list('registration_deadline', flat=True)),
+            [moved-timedelta(hours=3), start+timedelta(days=7, hours=-3)])
+
     def test_written_warning_and_rejection_reason_reach_the_owner(self):
         item = self.approved()
         report = Report.objects.create(user=self.user, item=item, reason='wrong_info', text='Old address')
