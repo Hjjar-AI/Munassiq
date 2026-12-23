@@ -252,12 +252,10 @@ their verification are described in [Telegram and demo](telegram.md).
 > implemented; the UI-review fixes are on branch arena/55eccdac-munassiq, and
 > workflow 03 is green on API 24/35 and lint (workflow 02) passes. Next steps
 > are physical-device acceptance, freezing the lint warnings in a baseline
-> (dispatch workflow 02 with `selection=baseline`, download its one-day
-> `lint-baseline` artifact, save it as `android/app/lint-baseline.xml`, add
-> `lint { baseline = file("lint-baseline.xml") }` inside the `android {}`
-> block of `android/app/build.gradle.kts`, and commit both together —
-> config and file must land together, or CI lint fails in
-> baseline-creation mode), and the merge
+> (dispatch workflow 02 with `selection=baseline`; it generates the file
+> and commits it with the config block to this branch as
+> `github-actions[bot]` — config and file land together, or CI lint fails
+> in baseline-creation mode), and the merge
 > decision. Local Gradle builds are mine to run; CI builds use the manual
 > workflows 02/03, and their job annotations name any failure. Real
 > browser/Firebase/production integration is still pending. Preserve confirmed

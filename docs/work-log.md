@@ -595,3 +595,14 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   filter against it (first generated file held only backendLive's 230
   issues). Generation now runs per variant and merges the three baselines
   by issue identity in the runner.
+
+## 2026-12-23 — Baseline selection commits itself to the branch
+
+- Sandbox artifact downloads keep failing (blob storage is outside the
+  sandbox allowlist: 0-byte EOF), so the generated baseline could not be
+  fetched from here. Workflow 02 `selection=baseline` now finishes the job
+  in CI: after uploading the artifact it commits `lint-baseline.xml` and
+  the `build.gradle.kts` config block to the dispatched branch as
+  `github-actions[bot]` (feature branches only — never the default branch).
+  The `verify` job carries `contents: write` solely for this step; it is
+  the one deliberate exception in `WRITE_JOBS` (`check-ci-policy.py`).

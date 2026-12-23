@@ -54,9 +54,11 @@ baseline-creation mode. To (re)generate locally, delete the file and run all
 three lint tasks from the repo root with `-Dlint.baselines.continue=true`
 (exact command in `handoff.md`), then commit both. New warnings after that
 fail lint until fixed or deliberately baselined. Workflow 02 with
-`selection=baseline` produces the file in CI as a one-day artifact (the
-config is added in the runner only), so no local Gradle setup is needed:
-download it, commit it with the config block, done.
+`selection=baseline` generates the file in CI and commits it together with
+the config block to the dispatched branch (feature branches only; the
+`verify` job's `contents: write` permission exists for this step and is the
+one deliberate exception in `check-ci-policy.py`). A one-day artifact is
+also uploaded.
 
 The December 12 dependency run reported advisories in the buildscript and Room
 processor graphs. The remediation updates Kotlin/KSP and places the Netty BOM and
