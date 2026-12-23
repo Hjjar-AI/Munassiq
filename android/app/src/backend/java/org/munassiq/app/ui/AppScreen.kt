@@ -123,7 +123,7 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
                         if (showBack) goBack else null) {
                         // Leaving an open form through here would lose what was typed.
                         if (form == null && screen.kind !in listOf("settings", "login")) IconButton(onClick = { model.open(Screen("", "settings", "settings")) },
-                            modifier = Modifier.semantics { contentDescription = settings }) { AppGlyph(Glyph.SETTINGS) }
+                            modifier = Modifier.semantics { contentDescription = settings }) { AppGlyph(Glyph.SETTINGS, Modifier.size(24.dp)) }
                     }
                     if (showBar && screen.kind == "list" && state.depth == 0) LazyRow(Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = CatalogGutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -137,7 +137,7 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
             bottomBar = {
                 if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                     for ((key, glyph) in tabs) NavigationBarItem(selected = screen.title == key, onClick = { model.openTop(destination(key)) },
-                        icon = { AppGlyph(glyph) }, colors = catalogTabColors(),
+                        icon = { AppGlyph(glyph, Modifier.size(24.dp)) }, colors = catalogTabColors(),
                         label = { Text(label(key), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
             }

@@ -51,6 +51,6 @@ internal fun ListingFavorite(saved: Boolean, enabled: Boolean, onBookmark: () ->
     IconToggleButton(checked = saved, onCheckedChange = { onBookmark() }, enabled = enabled,
         modifier = Modifier.semantics { contentDescription = action },
         colors = IconButtonDefaults.iconToggleButtonColors(contentColor = color, checkedContentColor = checkedColor)) {
-        AppGlyph(if (saved) Glyph.HEART_FILLED else Glyph.HEART)
+        AppGlyph(if (saved) Glyph.HEART_FILLED else Glyph.HEART, Modifier.size(24.dp))
     }
 }

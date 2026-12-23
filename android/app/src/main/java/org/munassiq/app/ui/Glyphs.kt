@@ -1,7 +1,6 @@
 package org.munassiq.app.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,7 +16,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -34,7 +32,7 @@ enum class Glyph(val directional: Boolean = false) {
 }
 
 /** Decorative icon; the text beside it provides the accessible label. */
-@Composable fun AppGlyph(glyph: Glyph, modifier: Modifier = Modifier.size(24.dp), color: Color = LocalContentColor.current) {
+@Composable fun AppGlyph(glyph: Glyph, modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
     val mirrored = glyph.directional && LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier) {
         if (mirrored) withTransform({ scale(scaleX = -1f, scaleY = 1f) }) { drawGlyph(glyph, color) }

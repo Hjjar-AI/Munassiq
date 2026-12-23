@@ -50,7 +50,7 @@ internal fun CatalogHeader(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onBack != null) IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
-                AppGlyph(Glyph.BACK)
+                AppGlyph(Glyph.BACK, Modifier.size(24.dp))
             }
         },
         actions = actions

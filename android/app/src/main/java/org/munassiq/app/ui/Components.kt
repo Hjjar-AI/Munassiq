@@ -271,7 +271,7 @@ internal fun CatalogConfirmation(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = if (destructive) ({ AppGlyph(Glyph.ALERT, color = MaterialTheme.colorScheme.error) }) else null,
+        icon = if (destructive) ({ AppGlyph(Glyph.ALERT, Modifier.size(24.dp), color = MaterialTheme.colorScheme.error) }) else null,
         title = { Text(title) }, text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
@@ -336,7 +336,7 @@ internal fun PickerField(
 internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
     val action = stringResource(if (visible) R.string.hide_password else R.string.show_password)
     IconButton(onClick = onToggle, modifier = Modifier.semantics { contentDescription = action }) {
-        AppGlyph(if (visible) Glyph.EYE_OFF else Glyph.EYE)
+        AppGlyph(if (visible) Glyph.EYE_OFF else Glyph.EYE, Modifier.size(24.dp))
     }
 }
 

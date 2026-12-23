@@ -199,10 +199,10 @@ internal fun TelegramScreen(
                     if (navigator.inRoot && current != null) NavigationBar {
                         val you = page == TelegramPage.YOU
                         for (tab in ListingKind.entries) NavigationBarItem(selected = !you && navigator.kind == tab,
-                            onClick = { navigator.show(tab) }, icon = { AppGlyph(tab.glyph()) },
+                            onClick = { navigator.show(tab) }, icon = { AppGlyph(tab.glyph(), Modifier.size(24.dp)) },
                             label = { Text(stringResource(tab.label())) }, colors = catalogTabColors())
                         NavigationBarItem(selected = you, onClick = { navigator.jump(TelegramPage.YOU) },
-                            icon = { AppGlyph(Glyph.USER) }, label = { Text(stringResource(R.string.you_tab)) }, colors = catalogTabColors())
+                            icon = { AppGlyph(Glyph.USER, Modifier.size(24.dp)) }, label = { Text(stringResource(R.string.you_tab)) }, colors = catalogTabColors())
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
@@ -372,7 +372,7 @@ internal fun TelegramPane(bottom: (@Composable ColumnScope.() -> Unit)? = null, 
 internal fun GlyphAction(glyph: Glyph, label: Int, enabled: Boolean = true, onClick: () -> Unit) {
     val description = stringResource(label)
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
-        AppGlyph(glyph)
+        AppGlyph(glyph, Modifier.size(24.dp))
     }
 }
 
