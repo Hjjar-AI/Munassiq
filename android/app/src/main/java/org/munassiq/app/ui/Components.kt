@@ -68,7 +68,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 }
 
 /** Small rounded status/metadata label. */
-@Composable fun StatusPill(text: String, tone: Tone = Tone.Neutral, modifier: Modifier = Modifier, glyph: Glyph? = null) {
+@Composable fun StatusPill(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Neutral, glyph: Glyph? = null) {
     val content = toneContent(tone)
     Surface(modifier, shape = RoundedCornerShape(50), color = toneContainer(tone), contentColor = content) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
@@ -246,7 +246,7 @@ internal fun LazyListScope.loadState(loading: Boolean, error: String?, onRetry: 
 }
 
 /** Titled group of rows on a single rounded surface. */
-@Composable fun GroupCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+@Composable fun GroupCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) Text(title, Modifier.padding(horizontal = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

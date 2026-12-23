@@ -176,7 +176,7 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
                     val held = user.optJSONArray("roles")
                     val roles = (0 until (held?.length() ?: 0)).mapNotNull { labelOrNull(held?.optString(it).orEmpty()) }
                     if (roles.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        roles.forEach { StatusPill(it, Tone.Info) }
+                        roles.forEach { StatusPill(it, tone = Tone.Info) }
                     }
                 }
             }

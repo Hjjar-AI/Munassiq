@@ -11,6 +11,8 @@ import android.graphics.RectF
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.provider.Settings
+import android.graphics.Color
+import android.util.AttributeSet
 import android.view.View
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.splashscreen.SplashScreen
@@ -53,6 +55,9 @@ internal fun Activity.showMunassiqStartup(systemSplash: SplashScreen, playIntro:
 }
 
 internal class MunassiqStartupView(context: Context, private val background: Int, dark: Boolean) : View(context) {
+    // Present so the view is safe to inflate from XML; the app only creates it in code.
+    constructor(context: Context, attrs: AttributeSet?) : this(context, Color.TRANSPARENT, false)
+    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : this(context, Color.TRANSPARENT, false)
     private val finalIcon = bitmap(R.drawable.munassiq_splash_complete)
     private val letters = bitmap(R.drawable.munassiq_splash_letters)
     private val pin = bitmap(if (dark) R.drawable.munassiq_splash_pin_on_dark else R.drawable.munassiq_splash_pin)
