@@ -30,14 +30,18 @@ fi
 # Name the failure in a workflow annotation, so it is readable without the raw logs.
 report_gradle_failure() {
   local log=$1 status=$2 failure_details='' part
-  local exec_failed lint_found lint_errors
+  local exec_failed lint_found lint_errors top_warnings
   exec_failed=$(grep -m 3 "Execution failed for task" "$log" || true)
   lint_found=$(grep -m 3 "Lint found" "$log" || true)
-  lint_errors=$(grep -m 6 ": Error:" "$log" | sed 's#.*/##' | cut -c 1-180 || true)
+  lint_errors=$(grep -m 40 ": Error:" "$log" | awk '!seen[$0]++ { print; if (++n >= 6) exit }' | sed 's#.*/##' | cut -c 1-180 || true)
+  top_warnings=$(top_warning_checks "$log")
   for part in "$exec_failed" "$lint_found" "$lint_errors"; do
     [[ -n $part ]] || continue
     failure_details+="${failure_details:+$'\n'}$part"
   done
+  if [[ -n $top_warnings ]]; then
+    failure_details+="${failure_details:+$'\n'}Top warning checks: $top_warnings"
+  fi
   if [[ -z $failure_details ]]; then
     failure_details=$(awk '
       /FAILURE: Build failed/ { grab = 1 }
@@ -50,14 +54,21 @@ report_gradle_failure() {
   printf '::error title=Android build failed::Gradle exited with status %s. %s\n' "$status" "$failure_details"
 }
 
+# Tally lint warning checks as "[Check]=count" pairs, most frequent first.
+top_warning_checks() {
+  local log=$1
+  grep -o ": Warning:.*\[[A-Za-z0-9]*\]$" "$log" | grep -o "\[[A-Za-z0-9]*\]$" | sort | uniq -c | sort -rn | head -8 | awk '{ printf "%s=%s ", $2, $1 }' || true
+}
+
 # Count lint and Kotlin compiler warnings so a successful build still reports them.
 report_gradle_warnings() {
-  local log=$1 lint_warnings kotlin_warnings
+  local log=$1 lint_warnings kotlin_warnings top_warnings
   lint_warnings=$(grep -c ": Warning:" "$log" || true)
   kotlin_warnings=$(grep -c "^w: " "$log" || true)
+  top_warnings=$(top_warning_checks "$log")
   if (( lint_warnings > 0 || kotlin_warnings > 0 )); then
-    printf '::notice title=Gradle warnings::%s lint warnings and %s Kotlin warnings in the build log.\n' \
-      "$lint_warnings" "$kotlin_warnings"
+    printf '::notice title=Gradle warnings::%s lint warnings (%s) and %s Kotlin warnings in the build log.\n' \
+      "$lint_warnings" "$top_warnings" "$kotlin_warnings"
   fi
 }
 
