@@ -46,8 +46,8 @@ jobs:
           export APP_RUNTIME_DIR="$RUNNER_TEMP/munassiq-runtime"
           mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
           if [ -n "${MUNASSIQ_TESTS:-}" ]; then
-            # Intentional word splitting: the input is a label list.
-            "$RUNNER_TEMP/ci-python/bin/python" -B -m django test $MUNASSIQ_TESTS --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+            read -r -a targets <<< "$MUNASSIQ_TESTS"
+            "$RUNNER_TEMP/ci-python/bin/python" -B -m django test "${targets[@]}" --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
           else
             "$RUNNER_TEMP/ci-python/bin/python" -B -m django test core accounts catalog notifications dashboard --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
           fi
