@@ -33,7 +33,7 @@ report_gradle_failure() {
   local exec_failed lint_found lint_errors top_warnings
   exec_failed=$(grep -m 3 "Execution failed for task" "$log" || true)
   lint_found=$(grep -m 3 "Lint found" "$log" || true)
-  lint_errors=$(grep -m 40 ": Error:" "$log" | awk '!seen[$0]++ { print; if (++n >= 6) exit }' | sed 's#.*/##' | cut -c 1-180 || true)
+  lint_errors=$(grep -m 40 ": Error:" "$log" | sed 's#.*/##' | awk '!seen[$0]++ { print; if (++n >= 6) exit }' | cut -c 1-180 || true)
   top_warnings=$(top_warning_checks "$log")
   for part in "$exec_failed" "$lint_found" "$lint_errors"; do
     [[ -n $part ]] || continue
@@ -57,7 +57,7 @@ report_gradle_failure() {
 # Tally lint warning checks as "[Check]=count" pairs, most frequent first.
 top_warning_checks() {
   local log=$1
-  grep -o ": Warning:.*\[[A-Za-z0-9]*\]$" "$log" | grep -o "\[[A-Za-z0-9]*\]$" | sort | uniq -c | sort -rn | head -8 | awk '{ printf "%s=%s ", $2, $1 }' || true
+  grep ": Warning:" "$log" | sed -n 's/.*\(\[[A-Za-z0-9]*\]\).*$/\1/p' | sort | uniq -c | sort -rn | head -8 | awk '{ printf "%s=%s ", $2, $1 }' || true
 }
 
 # Count lint and Kotlin compiler warnings so a successful build still reports them.
