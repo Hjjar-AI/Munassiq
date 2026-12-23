@@ -218,6 +218,6 @@ internal fun EventHijriCaption(date: EventDate) {
     val context = LocalContext.current
     val start = date.start ?: return
     if (!context.getSharedPreferences("display", Context.MODE_PRIVATE).getBoolean("hijri", false)) return
-    val caption = catalogHijri(start.atZone(date.zone).toLocalDate(), context.resources.configuration.locales[0])
+    val caption = catalogHijri(start.atZone(date.zone).toLocalDate(), LocalConfiguration.current.locales[0])
     if (caption.isNotBlank()) Text(caption, style = MaterialTheme.typography.labelMedium)
 }
