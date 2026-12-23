@@ -522,3 +522,32 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
 - `handoff.md` refreshed to the December state (194 server tests, CI compile
   and emulator evidence, the one API 35 timeout, ship-server-and-apps-together
   deployment coupling). Confirmed decisions section unchanged.
+
+## 2026-12-23 — Lint green, backend workflow, assertion counts stay honest
+
+- Test/workflow audit: three backend tests added (event `starts_until` range,
+  `registration_open` across deadline/start/cancellation, dashboard link-preview
+  tags) — server suite now 197. New manual workflow 11 `- Verify backend`
+  (`backend.yml`) runs the full Django suite in CI; first real run 51231392450
+  passed. `test_emulator_evidence.py` no longer hardcodes suite sizes (16/67):
+  counts are derived from the script's own case arrays, so workflow 01 stays
+  green as suites grow (run 51231586609 passed).
+- Workflow 02 `lint` is green (first pass run 51234237318). Two real lint
+  *errors* were fixed on the way: an API-28 zone overload on minSdk 24
+  (`SearchSheet.kt`, now the API-14 overload) and reading the configuration
+  through `LocalContext` in composition (`EventFacts.kt`, now
+  `LocalConfiguration`). The Gradle failure annotation now also carries the
+  Kotlin `e:` compiler lines, and lint warning counts are read from the XML
+  reports (cached tasks replay nothing to the log).
+- Warning triage (1,032 across the three variant reports): fixed
+  `ModifierParameter` (modifier-first in `StatusPill`/`GroupCard` with named
+  arguments at all call sites; `AppGlyph` now has a plain `Modifier` default
+  with explicit `Modifier.size(24.dp)` at the nine sites that relied on the
+  implicit one) and `ViewConstructor` (inflation constructors on the splash
+  view). The rest is frozen by a lint baseline (`lint.baseline` config added;
+  `lint-baseline.xml` still to be generated locally and committed): mostly
+  `UnusedResources` (887, largely string/drawable names the server or code
+  resolves at runtime), `UseKtx` style notes, and dependency-version
+  suggestions that belong to the dependency-update workflows, not lint.
+  Run 51237770651 (at `61b7778`) passed with 1,023 warnings before the
+  `AppGlyph` fix; the baseline config itself is verified by the next lint run.

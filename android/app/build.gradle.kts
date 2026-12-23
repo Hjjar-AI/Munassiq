@@ -60,6 +60,12 @@ android {
         maybeCreate("testTelegram")
     }
     buildFeatures { compose = true; buildConfig = true }
+    lint {
+        // Existing warnings are frozen in the baseline; only new issues fail lint.
+        // Regenerate by deleting lint-baseline.xml and running the lint tasks
+        // with -Dlint.baselines.continue=true (see docs/handoff.md).
+        baseline = file("lint-baseline.xml")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
