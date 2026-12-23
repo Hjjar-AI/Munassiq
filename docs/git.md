@@ -40,6 +40,7 @@ the source-only Git hook in an individual checkout, run
 | 09 Maintenance | Preview or remove specified completed workflow runs |
 | 10 Tool updates | Review report for current Action, CI tool and Gradle 8 releases |
 | 11 Backend | Django test suite (core, accounts, catalog, notifications, dashboard) |
+| 12 Lint baseline | Generated `lint-baseline.xml` artifact; commit it with the lint baseline config |
 
 All dispatches are manual. Hosted builds use standard Ubuntu, Gradle 8.14.9, JDK 21,
 and Build Tools 35.0.0. PRs and pushes do not launch workflows. Android checks run
@@ -53,7 +54,10 @@ must land in the same commit: with the config alone, CI lint fails in
 baseline-creation mode. To (re)generate locally, delete the file and run all
 three lint tasks from the repo root with `-Dlint.baselines.continue=true`
 (exact command in `handoff.md`), then commit both. New warnings after that
-fail lint until fixed or deliberately baselined.
+fail lint until fixed or deliberately baselined. Workflow 12
+`- Generate lint baseline` produces the file in CI as a one-day artifact
+(the config is added in the runner only), so no local Gradle setup is
+needed: download it, commit it with the config block, done.
 
 The December 12 dependency run reported advisories in the buildscript and Room
 processor graphs. The remediation updates Kotlin/KSP and places the Netty BOM and

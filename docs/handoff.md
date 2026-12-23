@@ -17,8 +17,8 @@ Telegram JVM tests (passing); 02 `preview` builds installable debug APKs; 03
 runs 76 device tests on API 24 and 35 emulators; both levels pass (one API 35
 demo-test timeout was traced to an off-screen tap in the test and fixed;
 verified green in run 51226794222); 02 `lint` passes (errors fixed;
-remaining warnings to be frozen by a lint baseline — one local step, see
-below); 11 `- Verify backend` runs the server
+remaining warnings to be frozen by a lint baseline (workflow 12
+generates it; see below); 11 `- Verify backend` runs the server
 suite in CI (passing). No physical-device acceptance yet; real Firebase/SMTP/production
 deployment remain unverified. The user runs Gradle builds personally on their
 machine; CI builds happen only through the manual workflows. Ship the new
@@ -252,12 +252,12 @@ their verification are described in [Telegram and demo](telegram.md).
 > implemented; the UI-review fixes are on branch arena/55eccdac-munassiq, and
 > workflow 03 is green on API 24/35 and lint (workflow 02) passes. Next steps
 > are physical-device acceptance, freezing the lint warnings in a baseline
-> locally (add `lint { baseline = file("lint-baseline.xml") }` inside the
-> `android {}` block of `android/app/build.gradle.kts`, then from the repo
-> root run `android/gradlew -p android :app:lintBackendLiveDebug :app:lintTelegramDemoDebug :app:lintTelegramLiveDebug -Dlint.baselines.continue=true`
-> and commit the block together with the generated
-> `android/app/lint-baseline.xml` — config and file must land together, or
-> CI lint fails in baseline-creation mode), and the merge
+> (dispatch workflow 12 `- Generate lint baseline`, download its one-day
+> `lint-baseline` artifact, save it as `android/app/lint-baseline.xml`, add
+> `lint { baseline = file("lint-baseline.xml") }` inside the `android {}`
+> block of `android/app/build.gradle.kts`, and commit both together —
+> config and file must land together, or CI lint fails in
+> baseline-creation mode), and the merge
 > decision. Local Gradle builds are mine to run; CI builds use the manual
 > workflows 02/03, and their job annotations name any failure. Real
 > browser/Firebase/production integration is still pending. Preserve confirmed

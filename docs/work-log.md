@@ -570,3 +570,13 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   current CI evidence (197 tests, lint/emulator greens) in `android.md`,
   a CI paragraph in `README.md`, the lint-baseline procedure in `git.md`,
   and a verification checklist in the PR template.
+
+## 2026-12-23 — Workflow 12 generates the lint baseline in CI
+
+- New manual workflow 12 `- Generate lint baseline` (read-only): adds the
+  lint baseline config in the runner only, runs all three lint tasks with
+  `-Dlint.baselines.continue=true`, verifies the generated file, and uploads
+  it as a one-day `lint-baseline` artifact. No write permissions, no bot
+  commits — the file still lands via a human commit together with the
+  config block, per the sequencing rule above. This removes the need for a
+  local Gradle setup just to produce the baseline.

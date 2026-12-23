@@ -1,0 +1,56 @@
+name: 12 - Generate lint baseline
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-lint-baseline-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-android
+      - name: Prepare baseline generation in this runner only
+        run: |
+          set -euo pipefail
+          rm -f android/app/lint-baseline.xml
+          python3 -B - <<'PY'
+          import pathlib
+          p = pathlib.Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if 'baseline = file("lint-baseline.xml")' not in s:
+              anchor = "    buildFeatures { compose = true; buildConfig = true }\n"
+              assert s.count(anchor) == 1
+              block = anchor + '    lint {\n        baseline = file("lint-baseline.xml")\n    }\n'
+              p.write_text(s.replace(anchor, block, 1))
+          print("baseline config ready (runner only, not committed)")
+          PY
+          mkdir -p ci-output
+      - name: Generate lint baseline for all variants
+        run: |
+          set -o pipefail
+          printf 'Source %s · run %s · attempt %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > ci-output/source.txt
+          bash .github/scripts/run-android-gradle.sh --build-cache -Dlint.baselines.continue=true :app:lintBackendLiveDebug :app:lintTelegramLiveDebug :app:lintTelegramDemoDebug --continue 2>&1 | tee ci-output/gradle.log
+      - name: Verify the generated baseline
+        run: |
+          set -euo pipefail
+          test -s android/app/lint-baseline.xml
+          grep -q "<issues" android/app/lint-baseline.xml
+          issues=$(grep -c "<issue" android/app/lint-baseline.xml || true)
+          printf '::notice title=Lint baseline generated::%s issues recorded in lint-baseline.xml.\n' "$issues"
+          {
+            printf 'Generated lint baseline with %s issues.\n\n' "$issues"
+            printf 'Download the `lint-baseline` artifact from this run, save the file as `android/app/lint-baseline.xml`, add the `lint { baseline = file("lint-baseline.xml") }` block to `android/app/build.gradle.kts`, and commit both together.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload lint baseline
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lint-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: android/app/lint-baseline.xml
+          retention-days: 1
+          if-no-files-found: error
