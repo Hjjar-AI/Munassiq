@@ -580,3 +580,13 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   commits — the file still lands via a human commit together with the
   config block, per the sequencing rule above. This removes the need for a
   local Gradle setup just to produce the baseline.
+
+## 2026-12-23 — Lint baseline via workflow 02 selection (no merge needed)
+
+- Workflow 12 `- Generate lint baseline` was committed but GitHub never
+  registered it from the branch (dispatch stayed 404; no registration ping
+  run, unlike workflow 11). Rather than merge the branch just to register a
+  workflow, generation moved into the already-registered workflow 02 as
+  `selection=baseline`: runner-only config insertion, all three lint tasks
+  with `-Dlint.baselines.continue=true`, verified file uploaded as a one-day
+  `lint-baseline` artifact. Workflow 12 file removed; docs updated to match.

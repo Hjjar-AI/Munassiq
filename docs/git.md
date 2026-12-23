@@ -30,7 +30,7 @@ the source-only Git hook in an individual checkout, run
 | Workflow | Output |
 | --- | --- |
 | 01 Repository | Source integrity, APK inspection regression tests, workflow policy and actionlint |
-| 02 Android | Compile, Telegram JVM checks, both together (review), Android lint or debug APK previews |
+| 02 Android | Compile, Telegram JVM checks, both together (review), Android lint, lint baseline generation, or debug APK previews |
 | 03 Android on emulators | API 24 and 35 Telegram demo, Live fixtures, and backend validation results |
 | 04 Dependencies | Resolved variant, KSP, and settings/project buildscript Maven coordinates and OSV findings |
 | 05 History | Redacted finding count for repository history |
@@ -40,7 +40,6 @@ the source-only Git hook in an individual checkout, run
 | 09 Maintenance | Preview or remove specified completed workflow runs |
 | 10 Tool updates | Review report for current Action, CI tool and Gradle 8 releases |
 | 11 Backend | Django test suite (core, accounts, catalog, notifications, dashboard) |
-| 12 Lint baseline | Generated `lint-baseline.xml` artifact; commit it with the lint baseline config |
 
 All dispatches are manual. Hosted builds use standard Ubuntu, Gradle 8.14.9, JDK 21,
 and Build Tools 35.0.0. PRs and pushes do not launch workflows. Android checks run
@@ -54,10 +53,10 @@ must land in the same commit: with the config alone, CI lint fails in
 baseline-creation mode. To (re)generate locally, delete the file and run all
 three lint tasks from the repo root with `-Dlint.baselines.continue=true`
 (exact command in `handoff.md`), then commit both. New warnings after that
-fail lint until fixed or deliberately baselined. Workflow 12
-`- Generate lint baseline` produces the file in CI as a one-day artifact
-(the config is added in the runner only), so no local Gradle setup is
-needed: download it, commit it with the config block, done.
+fail lint until fixed or deliberately baselined. Workflow 02 with
+`selection=baseline` produces the file in CI as a one-day artifact (the
+config is added in the runner only), so no local Gradle setup is needed:
+download it, commit it with the config block, done.
 
 The December 12 dependency run reported advisories in the buildscript and Room
 processor graphs. The remediation updates Kotlin/KSP and places the Netty BOM and

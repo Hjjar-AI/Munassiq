@@ -4,9 +4,9 @@ run-name: Android ${{ inputs.selection }}
   workflow_dispatch:
     inputs:
       selection:
-        description: Choose compile, Telegram JVM tests, both for review, lint, or debug APK previews
+        description: Choose compile, Telegram JVM tests, both for review, lint, lint baseline generation, or debug APK previews
         type: choice
-        options: [compile, jvm, review, lint, preview]
+        options: [compile, jvm, review, lint, baseline, preview]
         default: compile
       preview_edition:
         description: Edition to build when selection is preview
@@ -43,6 +43,7 @@ jobs:
             jvm) tasks=("${jvm[@]}") ;;
             review) tasks=("${compile[@]}" "${jvm[@]}") ;;
             lint) tasks=(lintBackendLiveDebug lintTelegramLiveDebug lintTelegramDemoDebug --continue) ;;
+            baseline) tasks=(-Dlint.baselines.continue=true lintBackendLiveDebug lintTelegramLiveDebug lintTelegramDemoDebug --continue) ;;
             preview)
               case "$PREVIEW_EDITION" in
                 all) variants=(backendLive telegramLive telegramDemo) ;;
@@ -58,7 +59,41 @@ jobs:
             *) exit 2 ;;
           esac
           printf 'Source %s · run %s · attempt %s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > ci-output/source.txt
+          if [ "$SELECTION" = baseline ]; then
+            rm -f android/app/lint-baseline.xml
+            python3 -B - <<'PY'
+          import pathlib
+          p = pathlib.Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if 'baseline = file("lint-baseline.xml")' not in s:
+              anchor = "    buildFeatures { compose = true; buildConfig = true }\n"
+              assert s.count(anchor) == 1
+              block = anchor + '    lint {\n        baseline = file("lint-baseline.xml")\n    }\n'
+              p.write_text(s.replace(anchor, block, 1))
+          print("baseline config ready (runner only, not committed)")
+          PY
+          fi
           bash .github/scripts/run-android-gradle.sh --build-cache "${tasks[@]}" 2>&1 | tee ci-output/gradle.log
+      - name: Verify generated lint baseline
+        if: ${{ inputs.selection == 'baseline' }}
+        run: |
+          set -euo pipefail
+          test -s android/app/lint-baseline.xml
+          grep -q "<issues" android/app/lint-baseline.xml
+          issues=$(grep -c "<issue" android/app/lint-baseline.xml || true)
+          printf '::notice title=Lint baseline generated::%s issues recorded in lint-baseline.xml.\n' "$issues"
+          {
+            printf 'Generated lint baseline with %s issues.\n\n' "$issues"
+            printf 'Download the `lint-baseline` artifact from this run, save the file as `android/app/lint-baseline.xml`, add the `lint { baseline = file("lint-baseline.xml") }` block to `android/app/build.gradle.kts`, and commit both together.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload lint baseline
+        if: ${{ inputs.selection == 'baseline' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: lint-baseline-${{ github.run_id }}-${{ github.run_attempt }}
+          path: android/app/lint-baseline.xml
+          retention-days: 1
+          if-no-files-found: error
       - name: Save Gradle state after successful review
         if: ${{ success() && inputs.selection == 'review' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.setup.outputs.gradle-cache-hit != 'true' }}
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
