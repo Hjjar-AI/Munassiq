@@ -2,6 +2,19 @@
 <html lang="{{ lang }}" dir="{% if rtl %}rtl{% else %}ltr{% endif %}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}</title><link rel="icon" type="image/png" href="{% static 'dashboard/icon.png' %}">
+<meta name="description" content="{% bi 'تصفّح الفعاليات والخدمات المهنية، وسجّل في اللقاءات، وتابع المنظّمين.' 'Browse professional events and services, register for sessions, and follow organizers.' %}">
+<meta name="theme-color" content="#176b61">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{% bi 'مُنسِّق' 'Munassiq' %}">
+<meta property="og:title" content="{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}">
+<meta property="og:description" content="{% bi 'تصفّح الفعاليات والخدمات المهنية، وسجّل في اللقاءات، وتابع المنظّمين.' 'Browse professional events and services, register for sessions, and follow organizers.' %}">
+<meta property="og:url" content="{{ request.build_absolute_uri }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'dashboard/icon.png' %}">
+<meta property="og:locale" content="{% if rtl %}ar_AR{% else %}en_US{% endif %}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}">
+<meta name="twitter:description" content="{% bi 'تصفّح الفعاليات والخدمات المهنية، وسجّل في اللقاءات، وتابع المنظّمين.' 'Browse professional events and services, register for sessions, and follow organizers.' %}">
+<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'dashboard/icon.png' %}">
 <link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
 <script defer src="{% static 'dashboard/dashboard.js' %}"></script></head>
 <body><a class="skip" href="#main">{% bi 'انتقل إلى المحتوى' 'Skip to content' %}</a>
