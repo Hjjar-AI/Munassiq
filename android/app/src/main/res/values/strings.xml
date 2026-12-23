@@ -34,7 +34,6 @@
   <string name="choose">اختر</string>
   <string name="choose_file">اختيار ملف</string>
   <string name="city_id">المدينة / البلدة</string>
-  <string name="city_search">ابحث عن المدينة بالاسم</string>
   <string name="clinic">عيادة</string>
   <string name="code">الرمز الدولي</string>
   <string name="confirm">تأكيد</string>
@@ -92,7 +91,6 @@
   <string name="hide">إخفاء المحتوى</string>
   <string name="hijri">عرض التقويم الهجري</string>
   <string name="hours">ساعات العمل</string>
-  <string name="image_files">صور جديدة</string>
   <string name="image_ids">صور المحتوى</string>
   <string name="in_person">حضوري</string>
   <string name="install_help">نزّل APK من الخادم. اسمح للمتصفح بتثبيت التطبيقات عند طلب أندرويد. احتفظ بالتوقيع نفسه عند تحديث التطبيق.</string>
@@ -104,7 +102,6 @@
   <string name="location">حسب المكان</string>
   <string name="login">تسجيل الدخول</string>
   <string name="logout">تسجيل الخروج</string>
-  <string name="logout_all">الخروج من جميع الأجهزة</string>
   <string name="longitude">خط الطول</string>
   <string name="map">الخريطة</string>
   <string name="map_unavailable">تعذر تحميل بعض بيانات الخريطة. جرّب مجدداً أو أدخل الإحداثيات.</string>
@@ -135,14 +132,12 @@
   <string name="organizers">المنظّمون</string>
   <string name="other">غير ذلك</string>
   <string name="password">كلمة المرور</string>
-  <string name="pdf_file">ملف PDF اختياري</string>
   <string name="pdf_id">ملف PDF</string>
   <string name="pending">بانتظار المراجعة</string>
   <string name="pending_changes">تعديلات بانتظار المراجعة</string>
   <string name="pending_reconfirm">بانتظار إعادة التأكيد</string>
   <string name="personal">شخصية</string>
   <string name="phone">الهاتف مع رمز الدولة</string>
-  <string name="photo_file">الصورة الشخصية</string>
   <string name="photo_id">الصورة المهنية</string>
   <string name="pick_place">اختر مكاناً على الخريطة أو اكتب الإحداثيات.</string>
   <string name="policies">الشروط وسياسة الخصوصية</string>
@@ -207,7 +202,6 @@
   <string name="view_photo">عرض الصورة</string>
   <string name="views">المشاهدات</string>
   <string name="waitlisted">قائمة الانتظار</string>
-  <string name="warn">تنبيه المنظّم</string>
   <string name="weekly">أسبوعي</string>
   <string name="workplace">مكان العمل</string>
   <string name="wrong_info">معلومات خاطئة أو مزيفة</string>
@@ -245,9 +239,7 @@
   <string name="pick_center">اختيار مركز الخريطة</string>
   <string name="map_places">أماكن الخريطة — قائمة قابلة للقراءة</string>
   <string name="attachment_unreadable">تعذر قراءة الملف المحدد. اختر ملفاً آخر.</string>
-  <string name="attachment_image_limit">بلغت الحد الأقصى لصور هذا العنصر.</string>
   <string name="choose_time">اختيار الوقت</string>
-  <string name="time_hint">الوقت المحلي بصيغة ساعة:دقيقة (٢٤ ساعة)</string>
   <string name="invalid_credentials">البريد الإلكتروني أو كلمة المرور غير صحيحة.</string>
   <string name="revoked_session">انتهت الجلسة أو أُلغيت. سجّل الدخول مجدداً.</string>
   <string name="account_banned_error">تم حظر الحساب.</string>

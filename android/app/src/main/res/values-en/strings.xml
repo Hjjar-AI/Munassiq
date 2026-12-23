@@ -33,7 +33,6 @@
   <string name="choose">Choose</string>
   <string name="choose_file">Choose file</string>
   <string name="city_id">City / town</string>
-  <string name="city_search">Search cities by name</string>
   <string name="clinic">Clinic</string>
   <string name="code">International code</string>
   <string name="confirm">Confirm</string>
@@ -91,7 +90,6 @@
   <string name="hide">Hide item</string>
   <string name="hijri">Display Hijri calendar</string>
   <string name="hours">Working hours</string>
-  <string name="image_files">New photos</string>
   <string name="image_ids">Content photos</string>
   <string name="in_person">In person</string>
   <string name="install_help">Download the server APK. Allow installs from your browser when Android asks. Updates must retain the same app signing key.</string>
@@ -103,7 +101,6 @@
   <string name="location">By location</string>
   <string name="login">Sign in</string>
   <string name="logout">Sign out</string>
-  <string name="logout_all">Sign out all devices</string>
   <string name="longitude">Longitude</string>
   <string name="map">Map</string>
   <string name="map_unavailable">Some map data could not load. Retry or enter coordinates.</string>
@@ -134,14 +131,12 @@
   <string name="organizers">Organizers</string>
   <string name="other">Other</string>
   <string name="password">Password</string>
-  <string name="pdf_file">Optional PDF</string>
   <string name="pdf_id">PDF document</string>
   <string name="pending">Pending review</string>
   <string name="pending_changes">Changes pending</string>
   <string name="pending_reconfirm">Reconfirmation needed</string>
   <string name="personal">Personal</string>
   <string name="phone">Phone including country code</string>
-  <string name="photo_file">Profile photo</string>
   <string name="photo_id">Profile photo</string>
   <string name="pick_place">Pick a place on the map or enter coordinates.</string>
   <string name="policies">Terms and Privacy</string>
@@ -206,7 +201,6 @@
   <string name="view_photo">View photo</string>
   <string name="views">Views</string>
   <string name="waitlisted">Waitlisted</string>
-  <string name="warn">Warn organizer</string>
   <string name="weekly">Weekly</string>
   <string name="workplace">Workplace</string>
   <string name="wrong_info">Wrong/fake information</string>
@@ -244,9 +238,7 @@
   <string name="pick_center">Select map center</string>
   <string name="map_places">Map places — accessible list</string>
   <string name="attachment_unreadable">Cannot read the selected file. Choose another file.</string>
-  <string name="attachment_image_limit">The image limit for this item has been reached.</string>
   <string name="choose_time">Choose time</string>
-  <string name="time_hint">Local time in HH:mm format (24 hours)</string>
   <string name="invalid_credentials">Invalid email or password.</string>
   <string name="revoked_session">Session expired or revoked.</string>
   <string name="account_banned_error">Account banned.</string>
