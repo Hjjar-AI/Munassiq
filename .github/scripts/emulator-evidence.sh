@@ -250,7 +250,7 @@ report_suite_failure() {
         }
       }
       END { if (c > 8) printf ", +%d more", c - 8 }
-    ' "$log")
+    ')
   fi
   [[ -n $failed_names ]] || failed_names='no completed test results in the log'
   printf '::error title=API %s %s::Passed %s of %s tests. Failed: %s
