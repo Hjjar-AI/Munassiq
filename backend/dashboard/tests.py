@@ -256,6 +256,15 @@ class ReadablePageTests(FixtureMixin, TestCase):
                 body = re.sub(r'<(script|style)[\s\S]*?</\1>|<[^>]*>', ' ', self.text(path))
                 self.assertNotRegex(body, r'\b[a-z]+_[a-z_]+\b|\b(True|False|None)\b|\d{4}-\d\d-\d\dT|#\d', path)
 
+    def test_pages_carry_link_preview_tags_with_absolute_urls(self):
+        path = f'/events/{self.event.pk}/'
+        body = self.text(path)
+        self.assertIn('name="twitter:card" content="summary"', body)
+        self.assertIn(f'property="og:url" content="http://testserver{path}"', body)
+        self.assertIn('property="og:image" content="http://testserver/static/dashboard/icon.png"', body)
+        self.assertIn('property="og:locale" content="en_US"', body)
+        self.assertRegex(body, r'property="og:title" content="[^"]*Munassiq"')
+
     def test_event_pages_state_the_date_place_and_what_the_visitor_can_do(self):
         body = self.text(f'/events/{self.event.pk}/')
         self.assertIn(dates.span(self.date.starts_at, self.date.ends_at, self.date.time_zone, 'en'), body)

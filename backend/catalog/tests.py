@@ -98,6 +98,46 @@ class CatalogueTests(FixtureMixin, TestCase):
         self.client.credentials()
         self.assertEqual(self.client.get('/api/v1/events/').data['results'], [])
 
+    def test_event_list_date_range_filters_by_event_local_day(self):
+        from zoneinfo import ZoneInfo
+        created = []
+        for days, title in [(3, 'Range first'), (5, 'Range second'), (9, 'Range third')]:
+            item = self.approved('event', title=title,
+                                  starts_at=(timezone.now() + timedelta(days=days)).isoformat())
+            occurrence = item.occurrences.get()
+            day = occurrence.starts_at.astimezone(ZoneInfo(occurrence.time_zone)).date()
+            created.append((item.pk, occurrence.pk, day))
+        first, second, third = created
+
+        def listed(params):
+            response = self.client.get(f'/api/v1/events/?{params}')
+            self.assertEqual(response.status_code, 200, params)
+            return {row['id']: [date['id'] for date in row['occurrences']] for row in response.data['results']}
+
+        self.assertEqual(listed(f'starts_from={second[2]}&starts_until={second[2]}'), {second[0]: [second[1]]})
+        self.assertEqual(listed(f'starts_from={third[2]}'), {third[0]: [third[1]]})
+        self.assertEqual(listed(f'starts_until={first[2]}'), {first[0]: [first[1]]})
+        self.assertEqual(self.client.get('/api/v1/events/?starts_from=not-a-date').status_code, 400)
+
+    def test_registration_open_tracks_deadline_start_and_cancellation(self):
+        occurrence = self.approved().occurrences.get()
+
+        def flag():
+            return self.client.get(f'/api/v1/occurrences/{occurrence.pk}/').data['registration_open']
+
+        self.assertTrue(flag())
+        occurrence.registration_deadline = timezone.now() - timedelta(minutes=1)
+        occurrence.save()
+        self.assertFalse(flag())
+        occurrence.registration_deadline = None
+        occurrence.starts_at = timezone.now() - timedelta(hours=1)
+        occurrence.save()
+        self.assertFalse(flag())
+        occurrence.starts_at = timezone.now() + timedelta(days=1)
+        occurrence.cancelled_at = timezone.now()
+        occurrence.save()
+        self.assertFalse(flag())
+
     def test_guest_contacts_are_redacted_and_search_cannot_match_phone(self):
         item = self.approved('service')
         response = self.client.get(f'/api/v1/services/{item.pk}/')
