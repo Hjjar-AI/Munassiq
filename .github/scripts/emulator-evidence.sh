@@ -240,19 +240,29 @@ report_suite_failure() {
   if [[ -f $log ]]; then
     passed=$(tr -d '\r' < "$log" | awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {n++} END {print n+0}')
     failed_names=$(tr -d '\r' < "$log" | awk '
-      /^INSTRUMENTATION_STATUS: class=/ { cls = $0; sub(/^.*class=/, "", cls); sub(/\r$/, "", cls) }
-      /^INSTRUMENTATION_STATUS: test=/ { tst = $0; sub(/^.*test=/, "", tst); sub(/\r$/, "", tst) }
+      /^INSTRUMENTATION_STATUS: class=/ { cls = $0; sub(/^.*class=/, "", cls) }
+      /^INSTRUMENTATION_STATUS: test=/ { tst = $0; sub(/^.*test=/, "", tst) }
+      /^INSTRUMENTATION_STATUS: stack=/ {
+        if (stack == "") { stack = $0; sub(/^.*stack=/, "", stack); sub(/^[[:space:]]+/, "", stack) }
+      }
       /^INSTRUMENTATION_STATUS_CODE: / {
         code = $0; sub(/^.*CODE: /, "", code); gsub(/[[:space:]]/, "", code)
-        if (code != "0" && code != "1") {
+        if (code == "0") { stack = "" }
+        else if (code != "1") {
           c++
-          if (c <= 8) { if (c > 1) sep = ", "; printf "%s%s#%s", sep, cls, tst }
+          if (c <= 8) {
+            if (c > 1) sep = ", "
+            printf "%s%s#%s", sep, cls, tst
+            if (stack != "") printf " (%s)", substr(stack, 1, 140)
+          }
+          stack = ""
         }
       }
       END { if (c > 8) printf ", +%d more", c - 8 }
     ')
   fi
   [[ -n $failed_names ]] || failed_names='no completed test results in the log'
+  failed_names=${failed_names//%/%25}
   printf '::error title=API %s %s::Passed %s of %s tests. Failed: %s
 ' \
     "$api" "$target" "$passed" "$expected" "$failed_names"
