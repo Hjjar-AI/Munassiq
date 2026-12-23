@@ -233,6 +233,31 @@ install_apk() {
   done
 }
 
+# Name the failing tests in a workflow annotation, so the run page shows them
+# even when nobody downloads the evidence artifacts.
+report_suite_failure() {
+  local target=$1 log=$2 expected=$3 passed=0 failed_names=''
+  if [[ -f $log ]]; then
+    passed=$(tr -d '\r' < "$log" | awk '/^INSTRUMENTATION_STATUS_CODE: 0[[:space:]]*$/ {n++} END {print n+0}')
+    failed_names=$(tr -d '\r' < "$log" | awk '
+      /^INSTRUMENTATION_STATUS: class=/ { cls = $0; sub(/^.*class=/, "", cls); sub(/\r$/, "", cls) }
+      /^INSTRUMENTATION_STATUS: test=/ { tst = $0; sub(/^.*test=/, "", tst); sub(/\r$/, "", tst) }
+      /^INSTRUMENTATION_STATUS_CODE: / {
+        code = $0; sub(/^.*CODE: /, "", code); gsub(/[[:space:]]/, "", code)
+        if (code != "0" && code != "1") {
+          c++
+          if (c <= 8) { if (c > 1) sep = ", "; printf "%s%s#%s", sep, cls, tst }
+        }
+      }
+      END { if (c > 8) printf ", +%d more", c - 8 }
+    ' "$log")
+  fi
+  [[ -n $failed_names ]] || failed_names='no completed test results in the log'
+  printf '::error title=API %s %s::Passed %s of %s tests. Failed: %s
+' \
+    "$api" "$target" "$passed" "$expected" "$failed_names"
+}
+
 run_suite() {
   local target=$1 log=$2 case selectors runner status
   shift 2
@@ -244,21 +269,38 @@ run_suite() {
     }') || return
   if [[ -z "$runner" || "$runner" == *$'\n'* ]]; then
     printf 'API %s expected one instrumentation runner for %s.\n' "$api" "$target" >&2
+    report_suite_failure "$target" "$log" "$#"
     return 1
   fi
   adb_with_timeout 300s -s "$serial" shell am instrument -w -r -e class "$selectors" "$runner" |
     tee "$log" || {
     status=$?
     printf 'API %s instrumentation for %s exited %s.\n' "$api" "$target" "$status" >&2
+    report_suite_failure "$target" "$log" "$#"
     return "$status"
   }
   for case in "$@"; do
-    grep -Fxq "INSTRUMENTATION_STATUS: test=${case##*#}" "$log" || return
+    if ! grep -Fxq "INSTRUMENTATION_STATUS: test=${case##*#}" "$log"; then
+      report_suite_failure "$target" "$log" "$#"
+      return 1
+    fi
   done
-  grep -q 'INSTRUMENTATION_CODE: -1' "$log" || return
-  grep -Fq "OK ($# tests)" "$log" || return
-  if grep -Eq 'FAILURES|INSTRUMENTATION_STATUS_CODE: -[1234]' "$log"; then return 1; fi
-  test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$log")" -eq "$#"
+  if ! grep -q 'INSTRUMENTATION_CODE: -1' "$log"; then
+    report_suite_failure "$target" "$log" "$#"
+    return 1
+  fi
+  if ! grep -Fq "OK ($# tests)" "$log"; then
+    report_suite_failure "$target" "$log" "$#"
+    return 1
+  fi
+  if grep -Eq 'FAILURES|INSTRUMENTATION_STATUS_CODE: -[1234]' "$log"; then
+    report_suite_failure "$target" "$log" "$#"
+    return 1
+  fi
+  if ! test "$(grep -c 'INSTRUMENTATION_STATUS_CODE: 0' "$log")" -eq "$#"; then
+    report_suite_failure "$target" "$log" "$#"
+    return 1
+  fi
 }
 
 suite_failed=0
@@ -266,12 +308,14 @@ if ! (install_apk "$live_apk" &&
       install_apk "$live_test_apk" -t &&
       run_suite "$live_package" "$out/live-instrumentation.txt" "${live_cases[@]}"); then
   printf 'API %s Telegram Live checks failed.\n' "$api" >&2
+  printf '::error title=API %s Telegram Live checks::The suite did not pass.\n' "$api"
   suite_failed=1
 fi
 if ! (install_apk "$backend_apk" &&
       install_apk "$backend_test_apk" -t &&
       run_suite "$backend_package" "$out/backend-instrumentation.txt" "${backend_cases[@]}"); then
   printf 'API %s backend validation checks failed.\n' "$api" >&2
+  printf '::error title=API %s backend validation checks::The suite did not pass.\n' "$api"
   suite_failed=1
 fi
 if ! (install_apk "$apk" &&
@@ -279,6 +323,7 @@ if ! (install_apk "$apk" &&
       device shell pm path "$package" > "$out/installation.txt" &&
       run_suite "$package" "$out/instrumentation.txt" "${cases[@]}"); then
   printf 'API %s Telegram demo checks failed.\n' "$api" >&2
+  printf '::error title=API %s Telegram demo checks::The suite did not pass.\n' "$api"
   exit 1
 fi
 device shell am start -W -n "$package/org.munassiq.app.telegram.TelegramActivity"
