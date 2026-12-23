@@ -168,7 +168,10 @@ system-CA trust. No TLS handshake was tested by that check.
 
 The small backend additions have real API tests: public/admin APK version metadata,
 data-only FCM payloads with title/body/expiry, and event/service deep-link kind.
-The full backend run passed 155 tests; that does not validate any Android code.
+The full backend run passed 197 tests (2026-12-23, workflow 11); that does not
+validate any Android code. Android CI evidence on the same date: workflow 02
+review/lint/preview pass for all variants and workflow 03 device tests pass on
+API 24 and 35 (run IDs in `handoff.md`/`work-log.md`).
 
 ## First build — user runs it
 

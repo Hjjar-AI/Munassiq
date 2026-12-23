@@ -1,6 +1,12 @@
 name: 11 - Verify backend
 'on':
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Optional Django test labels, space-separated (e.g. "catalog notifications"). Empty runs the full suite.
+        type: string
+        required: false
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -18,6 +24,7 @@ jobs:
       DJANGO_HTTPS_ONLY: "false"
       APP_PUBLIC_URL: http://127.0.0.1:8765
       PYTHONDONTWRITEBYTECODE: "1"
+      MUNASSIQ_TESTS: ${{ inputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,7 +45,12 @@ jobs:
           set -o pipefail
           export APP_RUNTIME_DIR="$RUNNER_TEMP/munassiq-runtime"
           mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
-          "$RUNNER_TEMP/ci-python/bin/python" -B -m django test core accounts catalog notifications dashboard --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          if [ -n "${MUNASSIQ_TESTS:-}" ]; then
+            # Intentional word splitting: the input is a label list.
+            "$RUNNER_TEMP/ci-python/bin/python" -B -m django test $MUNASSIQ_TESTS --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          else
+            "$RUNNER_TEMP/ci-python/bin/python" -B -m django test core accounts catalog notifications dashboard --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          fi
       - name: Save the test log
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

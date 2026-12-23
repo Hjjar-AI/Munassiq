@@ -243,7 +243,6 @@ lives on branch `arena/55eccdac-munassiq`, based on `Final` at `eb006e3` (see
 publication to `master` are historical evidence. See [Git and GitHub](git.md)
 for current branch and manual workflow instructions. The Android flavors and
 their verification are described in [Telegram and demo](telegram.md).
-their pending verification are described in [Telegram and demo](telegram.md).
 
 ## Suggested opening message for a new agent
 

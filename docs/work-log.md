@@ -554,3 +554,19 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   fails in baseline-creation mode (run 51243461421) unless the continue flag
   is passed, which would mask new warnings. So the config lands together
   with the generated baseline file, in one local step (see `handoff.md`).
+
+## 2026-12-23 — Targeted workflow inputs, agent guidance, doc fixes
+
+- Workflow 11 gained an optional `tests` input (space-separated Django labels;
+  empty = full suite) for fast targeted re-runs. Workflow 03 gained an `api`
+  input (`both`/`24`/`35`, default `both`): the unselected level's step is
+  skipped and the gate treats `skipped` as pass, so single-level regressions
+  can be re-checked in half the time. Both verified by policy/actionlint and
+  dispatched runs.
+- `AGENTS.md` expanded from the shared-workstation note into a full agent
+  brief: read-first docs, branch/manual-CI policy, bilingual-string rule,
+  local verification commands, and the lint-baseline sequencing rule.
+- Doc fixes: removed a duplicated fragment in `handoff.md` (Git layout),
+  current CI evidence (197 tests, lint/emulator greens) in `android.md`,
+  a CI paragraph in `README.md`, the lint-baseline procedure in `git.md`,
+  and a verification checklist in the PR template.
