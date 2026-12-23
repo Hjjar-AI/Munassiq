@@ -497,3 +497,23 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   server's message; and the blocked-notification warnings name the channel in use, so
   turning off new-event alerts alone does not warn about reminders. Two more tests
   (reminder boundary, multi-word search). Still nothing compiled.
+
+## 2026-12-23 — CI evidence, dead strings, link previews, handoff refresh
+
+- CI now names its own failures in job annotations: `emulator-evidence.sh`
+  publishes the failing test names, the first failure line and the test's own
+  source line; `run-android-gradle.sh` publishes the Gradle failure block.
+  This exposed one real failure: `savedListingOpensFromYouAndCanBeRemoved`
+  times out on API 35 (API 24 passes; backend and live suites pass on both).
+- Workflow 03's build step failed intermittently twice (2 of 5 attempts) with
+  no cause captured then; the new annotation will name the next occurrence.
+- Removed 8 strings from `main/res` that no code path uses in either language
+  (`city_search`, `image_files`, `logout_all`, `pdf_file`, `photo_file`,
+  `warn`, `attachment_image_limit`, `time_hint`). Kept after checking:
+  `audience` (a server field name resolved at runtime) and the four
+  `export_*` labels built by string template in `OccurrenceScreen.kt`.
+- Website pages now carry description and Open Graph/Twitter link-preview
+  tags (`base.html`); dashboard tests still pass (34).
+- `handoff.md` refreshed to the December state (194 server tests, CI compile
+  and emulator evidence, the one API 35 timeout, ship-server-and-apps-together
+  deployment coupling). Confirmed decisions section unchanged.

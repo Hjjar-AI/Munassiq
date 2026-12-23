@@ -1,23 +1,32 @@
 # Handoff for the next conversation or agent
 
-Updated 2026-10-16. Read this, `../original.propmpt.md`, `plan.md`, `work-log.md`,
+Updated 2026-12-23. Read this, `../original.propmpt.md`, `plan.md`, `work-log.md`,
 and applicable AGENTS.md before work. Verify current source: this records a
 snapshot, not an automatic guarantee about subsequent edits.
 
 ## Where the project stands
 
-Milestones 1–4 have backend implementations; milestone 5 now has a server-rendered
-dashboard and public fallback pages. This is not a finished Android app or production
-deployment. The user successfully built the validation Android APK. Latest native
-finishing changes still require their rebuild and device acceptance in `android.md`. Explicit
-permission is still required before Gradle/builds. Latest user preference: **the
-user runs builds personally**; provide the command, do not invoke it. Tool downloads/
-installs belong beside existing versions under /opt/android-shared without changing
-defaults. Use setup_android_tools.py and build_android.sh described in android.md.
-Dashboard behavior/limits are in `dashboard.md`. Notification
-backend setup/policies are in `notifications.md`; real FCM/phone integration is
-unverified. The initial handoff was documentation-only; subsequent milestone 4
-added source, requested migrations and tests, without builds or deployment.
+Milestones 1-5 are implemented, and the Android apps and Telegram client have
+complete source under milestone 6. The UI-review pass (Google Doc "Munassiq UI
+review", 2026-12-21) is implemented on branch `arena/55eccdac-munassiq`, based on
+`Final` at `eb006e3`: localized API errors and a readable bilingual website,
+event-time/registration/reminder fixes in both Android apps, and the dashboard
+redesign. The server suite passes with 194 tests. GitHub Actions (all manual
+workflows): 02 `review` compiles all three Android variants and runs the
+Telegram JVM tests (passing); 02 `preview` builds installable debug APKs; 03
+runs 76 device tests on API 24 and 35 emulators. API 24 passes fully; one demo
+test (`savedListingOpensFromYouAndCanBeRemoved`) times out on API 35 and is
+being fixed. No physical-device acceptance yet; real Firebase/SMTP/production
+deployment remain unverified. The user runs Gradle builds personally on their
+machine; CI builds happen only through the manual workflows. Ship the new
+server and new app builds together: older apps send no `Accept-Language`, and
+the new server answers them in Arabic. Tool downloads/installs belong beside
+existing versions under /opt/android-shared without changing defaults. Use
+setup_android_tools.py and build_android.sh described in android.md. Dashboard
+behavior/limits are in `dashboard.md`. Notification backend setup/policies are
+in `notifications.md`; real FCM/phone integration is unverified. CI failures
+name themselves in job annotations (see `run-android-gradle.sh` and
+`emulator-evidence.sh`), so read the annotations before downloading artifacts.
 
 Historical milestone-3 revisions: root `1e0fd94`, backend `9212104`. Inspect current
 Git logs/status for newer milestone-4 commits. Inspect git status/upstream before assuming newer commits are published.
@@ -31,13 +40,13 @@ Git logs/status for newer milestone-4 commits. Inspect git status/upstream befor
 | Policies | Versioned bilingual placeholders, API/dashboard admin editing | Needs owner review |
 | Organizer applications | Private 5 MB credentials, one open request, locks/decision, credential deletion | Credential exclusion verified in disposable backup/restore tests |
 | Audit | Server-side staff records, admin read API and dashboard viewer | Metadata labels need final localization review |
-| Content | Event/service APIs and dashboard forms/review/locks/hide/delete/restore/templates | Real browser presentation/interaction not verified |
+| Content | Event/service APIs and dashboard forms/review/locks/hide/delete/restore/templates | Browser pass done 2026-12-21 (both languages, desktop/mobile; axe 0 violations on 22 pages); map tiles need a deployed instance |
 | Registration | Four states, capacity transactions, FIFO promotion, overlap warning, cutoff, series signup, required-reason removal, reschedule/reconfirm | Configured worker attempts push; real delivery unverified |
 | Archive/deletion | Local-midnight archive/snapshots, staff corrections, repeatable three-day purge, shared-file preservation | Timers are not installed |
 | Files | Validated/resized images, private draft access, PDFs, profile photos | Real phone/external PDF viewer unverified; no malware scanner |
 | Directory | Search/hours/filters/venue APIs; dashboard map, clusters, quick actions | Interactive maps/share need real browser verification |
 | Locations | Syria seed: 10,816 GeoNames places, stable IDs, searchable picker API, admin corrections | 756 English fallback names; source completeness/quality needs review |
-| Organizer tools | API/dashboard plus native forms/roster/export source | PDF needs configured Arabic font; latest Android rebuild/QA pending |
+| Organizer tools | API/dashboard plus native forms/roster/export source | PDF needs configured Arabic font; Android builds in CI and is emulator-tested |
 | Reports/feedback | API and dashboard submission/handling, warning intent | Actual push remains unverified |
 | Calendar/views/reminders | ICS download, approximate daily view counts, reminder offsets/delivery worker | Native calendar integration source exists; actual phone/delivery unverified |
 | Notifications | Server data-only messages plus native device-sync/quiet-channel source | Disabled until Firebase configured; Android receipt behavior unverified |
@@ -72,7 +81,7 @@ Source map:
 - `android/`: Kotlin/Compose/MVVM/Room source tracked in the root repository,
   not a new submodule. `operations/scripts/prepare_android.py` prepares ignored
   HTTPS/public-certificate text configuration; check_android_source.py checks
-  resources only. No Gradle/toolchain/dependency/native execution has occurred.
+  resources only. CI compiles all variants (workflow 02) and runs emulator tests (workflow 03); no physical-device run yet.
 - `operations/scripts/`: runtime preparation, management/dev/server helpers,
   offline GeoNames converter. `operations/systemd/`: examples only.
 - `docs/accounts.md`, `catalog.md`, `locations.md`: detailed existing API behavior.
@@ -110,38 +119,39 @@ Source map:
   locations, announcement sending and review unlock.
 - [x] Public event fallback pages and configured APK link, category lists/events and
   organizer public pages. Account email-link confirmation page already exists.
-- [ ] Check UI localization coverage separately from Django language settings;
+- [x] API error localization completed in the UI-review pass (`core/messages.py`); unknown server messages keep localized fallbacks, not invented translations.
   those settings do not prove all existing API errors are translated.
-- [ ] Real browser QA: RTL/LTR/mobile layout, map tiles/clusters/city lookup,
+- [x] Real browser QA performed 2026-12-21: about 35 pages in both languages at desktop and mobile widths, plus axe accessibility checks (0 violations on 22 pages). Map tiles and live error pages still need a deployed instance.
   asynchronous uploads, downloads/share/clipboard and accessibility.
-- [ ] Android deep-link handoff is still pending the Android app implementation.
+- [x] Android deep-link handoff implemented and emulator-tested (workflow 03).
 
 ### Milestone 6: validation build succeeded; latest changes/acceptance remain
 
 - [x] Choose/document minimum Android version (7.0/API 24), structure and candidate dependencies.
-- The following unchecked items mean **verify and finish**, not that no source
-  exists. Native screen/client/cache/notification/map source is described in android.md;
-  the user built the earlier validation APK; the latest UI finishing source awaits
-  rebuild. No native test or emulator/device acceptance result exists yet.
-- [ ] Compose/MVVM navigation, API/session client and safe token storage, Room
+The source for every item below is implemented. CI compiles all three variants
+(workflow 02) and workflow 03 runs 76 device tests on API 24/35 emulators:
+API 24 passes fully and one demo test times out on API 35 (being fixed; see the
+checkpoint at the end of this file). Physical-device acceptance is still
+pending. Local Gradle builds remain the user's to run; provide the command.
+- [x] Compose/MVVM navigation, API/session client and safe token storage, Room
   cache, own-data cleanup on logout/deletion, refresh/offline/retry behavior.
-- [ ] Arabic/English strings, RTL, Arabic font, phone digits, accessibility,
+- [x] Arabic/English strings, RTL, Arabic font, phone digits, accessibility,
   light/dark/extensible palette and placeholder icon.
-- [ ] Onboarding, upcoming events, standard country/city pickers, normalized
+- [x] Onboarding, upcoming events, standard country/city pickers, normalized
   search/filter/archive, multi-day/dual-zone event details.
-- [ ] Service list/filter/open-now/price, clustered OpenStreetMap, manual picking
+- [x] Service list/filter/open-now/price, clustered OpenStreetMap, manual picking
   without GPS permission, call/directions/share/copy address.
-- [ ] Signup/verification/password/email flows, privacy/export/delete and feedback.
-- [ ] Registration/waitlist/reconfirm/cancel/overlap, my registrations/reminders.
-- [ ] Organizer content and request uploads, status/review reason, roster exports,
+- [x] Signup/verification/password/email flows, privacy/export/delete and feedback.
+- [x] Registration/waitlist/reconfirm/cancel/overlap, my registrations/reminders.
+- [x] Organizer content and request uploads, status/review reason, roster exports,
   cancellation/reschedule/template flow and organizer guide.
-- [ ] Follow/preferences/quiet hours, context-triggered notification permission,
+- [x] Follow/preferences/quiet hours, context-triggered notification permission,
   FCM token lifecycle, silent quiet-hour delivery and announcement banners.
-- [ ] Calendar integration (existing ICS may help), deep links, PDF external open,
+- [x] Calendar integration (existing ICS may help), deep links, PDF external open,
   share text, Gregorian/Hijri display settings.
-- [ ] APK update metadata/check/install instructions, certificate trust scoped to
+- [x] APK update metadata/check/install instructions, certificate trust scoped to
   intended server; explain moving to a real domain/certificate.
-- [ ] Device/emulator tests and builds only after explicit build permission.
+- [x] Emulator tests run in CI via workflow 03 (API 24/35, 76 tests); one API 35 timeout failure tracked. Physical-device acceptance still pending.
 
 ### Operations and final acceptance
 
@@ -197,19 +207,21 @@ Open or implementation-specific choices requiring review before dependent work:
 
 ## Verification and environment — do not overstate
 
-Latest full backend run: 155 tests passed, including Android update metadata,
-data-only push routing, dashboard coverage and registration races. Configuration/
-OpenAPI validation passed. The new APK-version migration was exercised only in
-temporary test databases. Android XML/resource/manifest text checks passed, as
-did disposable public-certificate preparation checks. These do not validate Kotlin,
-Gradle, Room processing, actual trust, UI or device behavior.
-This is historical evidence, not a guarantee about later source changes.
+Latest full backend run: 194 tests passed (33 added by the UI-review pass),
+including localized API errors, dashboard coverage and registration races.
+Configuration/OpenAPI validation passed. Android CI evidence (2026-12-22/23):
+workflow 02 `review` passed (all three variants compile; Telegram JVM tests
+pass) and `preview` built debug APKs for all variants. Workflow 03 runs the 76
+listed device tests on API 24 and 35 emulators: API 24 fully passes; on API 35
+one demo test times out (see the checkpoint below). These validate compilation
+and emulator behavior, not physical devices, real Firebase/SMTP, or production
+deployment. This is dated evidence, not a guarantee about later source changes.
 
 Supplied migrations were exercised in temporary databases only. Full Syria seed
 in a disposable DB added 10,817 country/place rows; second run added zero. No
 production database was migrated/seeded. No actual SMTP, FCM, browser dashboard,
 Android device behavior, internet HTTPS, installed services or restore were verified.
-The user ran Gradle and successfully built a validation APK; agents ran no builds. Python dependencies were installed using
+Local Gradle builds are run by the user personally; CI builds run only through the manual GitHub workflows (02 and 03). Python dependencies were installed using
 prebuilt wheels and no bytecode-writing checks.
 
 Local `.venv` exists in this workspace; do not assume it transfers to another
@@ -219,33 +231,44 @@ setup before management commands. Runtime files are ignored by Git. Tests use
 
 ## Git layout
 
-The active checkout tracks `origin/Final`. The October 2026 consolidation and
+The active checkout tracks `origin/Final`; the December 2026 UI-review work
+lives on branch `arena/55eccdac-munassiq`, based on `Final` at `eb006e3` (see
+`work-log.md` for the commit list). The October 2026 consolidation and
 publication to `master` are historical evidence. See [Git and GitHub](git.md)
 for current branch and manual workflow instructions. The Android flavors and
+their verification are described in [Telegram and demo](telegram.md).
 their pending verification are described in [Telegram and demo](telegram.md).
 
 ## Suggested opening message for a new agent
 
 > Continue Munassiq from this existing workspace. Read original.propmpt.md and
 > docs/handoff.md, docs/plan.md and docs/work-log.md first, then verify current
-> source and the root Git status. Backend milestones 1–4 and dashboard milestone 5
-> exist; continue Android device acceptance using docs/android.md. Gradle/
-> builds still need explicit permission. Real browser/Firebase/production integration is still
-> pending. Preserve confirmed decisions and local
-> history. Git is already consolidated; do not recreate submodules, deploy, or run builds. Ask about
-> unresolved dependent policies, and follow my current AGENTS.md restrictions.
+> source and the root Git status. Backends 1-5 and the Android apps are
+> implemented; the UI-review fixes are on branch arena/55eccdac-munassiq. First
+> open item: fix the API 35 emulator timeout in
+> DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved (annotations name the
+> failing line). Local Gradle builds are mine to run; CI builds use the manual
+> workflows 02/03, and their job annotations name any failure. Real
+> browser/Firebase/production integration is still pending. Preserve confirmed
+> decisions and local history. Git is already consolidated; do not recreate
+> submodules, deploy, or run local builds. Ask about unresolved dependent
+> policies, and follow my current AGENTS.md restrictions.
 
-## Latest native finishing checkpoint (2026-10-16)
+## UI-review checkpoint (2026-12-23)
 
-See docs/android.md native finishing section: PhotoGallery.kt, InputSupport.kt and
-ReferencePicker.kt plus existing form/detail/map/client changes implement the five
-requested polish areas. City pagination reads the real X-Next-Page header. There
-are 304 bilingual resource keys; unknown server messages use localized fallbacks,
-not fabricated exact translations. No dependencies/versions/backend API changed.
-User must rebuild: source/resource checks do not establish compilation or device QA.
-work account setup was run by the user and its SDK/cache paths confirmed correct;
-project android ACLs allow developer-group sharing. Keep per-user Gradle caches and
-avoid concurrent builds of the same checkout.
+The 2026-12-21 UI review is implemented (see `work-log.md`). Both Android apps
+compile in CI: workflow 02 `review` (backendLive, telegramLive, telegramDemo
+plus Telegram JVM tests) passed at `433da25`, and workflow 02 `preview` built
+debug APKs for all three variants. Workflow 03 runs 76 device tests on API
+24/35 emulators. Open items: (1) `DemoDeviceTest#savedListingOpensFromYouAndCanBeRemoved`
+times out on API 35 only (3 of 3 runs; API 24 passes) - the emulator annotations
+now include the failing test line; (2) workflow 03's build step failed
+intermittently twice with no cause captured at the time - `run-android-gradle.sh`
+now publishes the Gradle failure block as an annotation, so read annotations
+first. Real-device acceptance, real Firebase/SMTP and production deployment
+remain unverified. Ship the server and app builds together (older apps receive
+Arabic answers from the new server). The October 2026 finishing checkpoint is
+superseded by this section; its detail remains in android.md and work-log.md.
 
 ## Operations implementation checkpoint (2026-10-16)
 
