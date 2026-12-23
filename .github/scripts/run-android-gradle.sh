@@ -62,11 +62,22 @@ top_warning_checks() {
 }
 
 # Count lint and Kotlin compiler warnings so a successful build still reports them.
+# Lint counts come from the XML reports when present, because cached lint tasks
+# replay no warning lines to the log.
 report_gradle_warnings() {
-  local log=$1 lint_warnings kotlin_warnings top_warnings
-  lint_warnings=$(grep -c ": Warning:" "$log" || true)
+  local log=$1 lint_warnings=0 kotlin_warnings top_warnings='' ids=''
+  local reports=(android/app/build/reports/lint-results-*.xml)
+  if [[ -e ${reports[0]} ]]; then
+    ids=$(awk '/<issue/{id=""} /id="/{match($0,/id="[^"]+"/); if(RSTART) id=substr($0,RSTART+4,RLENGTH-5)} /severity="Warning"/{if(id!="") print id}' "${reports[@]}" 2>/dev/null || true)
+  fi
+  if [[ -n $ids ]]; then
+    lint_warnings=$(printf '%s\n' "$ids" | wc -l)
+    top_warnings=$(printf '%s\n' "$ids" | sort | uniq -c | sort -rn | head -8 | awk '{ printf "[%s]=%s ", $2, $1 }')
+  else
+    lint_warnings=$(grep -c ": Warning:" "$log" || true)
+    top_warnings=$(top_warning_checks "$log")
+  fi
   kotlin_warnings=$(grep -c "^w: " "$log" || true)
-  top_warnings=$(top_warning_checks "$log")
   if (( lint_warnings > 0 || kotlin_warnings > 0 )); then
     printf '::notice title=Gradle warnings::%s lint warnings (%s) and %s Kotlin warnings in the build log.\n' \
       "$lint_warnings" "$top_warnings" "$kotlin_warnings"
