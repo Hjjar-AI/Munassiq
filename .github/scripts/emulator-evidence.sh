@@ -245,17 +245,21 @@ report_suite_failure() {
       /^INSTRUMENTATION_STATUS: stack=/ {
         if (stack == "") { stack = $0; sub(/^.*stack=/, "", stack); sub(/^[[:space:]]+/, "", stack) }
       }
+      /\.kt:[0-9]+\)/ {
+        if (frame == "" && index($0, cls) > 0) { frame = $0; sub(/^[[:space:]]*at /, "", frame); sub(/^.*\(/, "(", frame) }
+      }
       /^INSTRUMENTATION_STATUS_CODE: / {
         code = $0; sub(/^.*CODE: /, "", code); gsub(/[[:space:]]/, "", code)
-        if (code == "0") { stack = "" }
+        if (code == "0") { stack = ""; frame = "" }
         else if (code != "1") {
           c++
           if (c <= 8) {
             if (c > 1) sep = ", "
             printf "%s%s#%s", sep, cls, tst
             if (stack != "") printf " (%s)", substr(stack, 1, 140)
+            if (frame != "") printf " %s", frame
           }
-          stack = ""
+          stack = ""; frame = ""
         }
       }
       END { if (c > 8) printf ", +%d more", c - 8 }
