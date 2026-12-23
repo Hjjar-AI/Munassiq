@@ -544,10 +544,13 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   arguments at all call sites; `AppGlyph` now has a plain `Modifier` default
   with explicit `Modifier.size(24.dp)` at the nine sites that relied on the
   implicit one) and `ViewConstructor` (inflation constructors on the splash
-  view). The rest is frozen by a lint baseline (`lint.baseline` config added;
-  `lint-baseline.xml` still to be generated locally and committed): mostly
+  view). The rest is to be frozen by a lint baseline: mostly
   `UnusedResources` (887, largely string/drawable names the server or code
   resolves at runtime), `UseKtx` style notes, and dependency-version
   suggestions that belong to the dependency-update workflows, not lint.
   Run 51237770651 (at `61b7778`) passed with 1,023 warnings before the
-  `AppGlyph` fix; the baseline config itself is verified by the next lint run.
+  `AppGlyph` fix. Sequencing note: the baseline `lint {}` config was added
+  and immediately reverted — with no committed `lint-baseline.xml`, CI lint
+  fails in baseline-creation mode (run 51243461421) unless the continue flag
+  is passed, which would mask new warnings. So the config lands together
+  with the generated baseline file, in one local step (see `handoff.md`).
