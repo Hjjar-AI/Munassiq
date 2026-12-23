@@ -1,6 +1,9 @@
 /* Progressive enhancement: forms and confirmations also work without JavaScript. */
 const ar=document.documentElement.lang==='ar';
 const text=(a,e)=>ar?a:e;
+const locale=ar?'ar-EG-u-nu-latn':'en-GB';
+// API errors are {"detail":"…"} or {"field":["…"]}.
+const messages=value=>value&&typeof value==='object'?Object.values(value).flatMap(messages):value?[String(value)]:[];
 let pendingUploads=0;
 document.querySelectorAll('[name=image_files],[name=pdf_file],[name=photo_file]').forEach(input=>input.addEventListener('change',async()=>{
   const form=input.form,submit=form.querySelector('button.primary'),status=form.querySelector('[data-upload-status]');
@@ -11,7 +14,7 @@ document.querySelectorAll('[name=image_files],[name=pdf_file],[name=photo_file]'
       status.textContent=text('جارٍ رفع الملفات…','Uploading files…');
       const data=new FormData();data.append('file',file);
       const response=await fetch('/dashboard/upload/'+(input.name==='pdf_file'?'event-pdfs':'images')+'/',{method:'POST',body:data,headers:{'X-CSRFToken':form.querySelector('[name=csrfmiddlewaretoken]').value}});
-      const result=await response.json();if(!response.ok)throw Error(JSON.stringify(result));
+      const result=await response.json();if(!response.ok)throw Error(messages(result).join(' '));
       if(input.name==='image_files'){const hidden=document.createElement('input');hidden.type='hidden';hidden.name='new_image_id';hidden.value=result.id;form.append(hidden);}
       else form.querySelector('[name='+(input.name==='pdf_file'?'pdf_id':'photo_id')+']').value=result.id;
     }
@@ -41,7 +44,18 @@ let timer;
 document.querySelector('[data-city-query]')?.addEventListener('input',event=>{event.target.setCustomValidity('');clearTimeout(timer);timer=setTimeout(loadCities,300);});
 document.querySelector('[data-add-hour]')?.addEventListener('click',()=>document.querySelector('[data-hours]').append(document.querySelector('#hour-template').content.cloneNode(true)));
 document.addEventListener('click',event=>{if(event.target.matches('[data-remove-hour]'))event.target.closest('.hours-row').remove();});
-document.querySelectorAll('[data-local-time]').forEach(element=>{const date=new Date(element.dataset.localTime);if(!Number.isNaN(date.valueOf()))element.textContent=new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZoneName:undefined}).format(date);});
+// Times are written in the event's zone. Readers whose clock agrees need no zone note; others also see their own time.
+document.querySelectorAll('[data-zone]').forEach(note=>{
+  const start=new Date(note.dataset.starts),options={dateStyle:'medium',timeStyle:'short',hour12:true};
+  if(Number.isNaN(start.valueOf()))return;
+  try{
+    const here=new Intl.DateTimeFormat(locale,options).format(start),there=new Intl.DateTimeFormat(locale,{...options,timeZone:note.dataset.zone}).format(start);
+    if(here===there)note.remove();else note.append(text(' · بتوقيتك: ',' · your time: ')+here);
+  }catch{}
+});
+const zones=document.querySelector('#time-zones');
+if(zones&&Intl.supportedValuesOf)for(const zone of Intl.supportedValuesOf('timeZone'))zones.append(new Option('',zone));
+document.querySelector('nav [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'});
 document.querySelectorAll('[data-copy]').forEach(button=>button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(button.dataset.copy);button.textContent=text('تم النسخ','Copied');}catch{window.prompt(text('انسخ العنوان','Copy address'),button.dataset.copy);}}));
 document.querySelector('[data-share]')?.addEventListener('click',async event=>{try{const data={title:event.currentTarget.dataset.title,text:event.currentTarget.dataset.title,url:location.href};if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(data.text+' '+data.url);event.currentTarget.textContent=text('تم نسخ الرابط','Link copied');}}catch{}});
 const map=document.querySelector('[data-map]');

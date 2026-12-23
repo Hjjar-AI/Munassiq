@@ -78,6 +78,11 @@ class EmulatorEvidenceTest(unittest.TestCase):
         for path in re.findall(r'^[a-z_]*apk=(android/.*\.apk)$', SCRIPT.read_text(), re.MULTILINE):
             self.write(path, 'Fake APK\n')
         self.evidence = self.root / 'ci-output/emulator/api-24'
+        script = SCRIPT.read_text()
+        self.counts = {
+            suite: len(re.search(rf'^{suite}=\(\n(.+?)^\)', script, re.MULTILINE | re.DOTALL).group(1).split())
+            for suite in ('cases', 'live_cases', 'backend_cases')
+        }
 
     def write(self, name, content, *, executable=False):
         path = self.root / name
@@ -98,10 +103,11 @@ class EmulatorEvidenceTest(unittest.TestCase):
         result = self.run_evidence(install_timeout='once')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('app-backend-live-debug.apk (attempt 2)', result.stdout)
-        for log, count in (('live-instrumentation.txt', 9), ('backend-instrumentation.txt', 16),
-                           ('instrumentation.txt', 42)):
+        for log, count in (('live-instrumentation.txt', self.counts['live_cases']),
+                           ('backend-instrumentation.txt', self.counts['backend_cases']),
+                           ('instrumentation.txt', self.counts['cases'])):
             self.assertIn(f'OK ({count} tests)', (self.evidence / log).read_text())
-        self.assertEqual('67\n', (self.evidence / 'expected-tests.txt').read_text())
+        self.assertEqual(f"{sum(self.counts.values())}\n", (self.evidence / 'expected-tests.txt').read_text())
 
     def test_failed_install_keeps_demo_evidence_and_fails_the_job(self):
         result = self.run_evidence(install_timeout='always')
@@ -111,7 +117,7 @@ class EmulatorEvidenceTest(unittest.TestCase):
         self.assertEqual(installs.count('app-backend-live-debug.apk'), 2)
         self.assertNotIn('app-backend-live-debug-androidTest.apk', installs)
         self.assertFalse((self.evidence / 'backend-instrumentation.txt').exists())
-        self.assertIn('OK (42 tests)', (self.evidence / 'instrumentation.txt').read_text())
+        self.assertIn(f'OK ({self.counts["cases"]} tests)', (self.evidence / 'instrumentation.txt').read_text())
 
     def test_timed_out_suite_preserves_its_partial_log_and_runs_demo(self):
         result = self.run_evidence(suite_timeout='yes')
@@ -120,7 +126,7 @@ class EmulatorEvidenceTest(unittest.TestCase):
         backend_log = (self.evidence / 'backend-instrumentation.txt').read_text()
         self.assertIn('validationSettingsShowsCreditsAndReturnsToBrowse', backend_log)
         self.assertNotIn('OK (', backend_log)
-        self.assertIn('OK (42 tests)', (self.evidence / 'instrumentation.txt').read_text())
+        self.assertIn(f'OK ({self.counts["cases"]} tests)', (self.evidence / 'instrumentation.txt').read_text())
 
     def test_device_cases_include_every_test_in_the_correct_suite(self):
         test_sources = SCRIPT.parents[2] / 'android/app/src'

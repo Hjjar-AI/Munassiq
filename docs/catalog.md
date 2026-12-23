@@ -61,6 +61,12 @@ Expired mandatory confirmations cancel registrations and release seats.
 Cancelling/deleting an event cancels every active registration with a notification
 intent. Restoration reopens an eligible occurrence but never restores registrations.
 
+`me/registrations/` lists every registration with its event, date, place and state,
+upcoming first. A cancelled one says why, including an organizer's written reason.
+Detail pages carry place, category and currency `names`, the reader's own
+`registration` per date and, for owners, `rejection_reason` and `warning`. Lists
+accept `ids`, `starts_from` and `starts_until` in the event's own time zone.
+
 ## Files, exports and scheduled work
 
 Images accept JPEG/PNG/WEBP, apply orientation, strip metadata and resize to at most

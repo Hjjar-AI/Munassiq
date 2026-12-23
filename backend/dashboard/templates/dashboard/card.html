@@ -1,0 +1,8 @@
+{% load dashboard_tags %}<article class="card">{% if card.title %}<h2>{% if card.url %}<a href="{{ card.url }}">{{ card.title }}</a>{% else %}{{ card.title }}{% endif %}</h2>
+{% elif card.when %}<h2>{% if card.url %}<a href="{{ card.url }}">{{ card.when.text }}</a>{% else %}{{ card.when.text }}{% endif %} <small class="zone" data-zone="{{ card.when.zone_name }}" data-starts="{{ card.when.starts }}">{{ card.when.zone }}</small></h2>{% endif %}
+{% if card.badge %}<p><span class="badge {{ card.tone }}">{{ card.badge }}</span></p>{% endif %}
+{% if card.title and card.when %}<p class="when">{% include 'dashboard/when.html' with when=card.when only %}</p>{% endif %}
+{% if card.text %}<p class="prose">{{ card.text }}</p>{% endif %}
+{% if card.facts %}<dl>{% for key,value in card.facts %}<dt>{{ key }}</dt><dd><bdi>{{ value|readable }}</bdi></dd>{% endfor %}</dl>{% endif %}
+{% if card.note %}<p class="card-note">{{ card.note }}</p>{% endif %}
+{% include 'dashboard/actions.html' with links=card.links only %}</article>

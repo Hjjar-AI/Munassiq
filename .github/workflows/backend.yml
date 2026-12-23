@@ -1,0 +1,61 @@
+name: 11 - Verify backend
+'on':
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Optional Django test labels, space-separated (e.g. "catalog notifications"). Empty runs the full suite.
+        type: string
+        required: false
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: munassiq-backend-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DJANGO_SETTINGS_MODULE: config.test_settings
+      DJANGO_SECRET_KEY: munassiq-ci-test-key-munassiq-ci-test-key-munassiq-ci-test
+      DJANGO_DEBUG: "true"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DJANGO_HTTPS_ONLY: "false"
+      APP_PUBLIC_URL: http://127.0.0.1:8765
+      PYTHONDONTWRITEBYTECODE: "1"
+      MUNASSIQ_TESTS: ${{ inputs.tests }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install backend dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ci-python"
+          "$RUNNER_TEMP/ci-python/bin/pip" install --disable-pip-version-check --only-binary=:all: -r backend/requirements.txt
+      - name: Check migrations are complete
+        working-directory: backend
+        run: |
+          export APP_RUNTIME_DIR="$RUNNER_TEMP/munassiq-runtime"
+          mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
+          "$RUNNER_TEMP/ci-python/bin/python" -B -m django makemigrations --check --dry-run
+      - name: Run backend tests
+        working-directory: backend
+        run: |
+          set -o pipefail
+          export APP_RUNTIME_DIR="$RUNNER_TEMP/munassiq-runtime"
+          mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
+          if [ -n "${MUNASSIQ_TESTS:-}" ]; then
+            read -r -a targets <<< "$MUNASSIQ_TESTS"
+            "$RUNNER_TEMP/ci-python/bin/python" -B -m django test "${targets[@]}" --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          else
+            "$RUNNER_TEMP/ci-python/bin/python" -B -m django test core accounts catalog notifications dashboard --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          fi
+      - name: Save the test log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: backend-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/backend-tests.log
+          retention-days: 1
+          if-no-files-found: warn

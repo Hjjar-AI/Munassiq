@@ -1,22 +1,38 @@
 {% load static dashboard_tags %}<!doctype html>
 <html lang="{{ lang }}" dir="{% if rtl %}rtl{% else %}ltr{% endif %}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{ title }} — مُنسِّق</title><link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
+<title>{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}</title><link rel="icon" type="image/png" href="{% static 'dashboard/icon.png' %}">
+<meta name="description" content="{% bi 'تصفّح الفعاليات والخدمات المهنية، وسجّل في اللقاءات، وتابع المنظّمين.' 'Browse professional events and services, register for sessions, and follow organizers.' %}">
+<meta name="theme-color" content="#176b61">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{% bi 'مُنسِّق' 'Munassiq' %}">
+<meta property="og:title" content="{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}">
+<meta property="og:description" content="{% bi 'تصفّح الفعاليات والخدمات المهنية، وسجّل في اللقاءات، وتابع المنظّمين.' 'Browse professional events and services, register for sessions, and follow organizers.' %}">
+<meta property="og:url" content="{{ request.build_absolute_uri }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'dashboard/icon.png' %}">
+<meta property="og:locale" content="{% if rtl %}ar_AR{% else %}en_US{% endif %}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}">
+<meta name="twitter:description" content="{% bi 'تصفّح الفعاليات والخدمات المهنية، وسجّل في اللقاءات، وتابع المنظّمين.' 'Browse professional events and services, register for sessions, and follow organizers.' %}">
+<meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'dashboard/icon.png' %}">
+<link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}">
 <script defer src="{% static 'dashboard/dashboard.js' %}"></script></head>
 <body><a class="skip" href="#main">{% bi 'انتقل إلى المحتوى' 'Skip to content' %}</a>
-<header><a class="brand" href="{% url 'dashboard:home' %}">مُنسِّق <small>Munassiq</small></a>
-<div class="header-tools"><form method="post" action="{% url 'dashboard:language' %}">{% csrf_token %}
-<button name="language" value="{% if rtl %}en{% else %}ar{% endif %}">{% if rtl %}English{% else %}العربية{% endif %}</button></form>
+<header><a class="brand" href="{% url 'dashboard:home' %}">مُنسِّق <small>Munassiq</small></a>
+<div class="header-tools"><form method="post" action="{% url 'dashboard:language' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
+<button name="language" value="{% if rtl %}en{% else %}ar{% endif %}" lang="{% if rtl %}en{% else %}ar{% endif %}">{% if rtl %}English{% else %}العربية{% endif %}</button></form>
 {% if user %}<span>{{ user.name }}</span><form method="post" action="{% url 'dashboard:logout' %}">{% csrf_token %}<button>{% bi 'خروج' 'Sign out' %}</button></form>
-{% else %}<a href="{% url 'dashboard:login' %}">{% bi 'تسجيل الدخول' 'Sign in' %}</a>{% endif %}</div></header>
-<div class="layout"><nav aria-label="{% bi 'القائمة الرئيسية' 'Main navigation' %}">{% for entry in nav %}<a href="{% url 'dashboard:section' entry.slug %}">{{ entry.text }}</a>{% endfor %}</nav>
+{% else %}<a href="{{ login_url }}">{% bi 'تسجيل الدخول' 'Sign in' %}</a>{% endif %}</div></header>
+<div class="layout"><nav aria-label="{% bi 'القائمة الرئيسية' 'Main navigation' %}">{% for entry in nav %}<a href="{% url 'dashboard:section' entry.slug %}"{% if entry.current %} aria-current="page"{% endif %}>{{ entry.text }}</a>{% endfor %}</nav>
 <main id="main"><div class="eyebrow">{% bi 'دليل مهني · لقاءات معرفية' 'Professional directory · Learning together' %}</div>
-<h1>{{ title }}</h1>{% if verified %}<span class="badge">{% bi 'منظّم موثّق' 'Verified organizer' %}</span>{% endif %}
+<h1>{{ title }}</h1>{% if verified %}<span class="badge good">{% bi 'منظّم موثّق' 'Verified organizer' %}</span>{% endif %}
+{% if unverified %}<p class="notice">{% bi 'أكّد بريدك الإلكتروني لتتمكن من التسجيل في الفعاليات. افتح الرابط الذي وصلك، أو اطلب رابطاً جديداً. تُحذف الحسابات غير المؤكدة بعد سبعة أيام.' 'Verify your email to register for events. Open the link we sent, or request a new one. Unverified accounts are deleted after seven days.' %} <a href="{% url 'dashboard:form' 'verify' 0 %}">{% bi 'إرسال رابط جديد' 'Send a new link' %}</a></p>{% endif %}
 {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-{% if errors %}<div role="alert" class="errors"><strong>{% bi 'يرجى مراجعة البيانات والصلاحيات' 'Please check the details and permissions' %}</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
-{% if links %}<div class="actions">{% for entry in links %}{% if entry %}<a class="button secondary" href="{{ entry.url }}">{{ entry.text }}</a>{% endif %}{% endfor %}</div>{% endif %}
+{% if warning %}<p class="notice warn" role="alert">{{ warning }}</p>{% endif %}
+{% if errors %}<div role="alert" class="errors"><strong>{% bi 'تعذر إكمال الطلب' 'This could not be completed' %}</strong><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul></div>{% endif %}
+{% include 'dashboard/actions.html' with links=links only %}
 {% block content %}{% endblock %}
 <footer>{% bi 'للمعلومات المهنية فقط. لا تُدخل بيانات المرضى أو المعلومات السريرية.' 'Professional information only. Never enter patient or clinical data.' %}
-<br><a href="{% url 'dashboard:section' 'policies' %}">{% bi 'الشروط والخصوصية' 'Terms and Privacy' %}</a>
+<br><a href="{% url 'dashboard:section' 'policies' %}">{% bi 'الشروط والخصوصية' 'Terms and Privacy' %}</a>{% if support_email %} · <a href="mailto:{{ support_email }}">{% bi 'الدعم' 'Support' %}: <bdi>{{ support_email }}</bdi></a>{% endif %}{% if apk_url %} · <a href="{{ apk_url }}">{% bi 'تنزيل تطبيق أندرويد' 'Download the Android app' %}</a>{% endif %}
 <br><a href="https://www.geonames.org/">GeoNames</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · {% bi 'قد تحتاج أسماء الأماكن إلى تصحيح' 'Place names may need correction' %}</footer>
 </main></div></body></html>

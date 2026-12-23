@@ -1,4 +1,4 @@
-# مُنسِّق / Munassiq
+# مُنسِّق / Munassiq
 
 A professional directory and event app. Never submit patient or clinical data.
 
@@ -139,6 +139,13 @@ real two-connection registration races. Use local debug settings. This named tes
 file is separate from `runtime/database.sqlite3`; do not use it for real data.
 These commands do not build the Android app. Builds, compilation, Gradle and
 packaging require separate authorization.
+
+In CI everything is manual-dispatch (see [docs/git.md](docs/git.md)): workflow
+01 checks repository sources, workflow policy and script regressions; 02
+compiles the Android variants, runs Telegram JVM tests and lint, or builds
+preview APKs; 03 runs the device tests on API 24/35 emulators; 11 runs this
+backend suite (with an optional `tests` input for targeted labels). Job
+annotations name failures before any artifact download is needed.
 
 ## Try events and services
 

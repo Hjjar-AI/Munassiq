@@ -4,12 +4,16 @@ Read [the detailed handoff](handoff.md) for the feature-by-feature remaining
 checklist, source map, unresolved decisions, Git handling and verification limits.
 The consolidated target requirements are in [the updated prompt](../original.propmpt.md).
 
+- Build and accept the changes from the UI review of 21 December 2026. The Kotlin was
+  written without a compiler, so expect to fix build errors first. Then run workflow 03
+  and check both apps on a phone, in Arabic and English, light and dark. Start with
+  registration, reconfirmation, rotation inside a form, and notification taps.
 - Verify real milestone-4 integration: configure Firebase and check delivery,
   invalid tokens, quiet-hour channels and foreground/background behavior with Android.
   Worker/APIs, follows/digests, announcements and settings/stats source exists.
-- Verify dashboard in a real browser: responsive RTL/LTR, maps/city lookup,
-  uploads/share/downloads, accessibility and complete Arabic validation copy.
-  Server-rendered role tools, account UI and public fallback pages are implemented.
+- Finish the dashboard's browser checks: map tiles, city search, a failed upload,
+  sharing, a real screen reader and real phones. Pages, both languages and automated
+  accessibility checks were covered in December 2026 (see dashboard.md).
 - Finish milestone 6: user runs setup/build commands personally (see docs/android.md).
   Do not run Gradle/builds on the user's behalf unless instructed again. Verify
   toolchain/dependencies from their output, fix build errors and run device/native

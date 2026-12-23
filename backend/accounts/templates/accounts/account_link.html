@@ -1,18 +1,22 @@
-{% load static %}
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="ar" dir="rtl">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>مُنسِّق / Account confirmation</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>مُنسِّق / Munassiq</title>
+<link rel="icon" type="image/png" href="{% static 'dashboard/icon.png' %}"><link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}"></head>
 <body>
-<main>
-<h1>مُنسِّق</h1>
-<p>تأكيد الحساب أو إعادة تعيين كلمة المرور / Account confirmation or password reset</p>
-<form id="confirmation">
-<label id="password-label" hidden>كلمة المرور الجديدة / New password
-<input id="password" type="password" autocomplete="new-password" maxlength="256"></label>
-<button type="submit">تأكيد / Confirm</button>
+<header><a class="brand" href="{% url 'dashboard:home' %}">مُنسِّق <small>Munassiq</small></a></header>
+<main class="single">
+<h1 id="heading"><span>تأكيد الحساب</span><br><span lang="en" dir="ltr">Account confirmation</span></h1>
+<p id="help"></p>
+<form id="confirmation" class="editor">
+<div class="field" id="password-field" hidden><label for="password">كلمة المرور الجديدة / <span lang="en" dir="ltr">New password</span></label>
+<input id="password" type="password" autocomplete="new-password" minlength="{{ password_length }}" maxlength="256" aria-describedby="password-help">
+<small id="password-help">على الأقل {{ password_length }} أحرف / <span lang="en" dir="ltr">At least {{ password_length }} characters</span></small>
+<label class="check"><input type="checkbox" id="reveal"> إظهار كلمة المرور / <span lang="en" dir="ltr">Show password</span></label></div>
+<button id="submit" type="submit">تأكيد / Confirm</button>
 </form>
-<p id="result" role="status" aria-live="polite"></p>
-<noscript>يحتاج التأكيد إلى JavaScript. / Enable JavaScript to confirm.</noscript>
+<div id="result" class="notice" role="status" aria-live="polite" hidden></div>
+<div class="actions" id="next" hidden><a class="button" href="{% url 'dashboard:login' %}">تسجيل الدخول / Sign in</a></div>
+<noscript><p class="notice">يحتاج التأكيد إلى JavaScript. / Enable JavaScript to confirm.</p></noscript>
 </main>
 <script src="{% static 'accounts/account_link.js' %}" defer></script>
 </body></html>

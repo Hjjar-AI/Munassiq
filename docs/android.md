@@ -86,11 +86,13 @@ review package/signing identity before the first real distribution.
   serialized refresh, no redirect forwarding, bounded file handling.
 - `data/Cache.kt`, `Repository.kt`: Room response cache scoped by account, bounded
   to 250 recent entries/seven days, mutation invalidation and logout cleanup.
-- `ui/AppViewModel.kt`: state/navigation, jobs and existing API actions.
-- `ui/AppScreen.kt`, `DetailScreens.kt`, `SettingsScreen.kt`: native Compose lists,
-  details/registration, preferences and device actions.
-- `ui/NativeForms.kt`, `FormsScreen.kt`: typed native account/organizer forms,
-  standard reference pickers, attachments, hours and local-date conversion.
+- `ui/AppViewModel.kt`: navigation with each earlier screen's data, API actions, and
+  the open form, so rotation neither loses typed text nor stops a submission.
+- `ui/EventFacts.kt`: what API rows mean, in the website's words. Keep it in step with
+  `backend/dashboard/cards.py`. `ui/AppScreen.kt` holds navigation, notices and dialogs;
+  lists, filters, login, follows, event, date and settings screens have their own files.
+- `ui/NativeForms.kt`, `FormSession.kt`, `FormsScreen.kt`, `FormFields.kt`: form
+  definitions, typed values with their conversion, and the fields themselves.
 - `ui/MapScreen.kt`: Compose OpenStreetMap canvas, manual pan/zoom/pick and service
   marker grouping; no WebView, GPS, or location permission.
 - `notifications/`: session-bound FCM device sync and receipt-time quiet-hour
@@ -166,7 +168,10 @@ system-CA trust. No TLS handshake was tested by that check.
 
 The small backend additions have real API tests: public/admin APK version metadata,
 data-only FCM payloads with title/body/expiry, and event/service deep-link kind.
-The full backend run passed 155 tests; that does not validate any Android code.
+The full backend run passed 197 tests (2026-12-23, workflow 11); that does not
+validate any Android code. Android CI evidence on the same date: workflow 02
+review/lint/preview pass for all variants and workflow 03 device tests pass on
+API 24 and 35 (run IDs in `handoff.md`/`work-log.md`).
 
 ## First build — user runs it
 
@@ -186,7 +191,7 @@ are separate work; keep signing keys private and stable across updates.
 
 Verify every written flow, then finish gaps found by the build/device run:
 
-- First-launch intro; Arabic/English RTL/LTR, Arabic glyphs, phone digits, light/dark,
+- Intro on the first launch only; Arabic/English RTL/LTR, Arabic glyphs, phone digits, light/dark,
   Hijri/Gregorian, keyboard behavior, screen-reader labels and rotation/back navigation.
 - Reach the real IP HTTPS server; reject wrong host/certificate/HTTP. Test Android
   7 and a recent Android version. Verify Google Play services/FCM availability.
@@ -208,7 +213,8 @@ Verify every written flow, then finish gaps found by the build/device run:
 - HTTPS event deep links currently use a normal browser/app chooser intent filter.
   Verified Android App Links need the eventual signing fingerprint and a served
   `/.well-known/assetlinks.json`; neither is supplied yet. Account email links use
-  the existing web confirmation page. Digest taps currently return to the home list.
+  the existing web confirmation page. Notification taps open the event, listing or
+  list that explains them.
 - Update check compares public `apk_version_code` to the installed code and offers
   the configured HTTPS APK link. Browser downloads/install instructions are used;
   a debug validation APK was built by the user; release signing and installation remain unverified. Set matching metadata only
@@ -234,8 +240,8 @@ Primary references used for source choices:
   previous/next, a larger dialog, spoken position, error/retry and individual removal
   in organizer forms. Event/service images and organizer profile photos use it.
   Upload buttons respect the existing three-event/five-service photo limits.
-- InputSupport translates known account/content/registration errors into bilingual
-  resources, flattens field errors instead of showing JSON, and provides localized
+- The app sends its display language, so API errors arrive in it. InputSupport still
+  translates known account/content/registration errors into bilingual resources, flattens field errors instead of showing JSON, and provides localized
   status fallbacks for unknown messages. Unknown English validation text becomes a
   localized field/status message in Arabic; it is not an exact translation of every
   future server error. User-authored ban reasons retain their original text.

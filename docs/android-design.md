@@ -14,11 +14,10 @@ No reference HTML was executed, copied into the app, modified or uploaded.
 - Minimal Monochrome: restrained decoration and readable titles/metadata. The app
   retains a single teal/sage identity; these are inspirations, not 17 selectable skins.
 
-DesignSystem.kt centralizes palette, typography, shapes and small native Canvas
-icons. AppScreen uses a four-destination bottom bar for events, services, map and
+DesignSystem.kt centralizes palette, typography and shapes. Glyphs.kt draws the small
+native Canvas icons; its enum does not compile while an icon has no drawing. AppScreen uses a four-destination bottom bar for events, services, map and
 registrations; categories/My items remain reachable through secondary chips, with
-settings in the header. Browse intros contain descriptive text, not fabricated
-user metrics. Search remains visible; advanced filters expand on request.
+settings in the header. Search remains visible; advanced filters expand on request.
 Details use a tonal title card. Settings has account, appearance and privacy
 sections. Existing forms/galleries inherit shared tokens. Arabic strings, start/end
 layout, phone digit preferences and original feature/permission APIs are preserved.
@@ -69,12 +68,11 @@ Telegram navigation, catalog, listing editor, rota, and access flows are split
 by workflow. Arabic Telegram screens use bundled Noto Sans Arabic, with Western
 digits and left-to-right technical input. The default palette remains teal and
 sage. Settings offers Android dynamic colour, additional Hijri dates, and theme
-controls. Verify typography, contrast, TalkBack, RTL and startup in the API 24
-and 35 acceptance run.
+controls. Verify typography, contrast, TalkBack and RTL on real devices.
 
 ## Verification limits
 
-XML, 313 matching bilingual resource keys, literal references, manifest and
+At the time of that refresh, XML, 313 matching bilingual resource keys, literal references, manifest and
 whitespace checks passed. There was no Gradle/build, compilation, native test,
 emulator, screenshot or visual rendering. The user must rebuild and check light/
 dark, Arabic/English, large text, narrow screens, navigation, keyboard/insets and
@@ -119,5 +117,32 @@ Compare Arabic and English in light and dark themes on a narrow phone and a
 wide viewport. Include large text, TalkBack, picker cancellation, overnight
 backend hours, and accurate Telegram pin placement while map images reload.
 Capture the catalog, details, editor, Settings, and dialogs against the source
-commit and APK. Gradle builds, connected checks, and visual acceptance remain
-pending user-run builds.
+commit and APK. Workflow 03 passed on API 24 and 35 for commit `eb006e3`, on
+21 December 2026 (run 50820213578). The changes below came later and have not been
+compiled. Visual acceptance on real phones remains open.
+
+## UI review of 21 December 2026
+
+The review covered both apps, the dashboard, notifications, emails and exports.
+Shared pieces that came out of it live in the `main` source set:
+
+| Piece | Use |
+| --- | --- |
+| `catalogEventTime`, `EventHeader` | Event dates in words, in the event's own zone. Arabic ranges say "من … إلى …", because a dash is reordered in right-to-left text. Date and place come first on cards and details. |
+| `zoneRules` | Syria's fixed UTC+03 for old Android versions. Use it instead of `ZoneId.of` for event times. |
+| `LoadState`, `LoadFailure` | Loading, an error with Retry, or content. A failed load never looks like an empty list. |
+| `NoticeStack`, `BusyBar`, `BottomActionBar` | One notice at a time, progress that moves nothing, and a main action that stays in reach. |
+| `PickerField`, `SearchSheet`, `ZonePicker`, `ReminderPicker` | Every picker looks like a text field. Long lists can be searched, and reminder times that have passed are left out. |
+| `WeeklyHoursTable`, `WeeklyHoursEditor` | Saturday to Friday in both apps, with copying to other days. |
+| `ActionRow(reason = …)`, `DisabledReason` | Says why something is unavailable instead of hiding it or ignoring taps. |
+
+These decisions replace some deferrals above: city, venue and time-zone choices use a
+searchable sheet; Load more adds to the same list; an open backend form survives
+rotation. A form still closes without a discard warning when Back is used, so the
+settings button is hidden while one is open. The other deferrals stand.
+
+The backend app opens the event a notification is about, keeps the list position and
+filters on Back, asks guests to sign in where an account is needed, and explains
+unverified email before registration fails. The launch animation plays once.
+The rota gives each admin a colour that differs from its neighbour in brightness as
+well as hue, so it also works for colour-blind readers.

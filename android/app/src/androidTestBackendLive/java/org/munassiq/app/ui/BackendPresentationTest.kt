@@ -60,9 +60,9 @@ class BackendPresentationTest {
             activity.setContent {
                 MunassiqTheme(dark = false) {
                     Column {
-                        ListingCard(JSONObject(), JSONObject(), "Organizer listing", "events", "events",
+                        ListingCard(JSONObject(), JSONObject(), "Organizer listing",
                             onOpen = { opens++ }, onEdit = { edits++ })
-                        ListingCard(JSONObject(), JSONObject(), "Reader listing", "services", "services",
+                        ListingCard(JSONObject().put("kind", "service"), JSONObject(), "Reader listing",
                             onOpen = { opens++ }, onEdit = null)
                     }
                 }
@@ -125,6 +125,23 @@ class BackendPresentationTest {
     }
 
     @Test
+    fun noticesWithoutAnEventPageOpenTheListThatExplainsThem() {
+        awaitStartup()
+        app.activityRule.scenario.onActivity { activity ->
+            val model = ViewModelProvider(activity)[AppViewModel::class.java]
+            for ((link, path) in listOf("munassiq://registrations" to "me/registrations/", "munassiq://requests" to "me/organizer-requests/",
+                "munassiq://mine" to "me/items/", "munassiq://events?ids=4,8" to "events/?sort=date&ids=4,8")) {
+                model.navigateLink(Uri.parse(link))
+                assertEquals(path, model.state.value.screen.path)
+                model.back()
+            }
+            model.navigateLink(Uri.parse("munassiq:opaque"))
+            model.navigateLink(Uri.parse("munassiq://events?ids=x"))
+            assertEquals(0, model.state.value.depth)
+        }
+    }
+
+    @Test
     fun cancelledOccurrenceKeepsItsScheduleAndHidesRegistrationAndReminderActions() {
         awaitStartup()
         val cancelled = mutableStateOf(false)
@@ -143,7 +160,7 @@ class BackendPresentationTest {
         }
         val list = app.onNode(hasScrollToIndexAction())
         val register = string(R.string.register)
-        list.performScrollToNode(hasText(register))
+        // Registering is the page's main action, so it stays visible below the list.
         app.onNodeWithText(register).assertIsDisplayed()
         app.runOnIdle { cancelled.value = true }
         val cancelledLabel = string(R.string.cancelled)

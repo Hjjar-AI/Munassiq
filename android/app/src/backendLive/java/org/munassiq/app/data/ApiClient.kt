@@ -13,7 +13,8 @@ import javax.net.ssl.HttpsURLConnection
 
 class ApiFailure(val status: Int, val detail: String) : Exception("HTTP $status")
 
-class ApiClient(private val vault: SessionVault) {
+/** [language] is read for every request, so replies follow a language change straight away. */
+class ApiClient(private val vault: SessionVault, private val language: () -> String = { "ar" }) {
     private val refreshLock = Mutex()
     private val cookies = java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ORIGINAL_SERVER)
     private fun connection(path: String, method: String, token: String?): HttpsURLConnection {
@@ -25,6 +26,7 @@ class ApiClient(private val vault: SessionVault) {
         connection.connectTimeout = 12000
         connection.readTimeout = 15000
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Accept-Language", language())
         cookies.get(connection.url.toURI(), emptyMap()).forEach { (name, values) -> connection.setRequestProperty(name, values.joinToString("; ")) }
         token?.takeIf { it.isNotBlank() }?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
         return connection
@@ -96,7 +98,8 @@ class ApiClient(private val vault: SessionVault) {
         if (vault.read() != null) request("me/")
         val connection = connection(path, "GET", vault.read()?.optString("access_token"))
         try {
-            if (connection.responseCode !in 200..299) throw ApiFailure(connection.responseCode, "")
+            val status = connection.responseCode
+            if (status !in 200..299) throw ApiFailure(status, connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty().take(8000))
             connection.inputStream.use { stream ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)

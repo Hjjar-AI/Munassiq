@@ -12,7 +12,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -99,11 +98,7 @@ internal fun CatalogDateTimeField(
             CatalogField(caption, value, onManual, ltr = true, example = beforeTyping, error = error,
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii))
         } else {
-            OutlinedButton(onClick = { dateOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (display.isBlank()) caption else "$caption · $display", Modifier.weight(1f))
-                AppGlyph("events")
-            }
-            if (error != null) Text(error, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+            PickerField(caption, display, Glyph.EVENTS, error = error) { dateOpen = true }
         }
         TextButton(onClick = { manual = !manual }) {
             Text(stringResource(if (manual) R.string.choose_date_time else R.string.type_manually))
@@ -130,9 +125,7 @@ internal fun CatalogTimeButton(
     val time = LocalTime.ofSecondOfDay(minutes.coerceIn(0, 1439).toLong() * 60)
     val display = if (minutes == 1440) "24:00" else DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).format(time)
     Column(modifier) {
-        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("$caption · ${technicalText(display)}")
-        }
+        PickerField(caption, technicalText(display), Glyph.CLOCK) { open = true }
         if (endOfDay && minutes != 1440) TextButton(onClick = { onPick(1440) }) { Text("24:00") }
     }
     if (open) CatalogTimeDialog(time, { open = false }, halfHour = halfHour) {
@@ -163,8 +156,8 @@ internal fun CatalogScheduleDay(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
     val state = stringResource(if (expanded) R.string.schedule_expanded else R.string.schedule_collapsed)
-    ActionRow("clock", title, Modifier.semantics { stateDescription = state }, subtitle = summary, trailing = {
-        AppGlyph("chevron_down", Modifier.size(18.dp).rotate(if (expanded) 180f else 0f))
+    ActionRow(Glyph.CLOCK, title, Modifier.semantics { stateDescription = state }, subtitle = summary, trailing = {
+        AppGlyph(Glyph.CHEVRON_DOWN, Modifier.size(18.dp).rotate(if (expanded) 180f else 0f))
     }, onClick = onToggle)
     if (expanded) GroupCardBody(content)
 }

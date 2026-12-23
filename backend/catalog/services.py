@@ -45,6 +45,61 @@ def archived(occurrence, now=None):
     return (now or timezone.now()) >= archive_time(occurrence)
 
 
+TIMING = ['starts_at', 'duration_minutes', 'time_zone', 'recurrence', 'occurrence_count']
+
+
+def instant(value):
+    return datetime.fromisoformat(value.replace('Z', '+00:00'))
+
+
+def next_date(item):
+    """The date an organizer means when editing a published event: the next one still open."""
+    rows = list(item.occurrences.order_by('starts_at', 'pk'))
+    return next((row for row in rows if not row.cancelled_at and not archived(row)), rows[-1] if rows else None)
+
+
+def editing_payload(item, payload):
+    """Show the real next date and deadline while a published event is edited.
+
+    Rescheduling moves the occurrences but not the reviewed payload, so the payload
+    alone can describe a date that no longer exists.
+    """
+    row = next_date(item) if item.kind == 'event' and item.published_revision_id else None
+    if not row:
+        return payload
+    result = dict(payload)
+    if payload.get('registration_deadline'):
+        gap = instant(payload['starts_at'])-instant(payload['registration_deadline'])
+        result['registration_deadline'] = (row.starts_at-gap).isoformat()
+    result.update(starts_at=row.starts_at.isoformat(), time_zone=row.time_zone,
+        duration_minutes=int((row.ends_at-row.starts_at).total_seconds())//60)
+    return result
+
+
+def reviewed_changes(item, baseline, changes):
+    """Undo editing_payload(): the stored deadline is a gap before the reviewed start.
+
+    A partial edit without an occurrence start uses the reviewed schedule.
+    """
+    row, changes = next_date(item), dict(changes)
+    if not row or 'starts_at' not in changes:
+        return changes
+    try:
+        if instant(str(changes['starts_at'])) != row.starts_at:
+            return changes
+        chosen = instant(str(changes['registration_deadline'])) if changes.get('registration_deadline') else None
+        gap = row.starts_at-chosen if chosen else None
+    except (ValueError, TypeError):
+        return changes  # The serializer reports the malformed or offset-free date.
+    shown = editing_payload(item, baseline)
+    for key in ('starts_at', 'time_zone', 'duration_minutes'):
+        if key == 'starts_at' or str(changes.get(key)) == str(shown[key]):
+            changes.pop(key, None)
+    if gap is not None:
+        changes['registration_deadline'] = (instant(baseline['starts_at'])-gap).isoformat()
+    return changes
+
+
 def normalize_payload(kind, payload, actor=None, item=None):
     serializer = EventSerializer(data=payload) if kind == 'event' else ServiceSerializer(data=payload)
     serializer.is_valid(raise_exception=True)
@@ -159,13 +214,14 @@ def edit_item(actor, item_id, payload, moderator=False):
             raise ValidationError('Archived events are read-only for organizers.')
     baseline = (item.published_revision or item.proposed_revision) if moderator else (item.proposed_revision or item.published_revision)
     merged = dict(baseline.payload) if baseline else {}
+    if item.kind == 'event' and item.published_revision_id:
+        payload = reviewed_changes(item, merged, payload)
     merged.update(payload)
     detail = normalize_payload(item.kind, merged, actor=actor, item=item)
     if item.kind == 'event':
         if item.published_revision:
             original = item.published_revision.payload
-            timing_keys = ['starts_at', 'duration_minutes', 'time_zone', 'recurrence', 'occurrence_count']
-            if any(detail[key] != original[key] for key in timing_keys):
+            if any(detail[key] != original[key] for key in TIMING):
                 raise ValidationError('Use occurrence rescheduling to change a published schedule.')
             from .registration import occupied
             if any(not archived(row) and detail['seat_limit'] < occupied(row) for row in item.occurrences.all()):

@@ -346,6 +346,36 @@ class AccountTests(TestCase):
         self.assertEqual(EmailMessage.objects.filter(user=self.user).count(), 1)
         self.assertEqual(self.post('auth/password/reset', {'token': old, 'password': 'replacement'}).status_code, 400)
 
+    def test_account_email_says_who_sent_it_how_long_it_lasts_and_what_to_do(self):
+        fresh = User.objects.create_user('fresh@example.org', 'secret123', name='Fresh')
+        for path, data, life in (('auth/password/forgot', {'email': self.user.email}, '1 hour'),
+                ('auth/verification/request', {'email': fresh.email}, '24 hours')):
+            self.post(path, data)
+            message = EmailMessage.objects.latest('pk')
+            self.assertIn('Munassiq', message.subject)
+            for text in ('مُنسِّق', 'Munassiq account', life, 'If you did not ask for this', 'إن لم تطلب'):
+                self.assertIn(text, message.body)
+            self.assertIn('/account-link/#', message.body.splitlines()[-1])
+
+    def test_organizer_decision_email_is_written_in_both_languages(self):
+        self.signin()
+        self.apply()
+        record = OrganizerRequest.objects.get()
+        self.signin(self.mod)
+        self.post(f'moderation/organizer-requests/{record.pk}/claim')
+        self.post(f'moderation/organizer-requests/{record.pk}/decide', {'approved': False, 'reason': 'Unreadable scan'})
+        body = EmailMessage.objects.latest('pk').body
+        for text in ('لم يُقبل طلبك', 'was not approved', 'Unreadable scan', '/dashboard/'):
+            self.assertIn(text, body)
+        self.assertNotIn('rejected', body)
+
+    def test_unverified_account_is_told_to_verify_in_its_own_language(self):
+        self.signin(User.objects.create_user('fresh@example.org', 'secret123', name='Fresh'))
+        for language, text in (('ar', 'أكّد بريدك الإلكتروني'), ('en', 'Verify your email first')):
+            response = self.client.post('/api/v1/organizer-requests/', {}, format='multipart', HTTP_ACCEPT_LANGUAGE=language)
+            self.assertEqual(response.status_code, 403)
+            self.assertIn(text, response.data['detail'])
+
     def test_deleting_applicant_removes_private_document_after_commit(self):
         self.signin()
         record = OrganizerRequest.objects.get(pk=self.apply().data['id'])

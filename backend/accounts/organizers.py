@@ -1,4 +1,5 @@
 from datetime import timedelta
+from django.conf import settings
 from django.db import transaction
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
@@ -144,9 +145,15 @@ class DecideView(InputView):
             audit(request.user, 'organizer_request.' + record.status, record)
             from catalog.models import Notice
             Notice.objects.create(user=record.user, kind='organizer_request.'+record.status,
-                metadata={'request_id': record.pk})
+                metadata={'request_id': record.pk, 'reason': record.decision_reason})
+            approved = record.status == 'approved'
+            ar = ('قُبل طلبك للحصول على صفة المنظّم في مُنسِّق.\nيمكنك الآن إضافة الفعاليات ونقاط الخدمة من «محتواي» في التطبيق أو الموقع.' if approved
+                else 'لم يُقبل طلبك للحصول على صفة المنظّم في مُنسِّق.\nيمكنك إرسال طلب جديد في أي وقت.')
+            en = ('Your application to become an organizer on Munassiq was approved.\nYou can now add events and service points under My items, in the app or on the website.' if approved
+                else 'Your application to become an organizer on Munassiq was not approved.\nYou can send a new application at any time.')
+            note = f'\n\nملاحظة المراجع / Reviewer note:\n{record.decision_reason}' if record.decision_reason else ''
             EmailMessage.objects.create(user=record.user, recipient=record.user.email,
-                subject='قرار طلب المنظّم / Organizer application decision',
-                body=f'حالة الطلب / Application status: {record.status}\n{record.decision_reason}',
+                subject='قرار طلب صفة المنظّم · مُنسِّق / Organizer application · Munassiq',
+                body=f'{ar}\n\n{en}{note}\n\n{settings.APP_PUBLIC_URL}/dashboard/',
                 expires_at=timezone.now()+timedelta(days=7))
         return Response({'detail': 'Decision saved; private credential deletion requested.'})

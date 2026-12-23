@@ -1,0 +1,8 @@
+{% load static dashboard_tags %}<!doctype html>
+<html lang="{{ lang }}" dir="{% if rtl %}rtl{% else %}ltr{% endif %}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ title }} — {% bi 'مُنسِّق' 'Munassiq' %}</title><link rel="icon" type="image/png" href="{% static 'dashboard/icon.png' %}">
+<link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}"></head>
+<body><header><a class="brand" href="{% url 'dashboard:home' %}">مُنسِّق <small>Munassiq</small></a></header>
+<main class="single"><h1>{{ title }}</h1><p>{{ help }}</p><div class="actions"><a class="button" href="{% url 'dashboard:home' %}">{% bi 'الفعاليات القادمة' 'Upcoming events' %}</a><a class="button secondary" href="{% url 'dashboard:login' %}">{% bi 'تسجيل الدخول' 'Sign in' %}</a></div>
+<p class="eyebrow">{% bi 'رمز الخطأ' 'Error code' %}: {{ code }}</p></main></body></html>

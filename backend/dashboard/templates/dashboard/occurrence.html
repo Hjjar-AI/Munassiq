@@ -1,0 +1,11 @@
+{% extends 'dashboard/base.html' %}{% load dashboard_tags %}{% block content %}
+{% include 'dashboard/card.html' with card=date %}
+<article class="card">{% if fields %}<dl>{% for key,value in fields %}<dt>{{ key }}</dt><dd><bdi>{{ value|readable }}</bdi></dd>{% endfor %}</dl>{% endif %}
+{% include 'dashboard/contact.html' %}</article>
+{% if roster or manage %}<h2>{% bi 'إدارة هذا الموعد' 'Manage this date' %}</h2>
+{% include 'dashboard/actions.html' with links=manage only %}
+{% if tiles %}<dl class="tiles">{% for key,value in tiles %}<div class="card"><dt>{{ key }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>{% endif %}{% endif %}
+{% if roster %}<h2>{% bi 'المسجلون' 'Registrants' %}</h2>
+{% if people %}<div class="actions"><span>{% bi 'تنزيل القائمة:' 'Download the list:' %}</span>{% for entry in exports %}<a href="{{ entry.url }}">{{ entry.text }}</a>{% endfor %}</div>
+<div class="cards">{% for card in people %}{% include 'dashboard/card.html' %}{% endfor %}</div>{% else %}<p class="empty">{% bi 'لم يسجّل أحد في هذا الموعد بعد.' 'Nobody has registered for this date yet.' %}</p>{% endif %}{% endif %}
+{% endblock %}

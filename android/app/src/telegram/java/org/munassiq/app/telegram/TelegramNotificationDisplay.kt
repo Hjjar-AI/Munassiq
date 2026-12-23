@@ -12,52 +12,63 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.munassiq.app.R
+import org.munassiq.app.ui.catalogEventTime
 import org.munassiq.app.withDisplayLanguage
 import java.time.Instant
 
-private const val reminderChannel = "telegram-event-reminders"
-private const val alertsChannel = "telegram-new-events"
+internal const val reminderChannel = "telegram-event-reminders"
+internal const val alertsChannel = "telegram-new-events"
 internal const val telegramTestNotificationId = 0x4D4E
+/** The listing a notification is about, so that opening it leads there. */
+internal const val telegramListingExtra = "org.munassiq.app.telegram.LISTING"
 
 internal fun newTelegramEvents(listings: List<Listing>, seen: Set<String>, categories: Set<String>, now: Instant) =
     listings.filter { it.kind == ListingKind.EVENT && it.id !in seen &&
         (it.end ?: it.start)?.isAfter(now) == true && (categories.isEmpty() || it.categoryIds.any(categories::contains)) }
 
+/** Names the event, and says when and where it is, without opening the app. */
 internal fun postTelegramReminder(context: Context, listing: Listing) {
-    postTelegramNotification(context, reminderChannel, listing.id.hashCode(), R.string.tg_event_reminder) { listing.title }
+    postTelegramNotification(context, reminderChannel, R.string.tg_event_reminder, listing.id.hashCode(), listing.id) { words ->
+        val time = listing.start?.let { catalogEventTime(words, it, listing.end, catalogZone, dayOnOwnLine = false) }
+        val details = listOfNotNull(time, listing.location.takeIf(String::isNotBlank)).joinToString(" · ")
+        words.getString(R.string.tg_reminder_title, listing.title) to details.ifBlank { listing.title }
+    }
 }
 
 internal fun postTelegramNewEvents(context: Context, count: Int) {
-    if (count > 0) postTelegramNotification(context, alertsChannel, alertsChannel.hashCode(), R.string.tg_new_events) {
-        it.resources.getQuantityString(R.plurals.tg_new_listings, count, count)
+    if (count > 0) postTelegramNotification(context, alertsChannel, R.string.tg_new_events, alertsChannel.hashCode()) { words ->
+        words.getString(R.string.tg_new_events) to words.resources.getQuantityString(R.plurals.tg_new_listings, count, count)
     }
 }
 
 internal fun postTelegramTestNotification(context: Context): Boolean =
-    postTelegramNotification(context, reminderChannel, telegramTestNotificationId, R.string.tg_test_notification,
-        channelTitle = R.string.tg_event_reminder) { it.getString(R.string.tg_test_notification_body) }
+    postTelegramNotification(context, reminderChannel, R.string.tg_event_reminder, telegramTestNotificationId) { words ->
+        words.getString(R.string.tg_test_notification) to words.getString(R.string.tg_test_notification_body)
+    }
 
+/** [message] returns the title and the text in the app's own language. */
 @android.annotation.SuppressLint("MissingPermission")
 private fun postTelegramNotification(
-    context: Context, channel: String, id: Int, title: Int, channelTitle: Int = title, message: (Context) -> String
+    context: Context, channel: String, channelTitle: Int, id: Int, listing: String? = null, message: (Context) -> Pair<String, String>
 ): Boolean {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED) return false
     val notifications = NotificationManagerCompat.from(context)
     if (!notifications.areNotificationsEnabled()) return false
-    val localized = context.withDisplayLanguage(westernDigits = true)
-    val heading = localized.getString(title)
+    val words = context.withDisplayLanguage(westernDigits = true)
     if (Build.VERSION.SDK_INT >= 26) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(channel, localized.getString(channelTitle), NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel(channel, words.getString(channelTitle), NotificationManager.IMPORTANCE_DEFAULT))
         if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
     }
-    val open = PendingIntent.getActivity(context, id, Intent(context, TelegramActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    val notification = NotificationCompat.Builder(context, channel).setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle(heading).setContentText(message(localized)).setContentIntent(open).setAutoCancel(true)
-        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
+    val open = Intent(context, TelegramActivity::class.java).putExtra(telegramListingExtra, listing)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    val (title, text) = message(words)
+    val notification = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_notification).setColor(0xFF216B56.toInt())
+        .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        .setContentIntent(PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     return try {
         notifications.notify(id, notification)
         true

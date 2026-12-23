@@ -4,6 +4,8 @@ from core.views import HealthView
 from accounts.views import account_link
 from dashboard import views as dashboard
 
+handler404 = 'dashboard.views.not_found'
+handler500 = 'dashboard.views.server_error'
 urlpatterns = [
     path('', dashboard.home),
     path('dashboard/', include('dashboard.urls')),

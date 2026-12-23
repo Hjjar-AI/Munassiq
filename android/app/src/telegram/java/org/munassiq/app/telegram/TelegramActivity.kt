@@ -2,6 +2,7 @@ package org.munassiq.app.telegram
 
 import android.app.Application
 import android.content.Context
+import org.munassiq.app.ui.isFirstLaunch
 import org.munassiq.app.ui.showMunassiqStartup
 import android.content.Intent
 import android.net.Uri
@@ -45,9 +46,9 @@ class TelegramActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) receiveInvite(intent)
+        if (savedInstanceState == null) receive(intent)
         enableEdgeToEdge()
-        val startup = showMunassiqStartup(splash, playIntro = savedInstanceState == null)
+        val startup = showMunassiqStartup(splash, playIntro = savedInstanceState == null && isFirstLaunch())
         val telegramModel = model
         lifecycleScope.launch {
             telegramModel.awaitInitialLoad()
@@ -70,10 +71,12 @@ class TelegramActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        receiveInvite(intent)
+        setIntent(intent)
+        receive(intent)
     }
 
-    private fun receiveInvite(intent: Intent) {
+    private fun receive(intent: Intent) {
+        intent.getStringExtra(telegramListingExtra)?.let { model.requestedListing = it }
         if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "content") {
             model.invitePassword = ""
             model.inviteUri = intent.data
@@ -105,6 +108,8 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     internal var exportConfirmation by mutableStateOf("")
     internal var verificationPassword by mutableStateOf("")
     internal var inviteUri by mutableStateOf<Uri?>(null)
+    /** The listing that an opened notification is about, until the screen has shown it. */
+    internal var requestedListing by mutableStateOf<String?>(null)
     internal var detectedGroups by mutableStateOf<List<Long>>(emptyList())
     internal var rotaDraft by mutableStateOf<RotaDraft?>(null)
     internal fun clearExportPassword() { exportPassword = ""; exportConfirmation = "" }
@@ -174,7 +179,7 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
         view.value = view.value.copy(error = null)
     }
 
-    internal fun toggleBookmark(id: String) = execute {
+    internal fun toggleBookmark(id: String, after: () -> Unit = {}) = execute(after) {
         session.bookmark(id)
         val workspace = session.state
         val project = workspace.connection?.project

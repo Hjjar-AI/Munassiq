@@ -30,7 +30,7 @@ the source-only Git hook in an individual checkout, run
 | Workflow | Output |
 | --- | --- |
 | 01 Repository | Source integrity, APK inspection regression tests, workflow policy and actionlint |
-| 02 Android | Compile, Telegram JVM checks, both together (review), Android lint or debug APK previews |
+| 02 Android | Compile, Telegram JVM checks, both together (review), Android lint, lint baseline generation, or debug APK previews |
 | 03 Android on emulators | API 24 and 35 Telegram demo, Live fixtures, and backend validation results |
 | 04 Dependencies | Resolved variant, KSP, and settings/project buildscript Maven coordinates and OSV findings |
 | 05 History | Redacted finding count for repository history |
@@ -39,12 +39,19 @@ the source-only Git hook in an individual checkout, run
 | 08 Release inspection | Unsigned Telegram release APKs and package checks |
 | 09 Maintenance | Preview or remove specified completed workflow runs |
 | 10 Tool updates | Review report for current Action, CI tool and Gradle 8 releases |
+| 11 Backend | Django test suite (core, accounts, catalog, notifications, dashboard) |
 
 All dispatches are manual. Hosted builds use standard Ubuntu, Gradle 8.14.9, JDK 21,
 and Build Tools 35.0.0. PRs and pushes do not launch workflows. Android checks run
-against local validation or demo data. Django service, tests, and deployment are
-deferred. CodeQL on a private repository requires existing code-scanning access.
+against local validation or demo data. Django tests run manually via workflow 11; the service and
+deployment are deferred. CodeQL on a private repository requires existing code-scanning access.
 Set `MUNASSIQ_CODEQL_READY=true` only after confirming that access.
+
+Android lint uses `android/app/lint-baseline.xml` to suppress existing findings.
+Review new warnings in the lint reports. Workflow 02 with `selection=baseline`
+generates a combined baseline across all three variants and uploads it as a
+one-day artifact. Review the XML diff and commit it with any corresponding
+Gradle config change. The workflow has read-only repository access.
 
 The December 12 dependency run reported advisories in the buildscript and Room
 processor graphs. The remediation updates Kotlin/KSP and places the Netty BOM and

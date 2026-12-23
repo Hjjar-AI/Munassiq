@@ -1,0 +1,54 @@
+package org.munassiq.app.telegram
+
+import java.text.Collator
+import java.time.Instant
+import java.util.Locale
+
+/** What the reader is looking for. These rules know nothing about the screen, so they can be tested on their own. */
+internal data class CatalogFilter(
+    val query: String = "", val period: String = "all", val category: String = "", val hasMap: Boolean = false, val savedOnly: Boolean = false
+) {
+    /** How many controls inside the filter sheet are in use. */
+    val count: Int get() = listOf(period != "all", category.isNotBlank(), hasMap, savedOnly).count { it }
+}
+
+private val byTitle: Comparator<Listing>
+    get() {
+        val collator = Collator.getInstance(Locale.forLanguageTag("ar"))
+        return Comparator<Listing> { first, second -> collator.compare(first.title, second.title).takeIf { it != 0 } ?: first.id.compareTo(second.id) }
+    }
+
+/** The published listings of one kind, with this editor's unpublished changes applied. */
+internal fun currentListings(snapshot: Snapshot?, draft: Draft?, kind: ListingKind): List<Listing> {
+    val all = snapshot?.listings.orEmpty().associateBy(Listing::id).toMutableMap()
+    draft?.changes?.forEach { (id, value) -> if (value == null) all.remove(id) else all[id] = value }
+    return all.values.filter { it.kind == kind }
+}
+
+/** Events in date order (latest first in the archive), services by title. */
+internal fun matchingListings(listings: List<Listing>, filter: CatalogFilter, bookmarks: Set<String>, now: Instant, archive: Boolean): List<Listing> {
+    val key = catalogSearchKey(filter.query)
+    val today = now.atZone(catalogZone).toLocalDate()
+    return listings.filter { entry ->
+        val date = entry.start?.atZone(catalogZone)?.toLocalDate()
+        (!filter.hasMap || entry.mapPin != null) && (!filter.savedOnly || entry.id in bookmarks) &&
+            (filter.category.isBlank() || filter.category in entry.categoryIds) &&
+            (filter.period == "all" || date != null && if (filter.period == "today") date == today else sameCatalogWeek(date, today)) &&
+            (key.isEmpty() || listOf(entry.title, entry.description, entry.location, entry.speaker, entry.topic).any { catalogSearchKey(it).contains(key) })
+    }.sortedWith(when {
+        listings.firstOrNull()?.kind == ListingKind.SERVICE -> byTitle
+        archive -> compareByDescending<Listing> { it.end ?: it.start }.then(byTitle)
+        else -> compareBy<Listing> { it.start }.then(byTitle)
+    })
+}
+
+internal fun isArchived(listing: Listing, archiveDelay: Int, now: Instant): Boolean =
+    archiveAt(listing, archiveDelay)?.let { it <= now } == true
+
+/** Saved listings in the order they matter: coming events by date, then services, then events that are over, latest first. */
+internal fun savedOrder(listings: List<Listing>, now: Instant): List<Listing> {
+    val (services, events) = listings.partition { it.kind == ListingKind.SERVICE }
+    val (over, coming) = events.partition { (it.end ?: it.start)?.isAfter(now) != true }
+    return coming.sortedWith(compareBy<Listing> { it.start }.then(byTitle)) + services.sortedWith(byTitle) +
+        over.sortedWith(compareByDescending<Listing> { it.end ?: it.start }.then(byTitle))
+}

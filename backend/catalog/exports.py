@@ -1,9 +1,14 @@
 """Private registrant exports with Unicode/Arabic support and CSV formula protection."""
 import csv
 import io
+import re
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.http import HttpResponse
+from django.utils.http import content_disposition_header
+from django.utils.translation import get_language
+from core import dates
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from .models import Registration
 from .services import is_reviewer
@@ -33,19 +38,37 @@ def safe_csv(value):
     return "'"+value if value.lstrip().startswith(('=', '+', '-', '@')) else value
 
 
-def export_csv(rows):
+def heading(occurrence, waitlist):
+    """Event title, date and list name, in the language of the person exporting."""
+    arabic = (get_language() or 'ar').startswith('ar')
+    language = 'ar' if arabic else 'en'
+    title = (occurrence.revision or occurrence.event.published_revision or occurrence.event.proposed_revision).payload['title']
+    moment = dates.span(occurrence.starts_at, occurrence.ends_at, occurrence.time_zone, language)
+    names = ('قائمة الانتظار', 'Waitlist') if waitlist else ('المسجلون', 'Registrants')
+    return title, f'{moment} ({dates.zone_label(occurrence.time_zone, language)})', names[0 if arabic else 1]
+
+
+def attachment(content, content_type, occurrence, waitlist, extension):
+    title, _, name = heading(occurrence, waitlist)
+    # Drop characters that Windows and phones refuse in file names, and control characters.
+    safe = ' '.join(re.sub(r'[\x00-\x1f<>:"/\\|?*]', ' ', title).split())[:80].strip(' .') or 'Munassiq'
+    day = occurrence.starts_at.astimezone(ZoneInfo(occurrence.time_zone)).date().isoformat()
+    response = HttpResponse(content, content_type=content_type)
+    response['Content-Disposition'] = content_disposition_header(True, f'{safe} - {day} - {name}.{extension}')
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+def export_csv(rows, occurrence, waitlist=False):
     stream = io.StringIO(newline='')
     writer = csv.writer(stream)
     writer.writerow(['name', 'email'])
     for row in rows:
         writer.writerow([safe_csv(row.user.name), safe_csv(row.user.email)])
-    response = HttpResponse('\ufeff'+stream.getvalue(), content_type='text/csv; charset=utf-8')
-    response['Content-Disposition'] = 'attachment; filename="registrants.csv"'
-    response['Cache-Control'] = 'no-store'
-    return response
+    return attachment('\ufeff'+stream.getvalue(), 'text/csv; charset=utf-8', occurrence, waitlist, 'csv')
 
 
-def export_pdf(rows):
+def export_pdf(rows, occurrence, waitlist=False):
     from reportlab.pdfgen import canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -63,18 +86,26 @@ def export_pdf(rows):
         pdfmetrics.registerFont(TTFont(font_name, str(font_path)))
     stream = io.BytesIO()
     document = canvas.Canvas(stream, pagesize=(595, 842))
-    document.setTitle('Munassiq registrants')
+    title, moment, name = heading(occurrence, waitlist)
+    document.setTitle(f'{title} - {name}')
 
     def header():
-        document.setFont(font_name, 12)
-        document.drawString(36, 800, 'Munassiq / '+get_display(arabic_reshaper.reshape('المسجلون')))
+        """Name the event on every page and return the position of the first row."""
+        y = 800
+        for text, size in ((title, 14), (f'{name} · {moment}', 11)):
+            for line in list(wrapped(text, size=size))[:3]:
+                document.setFont(font_name, size)
+                document.drawString(36, y, line)
+                y -= size+6
+        document.line(36, y+4, 559, y+4)
+        return y-14
 
-    def wrapped(value, max_width=520):
+    def wrapped(value, max_width=520, size=11):
         line = ''
-        for char in value:
+        for char in ' '.join(value.split()):
             candidate = line+char
             shaped = get_display(arabic_reshaper.reshape(candidate))
-            if line and pdfmetrics.stringWidth(shaped, font_name, 11) > max_width:
+            if line and pdfmetrics.stringWidth(shaped, font_name, size) > max_width:
                 yield get_display(arabic_reshaper.reshape(line))
                 line = char
             else:
@@ -82,21 +113,16 @@ def export_pdf(rows):
         if line:
             yield get_display(arabic_reshaper.reshape(line))
 
-    header()
-    y = 770
+    y = header()
     for row in rows:
         for value in (row.user.name, row.user.email):
             for line in wrapped(value):
                 if y < 50:
                     document.showPage()
-                    header()
-                    y = 770
+                    y = header()
                 document.setFont(font_name, 11)
                 document.drawString(36, y, line)
                 y -= 16
         y -= 10
     document.save()
-    response = HttpResponse(stream.getvalue(), content_type='application/pdf')
-    response['Content-Disposition'] = 'attachment; filename="registrants.pdf"'
-    response['Cache-Control'] = 'no-store'
-    return response
+    return attachment(stream.getvalue(), 'application/pdf', occurrence, waitlist, 'pdf')

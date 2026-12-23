@@ -1,0 +1,1 @@
+{% load dashboard_tags %}{% with entries=links|filled %}{% if entries %}<div class="actions">{% for entry in entries %}<a class="button {{ entry.style|default:'secondary' }}" href="{{ entry.url }}">{{ entry.text }}</a>{% endfor %}</div>{% endif %}{% endwith %}

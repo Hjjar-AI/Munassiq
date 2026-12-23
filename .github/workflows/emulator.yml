@@ -1,6 +1,12 @@
 name: 03 - Verify Android on emulators
 'on':
   workflow_dispatch:
+    inputs:
+      api:
+        description: API levels to run. Choose one level to halve the run when only that level changed.
+        type: choice
+        options: [both, "24", "35"]
+        default: both
 permissions:
   contents: read
 concurrency:
@@ -28,12 +34,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Verify Android on API 24
         id: api24
+        if: ${{ inputs.api == 'both' || inputs.api == '24' }}
         continue-on-error: true
         uses: ./.github/actions/run-demo-emulator
         with:
           api: '24'
       - name: Verify Android on API 35
         id: api35
+        if: ${{ inputs.api == 'both' || inputs.api == '35' }}
         continue-on-error: true
         uses: ./.github/actions/run-demo-emulator
         with:
@@ -44,4 +52,5 @@ jobs:
           API_35: ${{ steps.api35.outcome }}
         run: |
           printf 'API 24: %s\nAPI 35: %s\n' "$API_24" "$API_35"
-          [[ "$API_24" == success && "$API_35" == success ]]
+          # A skipped step is an unselected level, not a failure.
+          [[ ( "$API_24" == success || "$API_24" == skipped ) && ( "$API_35" == success || "$API_35" == skipped ) ]]

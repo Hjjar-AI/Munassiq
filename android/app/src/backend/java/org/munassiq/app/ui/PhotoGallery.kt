@@ -63,16 +63,16 @@ import kotlinx.coroutines.withContext
             if (ids.size > 1) {
                 FilledTonalIconButton(enabled = index > 0, onClick = { index-- },
                     modifier = Modifier.align(Alignment.CenterStart).padding(8.dp).size(36.dp).semantics { contentDescription = previous }) {
-                    AppGlyph("backward", Modifier.size(18.dp), LocalContentColor.current)
+                    AppGlyph(Glyph.BACKWARD, Modifier.size(18.dp), LocalContentColor.current)
                 }
                 FilledTonalIconButton(enabled = index < ids.lastIndex, onClick = { index++ },
                     modifier = Modifier.align(Alignment.CenterEnd).padding(8.dp).size(36.dp).semantics { contentDescription = next }) {
-                    AppGlyph("forward", Modifier.size(18.dp), LocalContentColor.current)
+                    AppGlyph(Glyph.FORWARD, Modifier.size(18.dp), LocalContentColor.current)
                 }
             }
             if (onRemove != null) FilledTonalIconButton(onClick = { onRemove(ids[index]) },
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).semantics { contentDescription = remove }) {
-                AppGlyph("close", Modifier.size(18.dp), LocalContentColor.current)
+                AppGlyph(Glyph.CLOSE, Modifier.size(18.dp), LocalContentColor.current)
             }
         }
     }

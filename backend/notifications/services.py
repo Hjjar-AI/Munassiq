@@ -5,7 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from accounts.models import User
 from catalog.models import Item, Notice, Occurrence, Reminder
-from .models import Announcement, CategoryFollow, DigestRun, Dispatch, OrganizerFollow, PendingFollow, Preferences
+from .models import Announcement, CategoryFollow, Device, DigestRun, Dispatch, OrganizerFollow, PendingFollow, Preferences
 
 
 def announcement_matches(row, user, pref=None):
@@ -21,6 +21,41 @@ def announce(row):
         pref = Preferences.objects.filter(user=user).first()
         if (not pref or pref.announcements) and announcement_matches(row, user, pref):
             Notice.objects.create(user=user, kind='announcement', metadata={'announcement_id': row.pk})
+
+
+# Losing a seat, a new date and a cancellation matter even to someone who only uses the website.
+EMAILED = ('event.cancelled', 'event.deleted', 'event.rescheduled', 'waitlist.promoted',
+    'registration.removed', 'registration.expired')
+
+
+def push_devices(user_id, now):
+    return Device.objects.filter(user_id=user_id, session__user_id=user_id,
+        session__revoked_at=None, session__expires_at__gt=now)
+
+
+def email_without_app(notice):
+    """Email an essential change when no phone can receive it as a push."""
+    from django.conf import settings
+    from accounts.models import EmailMessage
+    from .text import compose
+    expired = notice.kind == 'registration.cancelled' and notice.metadata.get('reason') == 'reconfirm.expired'
+    if (notice.kind not in EMAILED and not expired) or not notice.user.is_active:
+        return
+    now = timezone.now()
+    if settings.FCM_ENABLED and push_devices(notice.user_id, now).exists():
+        return
+    until = expiry(notice)
+    if until <= now:
+        return
+    (ar_title, ar_body), (en_title, en_body) = (compose(notice, language) for language in ('ar', 'en'))
+    gone = notice.kind == 'event.deleted'
+    link = settings.APP_PUBLIC_URL+('/dashboard/section/registrations/' if gone else f"/dashboard/occurrences/{notice.metadata['occurrence_id']}/")
+    # A title may contain line breaks, which are not allowed in a mail header.
+    subject = ' '.join(ar_title.split())[:170]+' · مُنسِّق Munassiq'
+    EmailMessage.objects.create(user=notice.user, recipient=notice.user.email, expires_at=until, subject=subject,
+        body=f'{ar_title}\n{ar_body}\n\n{en_title}\n{en_body}\n\n{link}\n\n'
+            'وصلتك هذه الرسالة لأنك سجّلت في هذه الفعالية عبر مُنسِّق.\n'
+            'You received this because you registered for this event on Munassiq.')
 
 
 def published_event(item):
