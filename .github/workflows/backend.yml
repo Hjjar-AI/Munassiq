@@ -17,7 +17,6 @@ jobs:
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
       DJANGO_HTTPS_ONLY: "false"
       APP_PUBLIC_URL: http://127.0.0.1:8765
-      APP_RUNTIME_DIR: ${{ runner.temp }}/munassiq-runtime
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -30,12 +29,14 @@ jobs:
       - name: Check migrations are complete
         working-directory: backend
         run: |
+          export APP_RUNTIME_DIR="$RUNNER_TEMP/munassiq-runtime"
           mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
           "$RUNNER_TEMP/ci-python/bin/python" -B -m django makemigrations --check --dry-run
       - name: Run backend tests
         working-directory: backend
         run: |
           set -o pipefail
+          export APP_RUNTIME_DIR="$RUNNER_TEMP/munassiq-runtime"
           mkdir -p "$APP_RUNTIME_DIR/logs" "$APP_RUNTIME_DIR/media" "$APP_RUNTIME_DIR/private_credentials" "$APP_RUNTIME_DIR/static" "$APP_RUNTIME_DIR/privacy"
           "$RUNNER_TEMP/ci-python/bin/python" -B -m django test core accounts catalog notifications dashboard --noinput 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
       - name: Save the test log
