@@ -27,6 +27,9 @@ internal class TelegramPreferences(context: Context) {
     var privacySeen: Boolean
         get() = values.getBoolean("privacy-seen", false)
         set(value) { values.edit().putBoolean("privacy-seen", value).apply() }
+    var favoriteReminderPermissionRequested: Boolean
+        get() = values.getBoolean("favorite-reminder-permission-requested", false)
+        set(value) { values.edit().putBoolean("favorite-reminder-permission-requested", value).apply() }
 
     fun alertHours(project: String) = values.getInt("alerts:$project", 0)
     fun alertCategories(project: String) = values.getStringSet("alert-categories:$project", emptySet()).orEmpty().toSet()
@@ -49,7 +52,7 @@ internal class TelegramPreferences(context: Context) {
     }
 
     fun favoriteReminder(project: String): Int? =
-        values.getInt("favorite-reminder:$project", 0).takeIf { it in telegramReminderOffsets }
+        values.getInt("favorite-reminder:$project", 60).takeIf { it in telegramReminderOffsets }
 
     fun setFavoriteReminder(project: String, minutes: Int?) {
         require(minutes == null || minutes in telegramReminderOffsets)

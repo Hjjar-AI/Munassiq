@@ -616,3 +616,10 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   Expired or revoked sessions no longer suppress the email fallback.
 - Android workflow 02 uploads generated lint baselines for review and uses
   read-only repository permissions for every selection.
+
+## Telegram reminder default
+
+- The owner chose a one-hour reminder for newly saved events in Telegram Live
+  and Demo. The default applies when the reminder time is still in the future.
+  Readers can choose another interval or turn the default off. On Android 13
+  and later, saving an eligible event can prompt for notification permission.

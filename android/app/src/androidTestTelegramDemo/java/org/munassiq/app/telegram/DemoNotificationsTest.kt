@@ -115,7 +115,7 @@ class DemoNotificationsTest {
         val first = Listing("first", ListingKind.EVENT, title = "First lecture", start = now.plusSeconds(7200))
         val second = first.copy(id = "second")
         val third = first.copy(id = "third")
-        preferences.setFavoriteReminder("catalog-a", 60)
+        assertEquals(60, preferences.favoriteReminder("catalog-a"))
         preferences.applyFavoriteReminder("catalog-a", first, now)
         preferences.setFavoriteReminder("catalog-a", 15)
         preferences.applyFavoriteReminder("catalog-a", second, now)
@@ -126,7 +126,8 @@ class DemoNotificationsTest {
         val restarted = TelegramPreferences(context)
         assertNull(restarted.favoriteReminder("catalog-a"))
         assertEquals(mapOf(first.id to 60, second.id to 15), restarted.reminders("catalog-a"))
-        assertEquals(emptyMap<String, Int>(), restarted.reminders("catalog-b"))
+        assertEquals(60, restarted.favoriteReminder("catalog-b"))
+        assertEquals(mapOf(first.id to 60), restarted.reminders("catalog-b"))
     }
 
     private fun withNotifications(block: (Context) -> Unit) {

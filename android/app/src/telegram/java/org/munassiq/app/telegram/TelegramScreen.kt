@@ -1,12 +1,16 @@
 package org.munassiq.app.telegram
 
+import android.Manifest
 import android.app.UiModeManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -33,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -174,12 +179,22 @@ internal fun TelegramScreen(
         preferenceVersion++
         model.preferencesChanged()
     }
+    val reminderPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { changePreference() }
     /** Removing an event from Saved also silences its reminder, so say that and offer a way back. */
     fun toggleBookmark(target: Listing) {
         val saved = target.id in workspace.bookmarks
         val reminded = saved && target.start?.isAfter(tick) == true && target.id in preferences.reminders(workspaceKey)
         model.toggleBookmark(target.id) {
-            if (saved) offer(if (reminded) R.string.tg_unsaved_reminder else R.string.tg_unsaved, R.string.tg_undo) { model.toggleBookmark(target.id) }
+            if (saved) {
+                offer(if (reminded) R.string.tg_unsaved_reminder else R.string.tg_unsaved, R.string.tg_undo) {
+                    model.toggleBookmark(target.id, applyDefaultReminder = false)
+                }
+            } else if (Build.VERSION.SDK_INT >= 33 && !preferences.favoriteReminderPermissionRequested &&
+                preferences.reminders(workspaceKey)[target.id]?.let { target.start?.isAfter(model.now().plusSeconds(it * 60L)) } == true &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                preferences.favoriteReminderPermissionRequested = true
+                reminderPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
     BackHandler(navigator.canGoBack) { requestBack() }

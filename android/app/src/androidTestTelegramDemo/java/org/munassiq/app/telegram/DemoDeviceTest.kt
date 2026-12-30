@@ -234,6 +234,7 @@ class DemoDeviceTest {
 
     @Test
     fun readerInviteEnablesBrowsingAndFavoritesWithoutShowingEditorControls() {
+        grantNotificationPermission()
         waitForCatalog()
         val activity = app.activity
         val model = app.runOnUiThread { ViewModelProvider(activity)[TelegramModel::class.java] }
@@ -276,15 +277,7 @@ class DemoDeviceTest {
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
         grantNotificationPermission()
-        app.onNodeWithText(string(R.string.you_tab)).performClick()
-        app.onNodeWithText(string(R.string.settings)).performClick()
-        app.onNodeWithText(string(R.string.tg_settings_notifications)).performScrollTo().performClick()
-        app.onNodeWithText(string(R.string.tg_favorite_reminder)).performScrollTo().performClick()
         val oneHour = string(R.string.tg_one_hour_before)
-        app.onNodeWithText(oneHour).performClick()
-        back()
-        back()
-        app.onNodeWithText(string(R.string.events)).performClick()
         app.onNode(catalog).performScrollToNode(hasText(title))
         val bookmark = string(R.string.tg_bookmark)
         val remove = string(R.string.tg_remove_bookmark)
@@ -333,7 +326,6 @@ class DemoDeviceTest {
             app.onNodeWithText(next).performClick()
             app.onNode(hasText(caption) and hasText(next)).performScrollTo().assertIsDisplayed()
         }
-        changeReminder(off, hour)
         changeReminder(hour, fifteen)
         back()
         app.onNodeWithText(string(R.string.you_tab)).performClick()

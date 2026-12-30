@@ -199,11 +199,11 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         telegramOperationLock.withLock { mode.markEventsShown(snapshot) }
     }
 
-    internal fun toggleBookmark(id: String, after: () -> Unit = {}) = execute(after) {
+    internal fun toggleBookmark(id: String, applyDefaultReminder: Boolean = true, after: () -> Unit = {}) = execute(after) {
         session.bookmark(id)
         val workspace = session.state
         val project = workspace.connection?.project
-        if (project != null && id in workspace.bookmarks) {
+        if (applyDefaultReminder && project != null && id in workspace.bookmarks) {
             workspace.published?.listings?.firstOrNull { it.id == id }?.let { listing ->
                 TelegramPreferences(getApplication<Application>()).applyFavoriteReminder(project, listing, session.now())
             }
