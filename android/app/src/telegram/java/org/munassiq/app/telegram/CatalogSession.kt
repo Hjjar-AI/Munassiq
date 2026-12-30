@@ -222,6 +222,20 @@ internal class CatalogSession(
         save(state.copy(drafts = drafts))
     }
 
+    suspend fun removeMissingDraftCategories(expected: String): Unit = lock.withLock {
+        val snapshot = state.published ?: throw CatalogFailure(Problem.EMPTY)
+        val actor = draftKey()
+        requireCatalog(actor == ownerId || snapshot.editors.any { it.id == actor }, Problem.ACCESS)
+        requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
+        requireCatalog(snapshot.id == expected, Problem.CONFLICT)
+        val draft = state.drafts[actor] ?: return@withLock
+        val available = snapshot.categories.map(Category::id).toSet()
+        val changes = draft.changes.mapValues { (_, listing) ->
+            listing?.copy(categoryIds = listing.categoryIds.intersect(available))
+        }
+        save(state.copy(drafts = state.drafts + (actor to draft.copy(changes = changes))))
+    }
+
     suspend fun publishDraft(): Unit = lock.withLock {
         val remote = refreshFromRemote()
         val draft = state.drafts[draftKey()] ?: throw CatalogFailure(Problem.EMPTY)

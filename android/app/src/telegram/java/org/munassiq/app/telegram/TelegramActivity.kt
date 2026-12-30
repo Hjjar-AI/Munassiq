@@ -142,7 +142,10 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                 val workspace = mode.session.state
                 if (rotaDraft?.project != workspace.connection?.project) rotaDraft = null
                 view.value = TelegramView(workspace, mode.demo, busy = false, ready = true)
-                if (mode.session.state.connection != null && !mode.demo) refreshOnResume()
+                if (workspace.connection != null && !mode.demo) {
+                    preferencesChanged()
+                    refreshOnResume()
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (failure: CatalogFailure) {
@@ -190,6 +193,10 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
     internal fun dismissError() {
         view.value = view.value.copy(error = null)
+    }
+
+    internal suspend fun markEventsShown(snapshot: Snapshot) = withContext(Dispatchers.IO) {
+        telegramOperationLock.withLock { mode.markEventsShown(snapshot) }
     }
 
     internal fun toggleBookmark(id: String, after: () -> Unit = {}) = execute(after) {
@@ -335,7 +342,7 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 }
 
 // Compress large schedules before putting them in Android's activity state.
-private fun encodeRotaDraft(draft: RotaDraft): ByteArray {
+internal fun encodeRotaDraft(draft: RotaDraft): ByteArray {
     val value = json("project" to draft.project, "base" to draft.base, "dirty" to draft.dirty,
         "editors" to JSONArray(draft.editors.map(Editor::encode)), "rota" to draft.rota.encode())
     return ByteArrayOutputStream().apply {
@@ -343,7 +350,7 @@ private fun encodeRotaDraft(draft: RotaDraft): ByteArray {
     }.toByteArray()
 }
 
-private fun restoreRotaDraft(bytes: ByteArray?): RotaDraft? = bytes?.let {
+internal fun restoreRotaDraft(bytes: ByteArray?): RotaDraft? = bytes?.let {
     runCatching {
         val value = JSONObject(GZIPInputStream(it.inputStream()).readBounded(snapshotLimit).decodeToString())
         RotaDraft(value.getString("project"), value.getString("base"), value.getJSONArray("editors").values(::editor),

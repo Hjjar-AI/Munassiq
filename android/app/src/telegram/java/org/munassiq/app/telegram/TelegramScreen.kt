@@ -34,6 +34,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.munassiq.app.R
@@ -71,6 +74,7 @@ internal fun TelegramScreen(
     val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
     val navigator = rememberTelegramNavigator()
     val page = navigator.page
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val workspaceKey = workspace.connection?.project.orEmpty()
     val catalogState = key(workspaceKey) { rememberSaveableStateHolder() }
 
@@ -84,6 +88,11 @@ internal fun TelegramScreen(
     val listing = navigator.selection?.let { id ->
         if (draft?.changes?.containsKey(id) == true) draft.changes[id]
         else current?.listings?.firstOrNull { it.id == id }
+    }
+    LaunchedEffect(lifecycle, page, navigator.kind, current) {
+        if (!view.demo && page == TelegramPage.CATALOG && navigator.kind == ListingKind.EVENT && current != null) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { model.markEventsShown(current) }
+        }
     }
     LaunchedEffect(view) {
         do {
@@ -332,7 +341,9 @@ internal fun TelegramScreen(
                                         } else ask(R.string.tg_discard_question, R.string.tg_discard, true) {
                                             model.execute(after = navigator::home) { session.reviewDraft(false) }
                                         }
-                                    }, reason = publishReason)
+                                    }, reason = publishReason, onRemoveMissingCategories = {
+                                        model.execute { session.removeMissingDraftCategories(current.id) }
+                                    })
                                 }
                                 TelegramPage.ROTA -> if (current != null) TelegramPane {
                                     val backupFirst = workspace.importedRota != null && workspace.ownerRecovery?.verified != true

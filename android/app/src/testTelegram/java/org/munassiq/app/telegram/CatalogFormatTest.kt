@@ -5,6 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 
 class CatalogFormatTest {
     private val base = Snapshot("project", published = Instant.EPOCH, rota = ownerRota())
@@ -47,6 +48,30 @@ class CatalogFormatTest {
         assertEquals(state, workspace(JSONObject(state.encode().toString())))
         val legacy = state.encode().put("owner_recovery", json("secret" to "fixture", "saved" to true))
         assertFalse(requireNotNull(workspace(legacy).ownerRecovery).verified)
+    }
+
+    @Test
+    fun rotaRecoveryPreservesHalfHoursOverridesAndEmptyDays() {
+        val editor = Editor("second-admin", "مدير المناوبة")
+        val firstDay = LocalDate.of(2026, 12, 21)
+        val dayShift = (0 until minutesPerDay step 30).map { start ->
+            Slot(if (start < 570) ownerId else editor.id, start, start + 30)
+        }
+        val overrides = (0L until 365L).associate { firstDay.plusDays(it) to dayShift }
+        val rota = Rota(mapOf(DayOfWeek.MONDAY to dayShift), overrides + (firstDay.plusDays(365) to emptyList()))
+        val draft = RotaDraft(base.project, base.id, listOf(editor), rota, dirty = true)
+
+        assertEquals(draft, restoreRotaDraft(encodeRotaDraft(draft)))
+    }
+
+    @Test
+    fun missingAndUnreadableRotaStateCanFallBackToThePublishedSchedule() {
+        val draft = RotaDraft(base.project, base.id, emptyList(), base.rota)
+        val bytes = encodeRotaDraft(draft)
+
+        assertNull(restoreRotaDraft(null))
+        assertNull(restoreRotaDraft(byteArrayOf(1, 2, 3)))
+        assertNull(restoreRotaDraft(bytes.copyOf(bytes.size / 2)))
     }
 
     @Test

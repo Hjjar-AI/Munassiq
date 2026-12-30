@@ -101,6 +101,10 @@ private class LiveMode(private val context: Context) : TelegramMode {
         syncTelegramNotifications(context, session.state)
     }
 
+    override fun markEventsShown(snapshot: Snapshot) {
+        session.state.published?.let { markTelegramEventsShown(context, snapshot, it) }
+    }
+
     override suspend fun discoverGroup(token: String) = transport.discoverGroups(token.trim())
 
     private fun destination(token: String, group: String): Connection {

@@ -237,6 +237,7 @@ internal interface TelegramMode {
     suspend fun importCatalog(token: String, group: String, bytes: ByteArray) { throw CatalogFailure(Problem.ACCESS) }
     fun trustedTime(): Instant? = session.now()
     fun updateNotifications() = Unit
+    fun markEventsShown(snapshot: Snapshot) = Unit
     suspend fun mapPreview(pin: MapPin): ImageBitmap? = null
     fun demoAction(action: DemoAction) = Unit
     fun demoEnrollment() = Unit

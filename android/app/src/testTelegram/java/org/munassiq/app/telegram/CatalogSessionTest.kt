@@ -81,6 +81,48 @@ class CatalogSessionTest {
     }
 
     @Test
+    fun savingAnOpenEditCannotSilentlyRecreateARemovedListing() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        session.edit(fixture.listing.id, fixture.listing)
+        session.publishDraft()
+        val opened = fixture.remote
+        val local = fixture.listing.copy(title = "Edited after removal")
+
+        fixture.transport.compete(emptyList())
+        session.refresh()
+        session.edit(local.id, local, expectedBase = opened.id)
+
+        fixture.reject(Problem.CONFLICT) { session.publishDraft() }
+        assertTrue(fixture.remote.listings.isEmpty())
+        val restarted = CatalogSession(fixture.store, fixture.transport) { fixture.time }
+        assertEquals(Draft(opened.id, mapOf(local.id to local)), restarted.state.drafts[ownerId])
+    }
+
+    @Test
+    fun removingUnavailableDraftCategoriesKeepsTheEditAndItsOriginalBase() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val removed = Category("removed", "Removed")
+        val kept = Category("kept", "Kept")
+        session.publishCategories(fixture.remote.id, listOf(removed, kept))
+        val base = fixture.remote.id
+        val local = fixture.listing.copy(title = "Edited listing", categoryIds = setOf(removed.id, kept.id))
+        session.publishCategories(base, listOf(kept))
+        session.edit(local.id, local, expectedBase = base)
+
+        fixture.reject(Problem.CONFLICT) { session.removeMissingDraftCategories(base) }
+        val current = fixture.remote.id
+        session.removeMissingDraftCategories(current)
+        val cleaned = local.copy(categoryIds = setOf(kept.id))
+        assertEquals(Draft(base, mapOf(local.id to cleaned)), session.state.drafts[ownerId])
+        fixture.reject(Problem.CONFLICT) { session.publishDraft() }
+        session.reviewDraft(reapply = true, expected = current)
+        session.publishDraft()
+        assertEquals(listOf(cleaned), fixture.remote.listings)
+    }
+
+    @Test
     fun reapplyRequiresTheSharedVersionThatWasReviewed() = runBlocking {
         val fixture = Fixture()
         val session = fixture.session

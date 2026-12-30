@@ -12,13 +12,16 @@ import org.munassiq.app.ui.*
 /** Every unpublished change beside the published version. [reason] says why publishing is not possible yet. */
 @Composable
 internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: Boolean, idle: Boolean,
-                                 onPublish: (String) -> Unit, onResolve: (Boolean) -> Unit, reason: String? = null) {
+                                 onPublish: (String) -> Unit, onResolve: (Boolean) -> Unit, reason: String? = null,
+                                 onRemoveMissingCategories: () -> Unit = {}) {
     val stale = draft.base != snapshot.id
     val published = snapshot.listings.associateBy(Listing::id)
     val removed = draft.changes.count { it.value == null }
     val added = draft.changes.count { it.value != null && it.key !in published }
     val changed = draft.changes.size - removed - added
     val summary = stringResource(R.string.tg_change_counts, added, changed, removed)
+    val categoryIds = snapshot.categories.map(Category::id).toSet()
+    val missingCategories = draft.changes.values.any { it != null && !categoryIds.containsAll(it.categoryIds) }
     SectionHeader(summary)
     if (stale) InlineBanner(stringResource(R.string.tg_conflict), Tone.Warning)
     for ((id, local) in draft.changes) {
@@ -52,7 +55,10 @@ internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: B
             }
         }
     }
-    if (stale) OutlinedButton(enabled = idle, onClick = { onResolve(true) }) { Text(stringResource(R.string.tg_reapply)) }
+    if (missingCategories) {
+        InlineBanner(stringResource(R.string.tg_draft_categories_missing), Tone.Warning)
+        OutlinedButton(enabled = idle, onClick = onRemoveMissingCategories) { Text(stringResource(R.string.tg_remove_missing_categories)) }
+    } else if (stale) OutlinedButton(enabled = idle, onClick = { onResolve(true) }) { Text(stringResource(R.string.tg_reapply)) }
     else {
         val formatChange = snapshot.schema < catalogSchema && draft.changes.values.any { it?.hasExtendedFields == true }
         val mapChange = snapshot.schema == 1 && draft.changes.values.any { it?.mapPin != null }

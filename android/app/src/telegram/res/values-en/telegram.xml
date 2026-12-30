@@ -206,7 +206,11 @@
     <string name="tg_price">Approximate price</string>
     <string name="tg_privacy">Privacy</string>
     <string name="tg_privacy_short">Enter professional information only. Keep patient and clinical data out of this catalog.</string>
-    <string name="tg_privacy_text">This catalog is for professional directory information only. Munassiq stores the live catalog encrypted in a private Telegram group. Keep patient and clinical information out of this catalog.</string>
+    <string name="tg_privacy_text">This catalog is for professional directory information only. Keep patient and clinical information out of it. Live stores the catalog encrypted in a private Telegram group. Every Live invite includes shared credentials that can be used to read and publish the catalog. Share invites only with people you trust. When Live loads a map preview, OpenStreetMap receives your IP address and requests for tiles covering the selected area.</string>
+    <string name="tg_contact_permission">Get permission before publishing another person’s contact details.</string>
+    <string name="tg_draft_categories_missing">Some categories in this draft were removed from the catalog. Remove those assignments here, then review the draft. You can choose replacement categories in the listing editor.</string>
+    <string name="tg_remove_missing_categories">Remove unavailable categories</string>
+    <string name="tg_reminder_cached">The catalog could not be refreshed. These event details may be outdated.</string>
     <string name="tg_public_group">Use a private supergroup without a public username.</string>
     <string name="tg_publish_category">Publish category changes</string>
     <string name="tg_publish_rota_question">Publish the reviewed admin rota?</string>

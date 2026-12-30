@@ -1,6 +1,7 @@
 package org.munassiq.app.telegram
 
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.click
@@ -224,12 +225,29 @@ class DemoEditorPresentationTest {
         }
     }
 
+    @Test
+    fun restoredListingFormKeepsOriginalListingAndUnfinishedInput() {
+        val original = service.copy(kind = ListingKind.EVENT, start = Instant.parse("2026-12-31T12:00:00Z"))
+        val form = ListingForm(original).apply {
+            description = "Unfinished changes"
+            end = "invalid date still being typed"
+        }
+        val savedState = with(ListingForm.Saver) { SaverScope { true }.save(form) }
+        val restored = requireNotNull(ListingForm.Saver.restore(requireNotNull(savedState)))
+
+        assertEquals(original, restored.original)
+        assertEquals("Unfinished changes", restored.description)
+        assertEquals("invalid date still being typed", restored.end)
+        assertEquals(true, restored.dirty)
+        assertEquals(false, restored.valid)
+    }
+
     private fun render(original: Listing, places: List<String> = emptyList(), save: (Listing) -> Unit) {
         app.awaitText(string(R.string.app_name))
         app.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 MunassiqTheme(dark = false) {
-                    TelegramListingEditor(original, original.kind, duplicate = false, categories = emptyList(),
+                    TelegramListingEditor(original, original.kind, duplicate = false, sourceId = original.id, categories = emptyList(),
                         busy = false, canSave = true, places = places, map = { null }, demo = true,
                         onDirty = {}, onSave = save)
                 }

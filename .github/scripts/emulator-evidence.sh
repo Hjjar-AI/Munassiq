@@ -69,6 +69,9 @@ cases=(
   org.munassiq.app.telegram.SharedComposeTest#splashAndCatalogBackgroundsAgreeAndCardsStayDistinctWithDynamicColor
   org.munassiq.app.telegram.SharedComposeTest#draftReviewShowsChangedFieldsAndRevealsUnchangedFieldsOnRequest
   org.munassiq.app.telegram.SharedComposeTest#staleDraftOffersReapplyAndRequiresReviewBeforePublishIsAvailable
+  org.munassiq.app.telegram.SharedComposeTest#removingTheSelectedCategoryRestoresTheUnfilteredResults
+  org.munassiq.app.telegram.SharedComposeTest#refreshTurnNoticeInvokesRefreshAndHidesTheActionWhileBusy
+  org.munassiq.app.telegram.SharedComposeTest#removedDraftCategoryCanBeClearedBeforeReapplying
   org.munassiq.app.telegram.SharedComposeTest#manualDateEntrySurvivesSwitchingBackToPicker
   org.munassiq.app.telegram.SharedComposeTest#searchImeKeepsQueryAndClearResetsIt
   org.munassiq.app.telegram.SharedComposeTest#warningCanBeDismissedAndBusySubmitCannotRun
@@ -83,6 +86,7 @@ cases=(
   org.munassiq.app.telegram.DemoEditorPresentationTest#enteringOnlyAnEventStartFillsAnEndAcrossDamascusMidnight
   org.munassiq.app.telegram.DemoEditorPresentationTest#turningOffOptionalServiceDatesClearsThemEvenAfterInvalidInput
   org.munassiq.app.telegram.DemoEditorPresentationTest#panningTheMapKeepsThePinUntilTheUserChoosesANewPoint
+  org.munassiq.app.telegram.DemoEditorPresentationTest#restoredListingFormKeepsOriginalListingAndUnfinishedInput
   org.munassiq.app.telegram.DemoWorkflowTest#persistsReviewHandoffRestoreAndReset
   org.munassiq.app.telegram.DemoWorkflowTest#competingPublicationKeepsLocalDraftForExplicitReviewAfterRestart
   org.munassiq.app.telegram.DemoWorkflowTest#invalidBackupLeavesEnrollmentIntactAndAValidBackupCanStillBeOpened
@@ -100,9 +104,15 @@ live_cases=(
   org.munassiq.app.telegram.LiveFixturesTest#throttledMapDoesNotImmediatelyRetryAndNoStoreTilesAreNeverSaved
   org.munassiq.app.telegram.LiveFixturesTest#unusableTileCanBeRetriedWithoutCachingTheFailedResponse
   org.munassiq.app.telegram.LiveFixturesTest#sharedInviteExposesTheInviteMimeTypeAndExactFileContents
-  org.munassiq.app.telegram.LiveSchedulingTest#unchangedReminderIsReusedAndReschedulingOrRemovingFavoriteUpdatesWork
+  org.munassiq.app.telegram.LiveSchedulingTest#unchangedReminderIsReusedAndReschedulingOrRemovingFavoriteUpdatesAlarm
   org.munassiq.app.telegram.LiveSchedulingTest#changingAlertCategoriesSeedsExistingEventsAndTurningAlertsOffCancelsPolling
   org.munassiq.app.telegram.LiveSchedulingTest#reminderWhoseLeadTimeHasPassedWaitsForANewFutureStart
+  org.munassiq.app.telegram.LiveSchedulingTest#lostAlarmIsRecreatedFromTheSavedReminder
+  org.munassiq.app.telegram.LiveSchedulingTest#bootRestoresAnUndeliveredAlarmWhoseEventHasNotStarted
+  org.munassiq.app.telegram.LiveSchedulingTest#foregroundCatalogMarksOnlyShownEventsForTheCurrentProject
+  org.munassiq.app.telegram.LiveSchedulingTest#deliveryRefreshesAndSkipsMovedOrRemovedEvents
+  org.munassiq.app.telegram.LiveSchedulingTest#offlineDeliveryLabelsCachedDetailsAndDoesNotNotifyTwice
+  org.munassiq.app.telegram.LiveSchedulingTest#deliveryUsesCurrentDetailsAndSkipsEarlyOrDisabledReminders
 )
 selected=$(IFS=,; printf '%s' "${cases[*]}")
 printf '%s\n' "$((${#cases[@]} + ${#live_cases[@]} + ${#backend_cases[@]}))" > "$out/expected-tests.txt"

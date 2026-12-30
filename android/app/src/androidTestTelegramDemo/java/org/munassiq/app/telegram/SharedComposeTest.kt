@@ -218,6 +218,82 @@ class SharedComposeTest {
     }
 
     @Test
+    fun removingTheSelectedCategoryRestoresTheUnfilteredResults() {
+        val now = Instant.parse("2026-12-21T09:00:00Z")
+        val category = Category("clinic", "Clinic")
+        val first = Listing("first", ListingKind.SERVICE, title = "A clinic", categoryIds = setOf(category.id))
+        val second = Listing("second", ListingKind.SERVICE, title = "A library")
+        var snapshot by mutableStateOf(Snapshot("filter-fixture", published = now, listings = listOf(first, second),
+            categories = listOf(category), rota = ownerRota()))
+        fun resultCount(count: Int) = app.activity.resources.getQuantityString(R.plurals.tg_listing_count, count, count)
+        render {
+            TelegramCatalogList(TelegramView(workspace = Workspace(published = snapshot), busy = false, ready = true),
+                ListingKind.SERVICE, turn = null, now = now, trusted = true, draft = null, archiveDelay = 0,
+                archiveVisible = false, preferenceVersion = 0, onArchive = {}, onRefresh = {}, onDetails = {},
+                onBookmark = {}, onReview = {}, onAbandon = {}, onNewListing = null, canCreateDraft = false)
+        }
+
+        app.onNodeWithText(resultCount(2)).assertExists()
+        app.onNodeWithText(string(R.string.tg_filters)).performClick()
+        app.onNodeWithText(category.name).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.close)).performScrollTo().performClick()
+        app.onNodeWithText(resultCount(1)).assertExists()
+
+        app.runOnIdle {
+            snapshot = snapshot.copy(categories = emptyList(), listings = listOf(first.copy(categoryIds = emptySet()), second))
+        }
+        app.onNodeWithText(string(R.string.tg_category_filter_removed)).assertExists()
+        app.onNodeWithText(resultCount(2)).assertExists()
+        app.onNodeWithText(string(R.string.tg_filters)).assertExists()
+    }
+
+    @Test
+    fun refreshTurnNoticeInvokesRefreshAndHidesTheActionWhileBusy() {
+        var refreshes = 0
+        var busy by mutableStateOf(false)
+        var needsRefresh by mutableStateOf(true)
+        render {
+            NoticeStack(telegramNotices(TelegramView(busy = busy, ready = true), TelegramPage.ROTA,
+                needsBackup = false, refreshTurn = needsRefresh,
+                onRefresh = { refreshes++; busy = true }, onVerify = {}, onBackup = {}, onDismissError = {}, open = {}))
+        }
+
+        val notice = app.onNodeWithText(string(R.string.tg_turn_unknown))
+        val refresh = app.onNodeWithText(string(R.string.tg_refresh))
+        notice.assertExists()
+        refresh.performClick()
+        refresh.assertDoesNotExist()
+        notice.assertExists()
+        app.runOnIdle {
+            assertEquals(1, refreshes)
+            busy = false
+            needsRefresh = false
+        }
+        notice.assertDoesNotExist()
+    }
+
+    @Test
+    fun removedDraftCategoryCanBeClearedBeforeReapplying() {
+        val snapshot = Snapshot("draft-category", published = Instant.EPOCH, rota = ownerRota())
+        val listing = Listing("clinic", ListingKind.SERVICE, title = "Clinic", categoryIds = setOf("removed"))
+        var draft by mutableStateOf(Draft("previous", mapOf(listing.id to listing)))
+        render {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true, onPublish = {}, onResolve = {},
+                    onRemoveMissingCategories = {
+                        draft = draft.copy(changes = mapOf(listing.id to listing.copy(categoryIds = emptySet())))
+                    })
+            }
+        }
+
+        app.onNodeWithText(string(R.string.tg_reapply)).assertDoesNotExist()
+        app.onNodeWithText(string(R.string.tg_remove_missing_categories)).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.tg_draft_categories_missing)).assertDoesNotExist()
+        app.onNodeWithText(string(R.string.tg_reapply)).assertExists()
+        app.onNodeWithText(string(R.string.tg_publish)).assertDoesNotExist()
+    }
+
+    @Test
     fun cancellingTimeDoesNotCommitDate() {
         val initial = LocalDateTime.of(2026, 12, 31, 23, 45)
         var picked: LocalDateTime? = null

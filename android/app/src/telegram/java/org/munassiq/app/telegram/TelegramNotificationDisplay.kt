@@ -26,12 +26,25 @@ internal fun newTelegramEvents(listings: List<Listing>, seen: Set<String>, categ
     listings.filter { it.kind == ListingKind.EVENT && it.id !in seen &&
         (it.end ?: it.start)?.isAfter(now) == true && (categories.isEmpty() || it.categoryIds.any(categories::contains)) }
 
+internal fun telegramReminderListing(
+    workspace: Workspace, project: String, id: String, start: String, offset: Int, selectedOffset: Int?, now: Instant
+): Listing? {
+    if (workspace.connection?.project != project || id !in workspace.bookmarks || selectedOffset != offset) return null
+    return workspace.published?.listings?.firstOrNull {
+        val begins = it.start
+        it.id == id && it.kind == ListingKind.EVENT && begins != null && begins.toString() == start &&
+            begins > now && begins.minusSeconds(offset * 60L) <= now
+    }
+}
+
 /** Names the event, and says when and where it is, without opening the app. */
-internal fun postTelegramReminder(context: Context, listing: Listing) {
+internal fun postTelegramReminder(context: Context, listing: Listing, cached: Boolean = false) {
     postTelegramNotification(context, reminderChannel, R.string.tg_event_reminder, listing.id.hashCode(), listing.id) { words ->
         val time = listing.start?.let { catalogEventTime(words, it, listing.end, catalogZone, dayOnOwnLine = false) }
         val details = listOfNotNull(time, listing.location.takeIf(String::isNotBlank)).joinToString(" · ")
-        words.getString(R.string.tg_reminder_title, listing.title) to details.ifBlank { listing.title }
+        val warning = words.getString(R.string.tg_reminder_cached).takeIf { cached }
+        words.getString(R.string.tg_reminder_title, listing.title) to
+            listOfNotNull(details.ifBlank { listing.title }, warning).joinToString("\n")
     }
 }
 

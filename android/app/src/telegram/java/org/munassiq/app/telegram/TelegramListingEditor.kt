@@ -77,6 +77,7 @@ internal fun TelegramListingEditor(
         }
         if (showMap) MapPicker(form.mapPin.getOrNull(), demo, map) { form.pin = it.coordinateText(); showMap = false }
         SectionHeader(stringResource(R.string.tg_contacts))
+        Text(stringResource(R.string.tg_contact_permission), style = MaterialTheme.typography.bodySmall)
         CatalogField(stringResource(R.string.tg_contacts_hint), form.contacts, { form.contacts = it }, singleLine = false, ltr = true,
             keyboard = KeyboardOptions(imeAction = ImeAction.Default), minLines = 2,
             error = stringResource(R.string.tg_invalid_contact).takeIf { showErrors && form.contactsInvalid })
