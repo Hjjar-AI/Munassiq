@@ -109,7 +109,7 @@ internal fun TelegramScreen(
     val publishReason = turnReason(workspace, turn, tick, trusted != null)
     val publishingPage = page == TelegramPage.REVIEW || page == TelegramPage.ROTA ||
         page == TelegramPage.SETTINGS && navigator.section in listOf(AccessSection.ADMIN, AccessSection.BACKUP)
-    val refreshTurn = !view.demo && !trusted && publishingPage && editor && current != null
+    val refreshTurn = !view.demo && trusted == null && publishingPage && editor && current != null
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     fun feedback(message: Int) { scope.launch { snackbar.showSnackbar(context.getString(message)) } }
