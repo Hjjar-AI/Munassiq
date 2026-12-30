@@ -19,15 +19,24 @@ import java.util.UUID
 
 @Composable
 internal fun TelegramListingEditor(
-    listing: Listing?, kind: ListingKind, duplicate: Boolean, categories: List<Category>, busy: Boolean, canSave: Boolean, places: List<String>,
+    listing: Listing?, newKind: ListingKind, duplicate: Boolean, sourceId: String?, categories: List<Category>, busy: Boolean,
+    canSave: Boolean, places: List<String>,
     map: suspend (MapPin) -> ImageBitmap?, demo: Boolean, onDirty: (Boolean) -> Unit, onSave: (Listing) -> Unit
 ) {
     val source = remember { listing }
-    val newId = rememberSaveable { UUID.randomUUID().toString() }
-    val original = remember(source, duplicate, kind) {
-        when { source == null -> Listing(id = newId, kind = kind); duplicate -> source.copy(id = newId); else -> source }
+    val form = rememberSaveable(saver = ListingForm.Saver) {
+        val original = when {
+            source == null -> Listing(kind = newKind)
+            duplicate -> source.copy(id = UUID.randomUUID().toString())
+            else -> source
+        }
+        ListingForm(original)
     }
-    val form = rememberSaveable(saver = ListingForm.saver(original)) { ListingForm(original) }
+    val kind = form.original.kind
+    if (sourceId != null && form.original.title.isBlank()) {
+        TelegramPane { InlineBanner(stringResource(R.string.tg_edit_restore_unavailable), Tone.Warning) }
+        return
+    }
     var showMap by rememberSaveable { mutableStateOf(false) }
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var choosePlace by rememberSaveable { mutableStateOf(false) }

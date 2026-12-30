@@ -1,5 +1,9 @@
 <resources>
     <string name="tg_refresh">تحديث</string>
+    <string name="tg_category_filter_removed">أُزيل هذا التصنيف، لذا أُلغي عامل تصفية التصنيف.</string>
+    <string name="tg_edit_restore_unavailable">تعذّرت استعادة هذا التعديل. ارجع وافتح الإدراج مجددًا إذا كان لا يزال متاحًا.</string>
+    <string name="tg_rota_restore_unavailable">تعذّرت استعادة مسودة جدول المناوبات. يمكن للمشرف العام فتح الجدول الحالي مجددًا.</string>
+    <string name="tg_reapply_question">هل تريد الاحتفاظ بتعديلات المسودة؟ سيستبدل نشرها النسخ المشتركة من الإدراجات المتأثرة.</string>
     <string name="tg_demo_controls">أدوات العرض التجريبي</string>
     <string name="tg_publish_question">هل تريد نشر التعديلات المراجعة في الدليل المشترك؟</string>
     <string name="tg_remove_question">هل تريد إزالة هذا العنصر من مسودة الدليل؟</string>

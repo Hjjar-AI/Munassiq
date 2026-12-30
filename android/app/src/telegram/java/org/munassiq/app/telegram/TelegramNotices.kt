@@ -35,7 +35,7 @@ internal fun Problem.labelId() = when (this) {
 /** What applies to the whole screen, most important first. Only the first one is shown. */
 @Composable
 internal fun telegramNotices(
-    view: TelegramView, page: TelegramPage, needsBackup: Boolean, onRefresh: () -> Unit, onVerify: () -> Unit,
+    view: TelegramView, page: TelegramPage, needsBackup: Boolean, refreshTurn: Boolean, onRefresh: () -> Unit, onVerify: () -> Unit,
     onBackup: () -> Unit, onDismissError: () -> Unit, open: (String) -> Unit
 ): List<Notice> {
     val context = LocalContext.current
@@ -56,6 +56,8 @@ internal fun telegramNotices(
             else Notice(stringResource(R.string.tg_uncertain), Tone.Warning, stringResource(R.string.tg_verify).takeUnless { view.busy }, onAction = onVerify),
         if (!offline) null else Notice(stringResource(R.string.tg_saved_copy, (workspace.refreshed ?: workspace.published?.published)?.let { telegramMoment(context, it) }.orEmpty()),
             Tone.Info, stringResource(R.string.retry), onAction = onRefresh),
+        if (!refreshTurn) null else Notice(stringResource(R.string.tg_turn_unknown), Tone.Warning,
+            stringResource(R.string.tg_refresh).takeUnless { view.busy }, onAction = onRefresh),
         if (!needsBackup || page != TelegramPage.CATALOG) null
             else Notice(stringResource(R.string.tg_backup_reminder), Tone.Warning, stringResource(R.string.tg_verify_backup), onAction = onBackup)
     )

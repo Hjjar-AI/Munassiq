@@ -99,17 +99,19 @@ internal class ListingForm(val original: Listing) {
 
     companion object {
         /** Keeps typed text through rotation and process death, including text that is not valid yet. */
-        fun saver(original: Listing): Saver<ListingForm, Any> = listSaver<ListingForm, Any?>(
+        val Saver: Saver<ListingForm, Any> = listSaver<ListingForm, Any?>(
             save = { form ->
                 listOf(form.title, form.description, form.location, form.start, form.end, form.dated, form.pin, form.contacts,
                     ArrayList(form.categories), form.serviceType, form.serviceNote, form.price, form.currency, form.speaker, form.topic,
                     form.online, form.registration, form.pdf, form.hasHours, form.zone,
-                    ArrayList(form.hours.flatMap { (day, ranges) -> ranges.map { "${day.name} ${clockMinutes(it.start)} ${clockMinutes(it.end)}" } }))
+                    ArrayList(form.hours.flatMap { (day, ranges) -> ranges.map { "${day.name} ${clockMinutes(it.start)} ${clockMinutes(it.end)}" } }),
+                    form.original.encode().toString())
             },
             restore = { saved ->
                 fun text(index: Int) = saved[index] as String
                 fun words(index: Int) = (saved[index] as List<*>).filterIsInstance<String>()
-                ListingForm(original).apply {
+                val original = saved.getOrNull(21) as? String ?: return@listSaver null
+                ListingForm(listing(org.json.JSONObject(original))).apply {
                     title = text(0); description = text(1); location = text(2); start = text(3); end = text(4)
                     dated = saved[5] as Boolean
                     pin = text(6); contacts = text(7); categories = words(8).toSet()

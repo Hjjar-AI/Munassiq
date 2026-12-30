@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.getValue
@@ -30,8 +31,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.munassiq.app.withDisplayLanguage
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.Instant
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 
 internal const val telegramInviteMime = "application/vnd.munassiq.invite"
 internal val telegramOperationLock = Mutex()
@@ -94,7 +100,7 @@ internal data class TelegramView(
     val simulated: DemoAction? = null
 )
 
-class TelegramModel(app: Application) : AndroidViewModel(app) {
+class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
     private lateinit var mode: TelegramMode
     private val view = MutableStateFlow(TelegramView())
     private val initialLoad = CompletableDeferred<Unit>()
@@ -111,11 +117,16 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     /** The listing that an opened notification is about, until the screen has shown it. */
     internal var requestedListing by mutableStateOf<String?>(null)
     internal var detectedGroups by mutableStateOf<List<Long>>(emptyList())
-    internal var rotaDraft by mutableStateOf<RotaDraft?>(null)
+    internal var rotaDraft by mutableStateOf(restoreRotaDraft(savedState.get<Bundle>("rota_draft")?.getByteArray("draft")))
     internal fun clearExportPassword() { exportPassword = ""; exportConfirmation = "" }
     private var lastRefresh: Long? = null
 
     init {
+        savedState.setSavedStateProvider("rota_draft") {
+            Bundle().apply {
+                rotaDraft?.let { putByteArray("draft", encodeRotaDraft(it)) }
+            }
+        }
         start()
     }
 
@@ -128,7 +139,9 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
                         createTelegramMode(getApplication())
                     }
                 }
-                view.value = TelegramView(mode.session.state, mode.demo, busy = false, ready = true)
+                val workspace = mode.session.state
+                if (rotaDraft?.project != workspace.connection?.project) rotaDraft = null
+                view.value = TelegramView(workspace, mode.demo, busy = false, ready = true)
                 if (mode.session.state.connection != null && !mode.demo) refreshOnResume()
             } catch (error: CancellationException) {
                 throw error
@@ -319,4 +332,21 @@ class TelegramModel(app: Application) : AndroidViewModel(app) {
     internal fun simulate(action: DemoAction) = execute(after = { view.value = view.value.copy(simulated = action) }) {
         demoAction(action)
     }
+}
+
+// Compress large schedules before putting them in Android's activity state.
+private fun encodeRotaDraft(draft: RotaDraft): ByteArray {
+    val value = json("project" to draft.project, "base" to draft.base, "dirty" to draft.dirty,
+        "editors" to JSONArray(draft.editors.map(Editor::encode)), "rota" to draft.rota.encode())
+    return ByteArrayOutputStream().apply {
+        GZIPOutputStream(this).use { it.write(value.toString().encodeToByteArray()) }
+    }.toByteArray()
+}
+
+private fun restoreRotaDraft(bytes: ByteArray?): RotaDraft? = bytes?.let {
+    runCatching {
+        val value = JSONObject(GZIPInputStream(it.inputStream()).readBounded(snapshotLimit).decodeToString())
+        RotaDraft(value.getString("project"), value.getString("base"), value.getJSONArray("editors").values(::editor),
+            rota(value.getJSONObject("rota")), value.getBoolean("dirty"))
+    }.getOrNull()
 }

@@ -22,6 +22,8 @@ internal class TelegramNavigator(stack: List<TelegramPage> = listOf(TelegramPage
     /** The editor starts from a copy of the selected listing. */
     var duplicate by mutableStateOf(false)
         private set
+    var editBase by mutableStateOf<String?>(null)
+        private set
     var section by mutableStateOf<AccessSection?>(null)
     var editorDirty by mutableStateOf(false)
 
@@ -54,8 +56,9 @@ internal class TelegramNavigator(stack: List<TelegramPage> = listOf(TelegramPage
         push(TelegramPage.SETTINGS)
     }
     /** Opens the editor on a new listing, on [id], or on a copy of it. */
-    fun edit(id: String?, copy: Boolean = false) {
+    fun edit(id: String?, base: String, copy: Boolean = false) {
         selection = id
+        editBase = base
         duplicate = copy
         editorDirty = false
         push(TelegramPage.EDIT)
@@ -63,7 +66,7 @@ internal class TelegramNavigator(stack: List<TelegramPage> = listOf(TelegramPage
 
     companion object {
         val Saver: Saver<TelegramNavigator, Any> = listSaver<TelegramNavigator, Any?>(
-            save = { listOf(ArrayList(it.stack.map(TelegramPage::name)), it.kind.name, it.selection, it.duplicate, it.section?.name, it.editorDirty) },
+            save = { listOf(ArrayList(it.stack.map(TelegramPage::name)), it.kind.name, it.selection, it.duplicate, it.section?.name, it.editorDirty, it.editBase) },
             restore = { saved ->
                 TelegramNavigator((saved[0] as List<*>).map { TelegramPage.valueOf(it as String) }).apply {
                     kind = ListingKind.valueOf(saved[1] as String)
@@ -71,6 +74,7 @@ internal class TelegramNavigator(stack: List<TelegramPage> = listOf(TelegramPage
                     duplicate = saved[3] as Boolean
                     section = (saved[4] as String?)?.let(AccessSection::valueOf)
                     editorDirty = saved[5] as Boolean
+                    editBase = saved.getOrNull(6) as String?
                 }
             }
         )

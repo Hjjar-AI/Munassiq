@@ -1,5 +1,9 @@
 <resources>
     <string name="tg_refresh">Refresh</string>
+    <string name="tg_category_filter_removed">This category was removed. The category filter has been cleared.</string>
+    <string name="tg_edit_restore_unavailable">This edit could not be restored. Go back and reopen the listing if it is still available.</string>
+    <string name="tg_rota_restore_unavailable">The rota draft could not be restored. The super admin can reopen the current rota.</string>
+    <string name="tg_reapply_question">Keep these draft changes? Publishing them will replace the shared versions of the affected listings.</string>
     <string name="tg_demo_controls">Demo controls</string>
     <string name="tg_publish_question">Publish the reviewed changes to the shared catalog?</string>
     <string name="tg_remove_question">Remove this item from the draft catalog?</string>

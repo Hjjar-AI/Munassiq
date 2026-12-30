@@ -17,7 +17,9 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.UUID
 
-internal data class RotaDraft(val base: String, val editors: List<Editor>, val rota: Rota, val dirty: Boolean = false)
+internal data class RotaDraft(
+    val project: String, val base: String, val editors: List<Editor>, val rota: Rota, val dirty: Boolean = false
+)
 
 /** [reason] says why the rota cannot be published right now, or is null when it can. */
 @Composable

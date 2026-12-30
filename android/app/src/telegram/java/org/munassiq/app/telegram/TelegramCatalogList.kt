@@ -39,12 +39,21 @@ internal fun TelegramCatalogList(
     var query by rememberSaveable(kind) { mutableStateOf("") }
     var period by rememberSaveable(kind) { mutableStateOf("all") }
     var category by rememberSaveable(kind) { mutableStateOf("") }
+    var categoryRemoved by rememberSaveable(kind) { mutableStateOf(false) }
     var hasMap by rememberSaveable(kind) { mutableStateOf(false) }
     var savedOnly by rememberSaveable(kind) { mutableStateOf(false) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val workspace = view.workspace
     val current = workspace.published
-    val filter = CatalogFilter(query, period, category, hasMap, savedOnly)
+    val categories = current?.categories
+    val validCategory = category.takeIf { selected -> categories?.any { it.id == selected } == true }.orEmpty()
+    LaunchedEffect(categories, category) {
+        if (categories != null && category.isNotEmpty() && validCategory.isEmpty()) {
+            category = ""
+            categoryRemoved = true
+        }
+    }
+    val filter = CatalogFilter(query, period, validCategory, hasMap, savedOnly)
     val event = kind == ListingKind.EVENT
     val today = now.atZone(catalogZone).toLocalDate()
     val shown = remember(current, draft, kind) { currentListings(current, draft, kind) }
@@ -54,7 +63,7 @@ internal fun TelegramCatalogList(
     val visible = if (event) matches.filter { isArchived(it, archiveDelay, now) == archiveVisible } else matches
     val filterCount = filter.count + if (event && archiveVisible) 1 else 0
     fun clearFilters() {
-        period = "all"; category = ""; hasMap = false; savedOnly = false
+        period = "all"; category = ""; hasMap = false; savedOnly = false; categoryRemoved = false
         if (event && archiveVisible) onArchive(false)
     }
     val refreshLabel = stringResource(R.string.tg_kb_refresh)
@@ -76,6 +85,8 @@ internal fun TelegramCatalogList(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (view.error != Problem.CONNECTION) VerifiedLine(workspace.refreshed, now)
                         CatalogSearch(query) { query = it }
+                        if (categoryRemoved) InlineBanner(stringResource(R.string.tg_category_filter_removed), Tone.Info,
+                            onDismiss = { categoryRemoved = false }, live = true)
                         FilterRow(filterCount, onOpen = { filtersOpen = true }, onClear = ::clearFilters) {
                             if (onNewListing != null) Button(onClick = onNewListing, enabled = canCreateDraft && !view.busy,
                                 modifier = Modifier.testTag(telegramNewListingTag)) {
@@ -115,6 +126,7 @@ internal fun TelegramCatalogList(
     }
     if (filtersOpen && current != null) FilterSheet(filter, current.categories, archiveVisible.takeIf { event }, onClose = { filtersOpen = false },
         onArchive = { onArchive(it); period = "all" }, onClear = ::clearFilters) {
+        if (category != it.category) categoryRemoved = false
         period = it.period; category = it.category; hasMap = it.hasMap; savedOnly = it.savedOnly
     }
 }

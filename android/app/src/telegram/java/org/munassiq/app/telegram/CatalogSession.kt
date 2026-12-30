@@ -196,24 +196,27 @@ internal class CatalogSession(
         return turn
     }
 
-    suspend fun edit(id: String, listing: Listing?): Unit = lock.withLock {
+    suspend fun edit(id: String, listing: Listing?, expectedBase: String? = null): Unit = lock.withLock {
         val remote = state.published ?: throw CatalogFailure(Problem.EMPTY)
         listing?.validate()
         val actor = draftKey()
         requireCatalog(actor == ownerId || remote.editors.any { it.id == actor }, Problem.ACCESS)
         requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
-        val draft = state.drafts[actor] ?: Draft(remote.id, emptyMap())
-        requireCatalog(draft.base == remote.id, Problem.CONFLICT)
+        // A refresh while the form is open must leave the saved edit pending review.
+        val base = expectedBase ?: remote.id
+        val draft = state.drafts[actor] ?: Draft(base, emptyMap())
+        requireCatalog(draft.base == base, Problem.CONFLICT)
         val changes = if (remote.listings.firstOrNull { it.id == id } == listing) draft.changes - id
             else draft.changes + (id to listing)
-        save(state.copy(drafts = if (changes.isEmpty()) state.drafts - actor else state.drafts + (actor to Draft(remote.id, changes))))
+        save(state.copy(drafts = if (changes.isEmpty()) state.drafts - actor else state.drafts + (actor to draft.copy(changes = changes))))
     }
 
-    suspend fun reviewDraft(reapply: Boolean): Unit = lock.withLock {
+    suspend fun reviewDraft(reapply: Boolean, expected: String? = null): Unit = lock.withLock {
         val remote = if (reapply) refreshFromRemote().snapshot else state.published ?: throw CatalogFailure(Problem.EMPTY)
         val actor = draftKey()
         requireCatalog(!reapply || actor == ownerId || remote.editors.any { it.id == actor }, Problem.ACCESS)
         requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
+        requireCatalog(!reapply || expected == null || remote.id == expected, Problem.CONFLICT)
         val draft = state.drafts[actor] ?: return@withLock
         val drafts = if (reapply) state.drafts + (actor to draft.copy(base = remote.id)) else state.drafts - actor
         save(state.copy(drafts = drafts))

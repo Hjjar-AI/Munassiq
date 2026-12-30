@@ -62,6 +62,40 @@ class CatalogSessionTest {
     }
 
     @Test
+    fun savingAnOpenEditAfterRefreshKeepsItsOriginalBase() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        session.edit(fixture.listing.id, fixture.listing)
+        session.publishDraft()
+        val opened = fixture.remote
+        val local = fixture.listing.copy(title = "Local title")
+        val shared = fixture.listing.copy(description = "Published description")
+
+        fixture.transport.compete(listOf(shared))
+        session.refresh()
+        session.edit(local.id, local, expectedBase = opened.id)
+
+        assertEquals(Draft(opened.id, mapOf(local.id to local)), session.state.drafts[ownerId])
+        fixture.reject(Problem.CONFLICT) { session.publishDraft() }
+        assertEquals(listOf(shared), fixture.remote.listings)
+    }
+
+    @Test
+    fun reapplyRequiresTheSharedVersionThatWasReviewed() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val base = fixture.remote.id
+        session.edit(fixture.listing.id, fixture.listing)
+        fixture.transport.compete()
+
+        fixture.reject(Problem.CONFLICT) { session.reviewDraft(reapply = true, expected = base) }
+        assertEquals(base, session.state.drafts[ownerId]?.base)
+        assertEquals(fixture.remote.id, session.state.published?.id)
+        session.reviewDraft(reapply = true, expected = fixture.remote.id)
+        assertEquals(fixture.remote.id, session.state.drafts[ownerId]?.base)
+    }
+
+    @Test
     fun verifiesInterruptedCommitAfterRestartAndRestores() = runBlocking {
         val fixture = Fixture()
         fixture.session.edit("item", fixture.listing)
@@ -227,9 +261,9 @@ class CatalogSessionTest {
             var downloads = 0
             var pointerReads = 0
             var replacementFile: String? = null
-            fun compete() {
+            fun compete(listings: List<Listing> = remote.listings) {
                 previous = remote
-                remote = remote.copy(id = "other", parent = remote.id, sequence = 2)
+                remote = remote.copy(id = "other", parent = remote.id, sequence = remote.sequence + 1, listings = listings)
             }
             override suspend fun pointer(connection: Connection): Pointer {
                 pointerReads++

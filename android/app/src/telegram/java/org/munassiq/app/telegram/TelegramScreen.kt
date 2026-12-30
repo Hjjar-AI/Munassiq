@@ -61,6 +61,7 @@ internal fun TelegramScreen(
     val editor = owner || current?.editors?.any { it.id == actor } == true
     val needsBackup = owner && !view.demo && current != null && workspace.ownerRecovery?.verified != true
     val draft = workspace.drafts[actor]?.takeIf { editor }
+    val draftBase = draft?.base ?: current?.id
     val context = LocalContext.current
     val display = remember(context) { context.getSharedPreferences("display", 0) }
     val preferences = remember(context) { TelegramPreferences(context) }
@@ -97,6 +98,9 @@ internal fun TelegramScreen(
     val turn = trusted?.let { current?.rota?.active(it) }
     val allowDraft = editor && workspace.attempt == null && workspace.move == null
     val publishReason = turnReason(workspace, turn, tick, trusted != null)
+    val publishingPage = page == TelegramPage.REVIEW || page == TelegramPage.ROTA ||
+        page == TelegramPage.SETTINGS && navigator.section in listOf(AccessSection.ADMIN, AccessSection.BACKUP)
+    val refreshTurn = !view.demo && !trusted && publishingPage && editor && current != null
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     fun feedback(message: Int) { scope.launch { snackbar.showSnackbar(context.getString(message)) } }
@@ -105,6 +109,16 @@ internal fun TelegramScreen(
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             if (snackbar.showSnackbar(context.getString(message), context.getString(action), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) run()
+        }
+    }
+    fun finishDraftEdit(showSaved: Boolean) {
+        val saved = model.state.value.workspace
+        val pending = saved.drafts[actor]
+        if (pending != null && pending.base != saved.published?.id) {
+            navigator.jump(TelegramPage.REVIEW)
+        } else {
+            navigator.home()
+            if (showSaved) offer(R.string.tg_draft_saved, R.string.tg_draft_section) { navigator.jump(TelegramPage.REVIEW) }
         }
     }
     fun launch(intent: Intent, fallback: Intent? = null) {
@@ -142,6 +156,10 @@ internal fun TelegramScreen(
         if (page == TelegramPage.EDIT && navigator.editorDirty || page == TelegramPage.ROTA && model.rotaDraft?.dirty == true)
             ask(R.string.tg_leave_changes, R.string.tg_discard, true, ::back)
         else back()
+    }
+    fun startRota(snapshot: Snapshot) {
+        model.rotaDraft = RotaDraft(snapshot.project, snapshot.id, snapshot.editors,
+            workspace.importedRota ?: snapshot.rota, dirty = workspace.importedRota != null)
     }
     fun changePreference() {
         preferenceVersion++
@@ -208,7 +226,7 @@ internal fun TelegramScreen(
                 snackbarHost = { SnackbarHost(snackbar) }
             ) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-                    NoticeStack(telegramNotices(view, page, needsBackup, onRefresh = { model.refresh() },
+                    NoticeStack(telegramNotices(view, page, needsBackup, refreshTurn, onRefresh = { model.refresh() },
                         onVerify = { model.execute(after = { if (page != TelegramPage.CATALOG) navigator.home() }) { session.releaseAttempt() } },
                         onBackup = { navigator.openSettings(AccessSection.BACKUP) }, onDismissError = model::dismissError, open = ::open),
                         Modifier.widthIn(max = CatalogWidth).padding(horizontal = CatalogGutter, vertical = 6.dp))
@@ -237,7 +255,8 @@ internal fun TelegramScreen(
                                             onRefresh = { model.refresh() }, onDetails = navigator::openListing, onBookmark = ::toggleBookmark,
                                             onReview = { navigator.push(TelegramPage.REVIEW) }, onAbandon = {
                                                 ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
-                                            }, onNewListing = if (editor) ({ navigator.edit(null) }) else null, canCreateDraft = allowDraft)
+                                            }, onNewListing = if (editor && draftBase != null) ({ navigator.edit(null, draftBase) }) else null,
+                                            canCreateDraft = allowDraft)
                                     }
                                 }
                                 TelegramPage.YOU -> TelegramPane {
@@ -263,52 +282,65 @@ internal fun TelegramScreen(
                                                     else -> UiModeManager.MODE_NIGHT_AUTO
                                                 })
                                         }, onRota = {
-                                            if (current != null) model.rotaDraft = RotaDraft(current.id, current.editors,
-                                                workspace.importedRota ?: current.rota, dirty = workspace.importedRota != null)
-                                            navigator.push(TelegramPage.ROTA)
+                                            if (current != null) {
+                                                startRota(current)
+                                                navigator.push(TelegramPage.ROTA)
+                                            }
                                         }, onMove = { navigator.push(TelegramPage.CREATE) }, onReset = { model.resetLocalData(); navigator.home() })
                                 }
                                 TelegramPage.CREATE -> TelegramPane {
                                     TelegramCreate(model, view, importing = workspace.connection != null, onSuccess = navigator::home)
                                 }
-                                TelegramPage.DETAILS -> if (listing != null) TelegramPane(bottom = if (listing.registration.isBlank()) null else ({
+                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(bottom = if (listing.registration.isBlank()) null else ({
                                     Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                                         Text(stringResource(R.string.tg_registration_action))
                                     }
                                 })) {
-                                    ListingDetail(listing, current?.categories.orEmpty(), view, tick,
+                                    ListingDetail(listing, current.categories, view, tick,
                                         unpublished = draft?.changes?.containsKey(listing.id) == true,
                                         canEdit = allowDraft, preferences = preferences, preferenceVersion = preferenceVersion,
                                         onPreference = ::changePreference, onBookmark = { toggleBookmark(listing) },
-                                        onEdit = { navigator.edit(listing.id) }, onDuplicate = { navigator.edit(listing.id, copy = true) },
+                                        onEdit = { navigator.edit(listing.id, draftBase) },
+                                        onDuplicate = { navigator.edit(listing.id, draftBase, copy = true) },
                                         onRemove = { ask(R.string.tg_remove_question, R.string.tg_remove, true) {
-                                            model.execute(after = navigator::home) { session.edit(listing.id, null) }
+                                            model.execute(after = { finishDraftEdit(showSaved = false) }) {
+                                                session.edit(listing.id, null, expectedBase = draftBase)
+                                            }
                                         } }, load = model::mapPreview, open = ::open, launch = ::launch, copy = ::copy, share = ::share)
                                 }
-                                TelegramPage.EDIT -> if (current != null) TelegramListingEditor(listing, listing?.kind ?: navigator.kind, navigator.duplicate,
-                                    places = current.listings.map { it.location },
-                                    categories = current.categories, busy = view.busy, canSave = allowDraft, map = model::mapPreview,
-                                    demo = view.demo, onDirty = { if (page == TelegramPage.EDIT) navigator.editorDirty = it }, onSave = { value ->
-                                        model.execute(after = {
-                                            navigator.home()
-                                            offer(R.string.tg_draft_saved, R.string.tg_draft_section) { navigator.jump(TelegramPage.REVIEW) }
-                                        }) { session.edit(value.id, value) }
-                                    })
+                                TelegramPage.EDIT -> if (current != null) {
+                                    val base = navigator.editBase
+                                    if (base == null) TelegramPane {
+                                        InlineBanner(stringResource(R.string.tg_edit_restore_unavailable), Tone.Warning)
+                                    } else TelegramListingEditor(listing, navigator.kind, navigator.duplicate, navigator.selection,
+                                        places = current.listings.map { it.location },
+                                        categories = current.categories, busy = view.busy, canSave = allowDraft, map = model::mapPreview,
+                                        demo = view.demo, onDirty = { if (page == TelegramPage.EDIT) navigator.editorDirty = it }, onSave = { value ->
+                                            model.execute(after = { finishDraftEdit(showSaved = true) }) {
+                                                session.edit(value.id, value, expectedBase = base)
+                                            }
+                                        })
+                                }
                                 TelegramPage.REVIEW -> if (draft != null && current != null) TelegramPane {
                                     TelegramDraftReview(draft, current, publishReason == null, !view.busy, onPublish = { message ->
                                         prompt = TelegramPrompt(message, context.getString(R.string.tg_publish)) {
                                             model.execute(after = { navigator.home(); feedback(R.string.tg_published_success) }) { session.publishDraft() }
                                         }
                                     }, onResolve = { reapply ->
-                                        if (reapply) model.execute { session.reviewDraft(true) }
-                                        else ask(R.string.tg_discard_question, R.string.tg_discard, true) {
+                                        if (reapply) ask(R.string.tg_reapply_question, R.string.tg_reapply) {
+                                            model.execute { session.reviewDraft(true, expected = current.id) }
+                                        } else ask(R.string.tg_discard_question, R.string.tg_discard, true) {
                                             model.execute(after = navigator::home) { session.reviewDraft(false) }
                                         }
                                     }, reason = publishReason)
                                 }
                                 TelegramPage.ROTA -> if (current != null) TelegramPane {
                                     val backupFirst = workspace.importedRota != null && workspace.ownerRecovery?.verified != true
-                                    RotaEditor(model, current, tick,
+                                    if (!owner || model.rotaDraft?.project != current.project) {
+                                        InlineBanner(stringResource(R.string.tg_rota_restore_unavailable), Tone.Warning,
+                                            actionLabel = stringResource(R.string.tg_rota).takeIf { owner },
+                                            onAction = { startRota(current) })
+                                    } else RotaEditor(model, current, tick,
                                         reason = publishReason ?: if (backupFirst) stringResource(R.string.tg_backup_before_rota) else null, idle = !view.busy,
                                         ask = { prompt = it }, onSave = { expected, admins, schedule ->
                                             model.execute(after = { back(); feedback(R.string.tg_published_success) }) {
