@@ -18,7 +18,6 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
@@ -34,10 +33,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -60,7 +62,7 @@ import org.munassiq.app.R
 @RunWith(AndroidJUnit4::class)
 class DemoDeviceTest {
     private val app = createAndroidComposeRule<TelegramActivity>()
-    private val catalog = hasScrollToIndexAction()
+    private val catalog = hasTestTag(telegramCatalogListTag)
 
     // Each UI case gets its own fictional starting state before ActivityScenario launches.
     // The cold-start case lets the activity create the catalog from scratch.
@@ -144,12 +146,17 @@ class DemoDeviceTest {
         app.onNode(catalog).performScrollToNode(hasSetTextAction())
         app.onNode(hasSetTextAction()).assertTextContains(query)
 
-        app.onNodeWithText(app.activity.getString(R.string.services)).performClick()
+        val rtl = app.activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        app.onNode(catalog).performTouchInput { if (rtl) swipeRight() else swipeLeft() }
         search.performTextInput("عيادة")
         search.performImeAction()
         app.onNodeWithText(app.activity.getString(R.string.events)).performClick()
         app.onNode(hasSetTextAction()).assertTextContains(query)
         app.onNodeWithText(app.activity.getString(R.string.services)).performClick()
+        app.onNode(hasSetTextAction()).assertTextContains("عيادة")
+        app.onNodeWithText(string(R.string.you_tab)).performClick()
+        app.onNodeWithText(string(R.string.settings)).assertIsDisplayed()
+        app.onNodeWithContentDescription(string(R.string.back)).performClick()
         app.onNode(hasSetTextAction()).assertTextContains("عيادة")
     }
 

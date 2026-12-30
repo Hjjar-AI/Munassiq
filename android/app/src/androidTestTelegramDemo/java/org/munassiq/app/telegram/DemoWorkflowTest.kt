@@ -93,7 +93,8 @@ class DemoWorkflowTest {
         expect(Problem.CONFLICT) { mode.importInvite(backup, "") }
         mode.demoAction(DemoAction.RESET)
         assertEquals(seeded, mode.session.state.published!!.listings)
-        assertNull(prefs.favoriteReminder(original.project))
+        assertEquals(60, prefs.favoriteReminder(original.project))
+        assertTrue(prefs.reminders(original.project).isEmpty())
         mode.demoEnrollment()
         mode.importInvite(backup, "")
         assertEquals(ownerId, mode.session.state.connection?.actor)

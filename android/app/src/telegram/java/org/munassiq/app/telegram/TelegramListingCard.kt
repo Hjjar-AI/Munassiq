@@ -24,9 +24,9 @@ internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, s
                          unpublished: Boolean, groupedDay: Boolean = false, bookmarkEnabled: Boolean = true,
                          onBookmark: (() -> Unit)? = null, open: () -> Unit) {
     val context = LocalContext.current
-    CatalogCard(onClick = open) {
+    CatalogCard(onClick = open, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp), contentSpacing = 6.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Text(telegramListingTitle(listing.title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+            Text(telegramListingTitle(listing.title), Modifier.weight(1f).align(Alignment.CenterVertically), style = MaterialTheme.typography.titleMedium,
                 maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (onBookmark != null) ListingFavorite(saved, bookmarkEnabled, onBookmark)
         }

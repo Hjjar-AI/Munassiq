@@ -1,5 +1,7 @@
 package org.munassiq.app.telegram
 
+import android.content.Intent
+import android.provider.CalendarContract
 import android.text.format.DateFormat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
@@ -291,6 +294,38 @@ class SharedComposeTest {
         app.onNodeWithText(string(R.string.tg_draft_categories_missing)).assertDoesNotExist()
         app.onNodeWithText(string(R.string.tg_reapply)).assertExists()
         app.onNodeWithText(string(R.string.tg_publish)).assertDoesNotExist()
+    }
+
+    @Test
+    fun listingActionsOpenDirectionsShareAndCalendar() {
+        val start = Instant.parse("2026-12-31T12:00:00Z")
+        val pin = MapPin(33.5, 36.3)
+        val listing = Listing(kind = ListingKind.EVENT, title = "Community workshop", start = start,
+            location = "Training room", mapPin = pin)
+        val launched = mutableListOf<Pair<Intent, Intent?>>()
+        var shared = ""
+        render {
+            val context = LocalContext.current
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                ListingDetail(listing, emptyList(), TelegramView(demo = true, busy = false), start.minusSeconds(3600),
+                    unpublished = false, canEdit = false, preferences = remember(context) { TelegramPreferences(context) },
+                    preferenceVersion = 0, onPreference = {}, onBookmark = {}, onEdit = {}, onDuplicate = {}, onRemove = {},
+                    load = { null }, open = {}, launch = { primary, fallback -> launched += primary to fallback },
+                    copy = {}, share = { shared = it })
+            }
+        }
+
+        app.onNodeWithText(string(R.string.tg_directions)).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.share)).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.add_calendar)).performScrollTo().performClick()
+        app.runOnIdle {
+            assertEquals(2, launched.size)
+            assertEquals("geo", launched[0].first.data?.scheme)
+            assertEquals(pin.link, launched[0].second?.data.toString())
+            assertTrue(shared.contains(listing.title) && shared.contains(pin.link))
+            assertEquals(Intent.ACTION_INSERT, launched[1].first.action)
+            assertEquals(start.toEpochMilli(), launched[1].first.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
+        }
     }
 
     @Test

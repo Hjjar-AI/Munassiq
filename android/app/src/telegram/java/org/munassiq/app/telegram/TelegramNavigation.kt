@@ -28,7 +28,7 @@ internal class TelegramNavigator(stack: List<TelegramPage> = listOf(TelegramPage
     var editorDirty by mutableStateOf(false)
 
     val page: TelegramPage get() = stack.last()
-    val inRoot: Boolean get() = page == TelegramPage.CATALOG || page == TelegramPage.YOU
+    val inRoot: Boolean get() = page == TelegramPage.CATALOG
     val canGoBack: Boolean get() = stack.size > 1
 
     fun push(target: TelegramPage) {

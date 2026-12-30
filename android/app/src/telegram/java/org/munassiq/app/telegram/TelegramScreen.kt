@@ -20,6 +20,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +82,13 @@ internal fun TelegramScreen(
     val appearance = remember(preferenceVersion) { preferences.dynamicColor to preferences.hijri }
     val navigator = rememberTelegramNavigator()
     val page = navigator.page
+    val tabs = ListingKind.entries
+    val pager = rememberPagerState(initialPage = navigator.kind.ordinal) { tabs.size }
+    LaunchedEffect(page, pager.settledPage) {
+        if (page == TelegramPage.CATALOG && navigator.kind.ordinal != pager.settledPage) {
+            navigator.show(tabs[pager.settledPage])
+        }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val workspaceKey = workspace.connection?.project.orEmpty()
     val catalogState = key(workspaceKey) { rememberSaveableStateHolder() }
@@ -233,18 +243,21 @@ internal fun TelegramScreen(
                         actions = {
                             if (view.demo && page == TelegramPage.CATALOG)
                                 TextButton(onClick = { navigator.push(TelegramPage.DEMO) }) { Text(stringResource(R.string.tg_demo_badge)) }
-                            if (page == TelegramPage.CATALOG && current == null)
-                                GlyphAction(Glyph.SETTINGS, R.string.settings) { navigator.openSettings() }
+                            if (page == TelegramPage.CATALOG) {
+                                if (current == null) GlyphAction(Glyph.SETTINGS, R.string.settings) { navigator.openSettings() }
+                                else TextButton(onClick = { navigator.push(TelegramPage.YOU) }) {
+                                    AppGlyph(Glyph.USER, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(R.string.you_tab))
+                                }
+                            }
                         })
                 },
                 bottomBar = {
                     if (navigator.inRoot && current != null) NavigationBar {
-                        val you = page == TelegramPage.YOU
-                        for (tab in ListingKind.entries) NavigationBarItem(selected = !you && navigator.kind == tab,
-                            onClick = { navigator.show(tab) }, icon = { AppGlyph(tab.glyph(), Modifier.size(24.dp)) },
+                        for (tab in tabs) NavigationBarItem(selected = pager.currentPage == tab.ordinal,
+                            onClick = { scope.launch { pager.animateScrollToPage(tab.ordinal) } }, icon = { AppGlyph(tab.glyph(), Modifier.size(24.dp)) },
                             label = { Text(stringResource(tab.label())) }, colors = catalogTabColors())
-                        NavigationBarItem(selected = you, onClick = { navigator.jump(TelegramPage.YOU) },
-                            icon = { AppGlyph(Glyph.USER, Modifier.size(24.dp)) }, label = { Text(stringResource(R.string.you_tab)) }, colors = catalogTabColors())
                     }
                 },
                 snackbarHost = { SnackbarHost(snackbar) }
@@ -273,14 +286,22 @@ internal fun TelegramScreen(
                                         TelegramEnrollment(model, view, onCreate = { navigator.push(TelegramPage.CREATE) },
                                             onDemoJoined = onDemoWorkspaceChanged)
                                     }
-                                    else -> catalogState.SaveableStateProvider(navigator.kind.name) {
-                                        TelegramCatalogList(view, navigator.kind, turn, tick, trusted != null, draft, preferences.archiveDelay,
-                                            preferences.archiveVisible, preferenceVersion, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
-                                            onRefresh = { model.refresh() }, onDetails = navigator::openListing, onBookmark = ::toggleBookmark,
-                                            onReview = { navigator.push(TelegramPage.REVIEW) }, onAbandon = {
-                                                ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
-                                            }, onNewListing = if (editor && draftBase != null) ({ navigator.edit(null, draftBase) }) else null,
-                                            canCreateDraft = allowDraft)
+                                    else -> HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = current != null,
+                                        key = { tabs[it].name }) { index ->
+                                        val tab = tabs[index]
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                                            catalogState.SaveableStateProvider(tab.name) {
+                                                TelegramCatalogList(view, tab, turn, tick, trusted != null, draft, preferences.archiveDelay,
+                                                    preferences.archiveVisible, preferenceVersion, onArchive = { preferences.archiveVisible = it; preferenceVersion++ },
+                                                    onRefresh = { model.refresh() }, onDetails = navigator::openListing, onBookmark = ::toggleBookmark,
+                                                    onReview = { navigator.push(TelegramPage.REVIEW) }, onAbandon = {
+                                                        ask(R.string.tg_abandon_question, R.string.tg_abandon, true) { model.execute { session.abandonSetup() } }
+                                                    }, onNewListing = if (editor && draftBase != null) ({
+                                                        navigator.show(tab)
+                                                        navigator.edit(null, draftBase)
+                                                    }) else null, canCreateDraft = allowDraft)
+                                            }
+                                        }
                                     }
                                 }
                                 TelegramPage.YOU -> TelegramPane {
@@ -315,8 +336,10 @@ internal fun TelegramScreen(
                                 TelegramPage.CREATE -> TelegramPane {
                                     TelegramCreate(model, view, importing = workspace.connection != null, onSuccess = navigator::home)
                                 }
-                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(bottom = if (listing.registration.isBlank()) null else ({
+                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(gap = 10.dp, bottom = if (listing.registration.isBlank()) null else ({
                                     Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                        AppGlyph(Glyph.LINK, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.tg_registration_action))
                                     }
                                 })) {
@@ -418,10 +441,12 @@ internal fun turnReason(workspace: Workspace, turn: Turn?, now: Instant, trusted
 
 /** One scrolling page. [bottom] holds the main action, which stays in reach. */
 @Composable
-internal fun TelegramPane(bottom: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun TelegramPane(
+    bottom: (@Composable ColumnScope.() -> Unit)? = null, gap: Dp = CatalogGap, content: @Composable ColumnScope.() -> Unit
+) {
     Column(Modifier.fillMaxSize().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.weight(1f).widthIn(max = CatalogWidth).fillMaxWidth()
-            .verticalScroll(rememberScrollState()).padding(CatalogGutter), verticalArrangement = Arrangement.spacedBy(CatalogGap), content = content)
+            .verticalScroll(rememberScrollState()).padding(CatalogGutter), verticalArrangement = Arrangement.spacedBy(gap), content = content)
         if (bottom != null) BottomActionBar(content = bottom)
     }
 }

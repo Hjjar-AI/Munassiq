@@ -3,6 +3,7 @@ package org.munassiq.app.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,13 +69,16 @@ internal fun catalogTabColors(): NavigationBarItemColors = NavigationBarItemDefa
 
 /** Rounded list/detail card. Pass [onClick] to make the whole card tappable. */
 @Composable
-fun CatalogCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+fun CatalogCard(
+    modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, contentPadding: PaddingValues = PaddingValues(CatalogGutter),
+    contentSpacing: Dp = CatalogGap, content: @Composable () -> Unit
+) {
     val shape = MaterialTheme.shapes.large
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     val elevation = CardDefaults.cardElevation(defaultElevation = if (onClick == null) 0.dp else 1.dp)
     val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-        Column(Modifier.padding(CatalogGutter), verticalArrangement = Arrangement.spacedBy(CatalogGap)) { content() }
+        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(contentSpacing)) { content() }
     }
     if (onClick == null) Card(modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation, border = border, content = body)
     else Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation, border = border, content = body)

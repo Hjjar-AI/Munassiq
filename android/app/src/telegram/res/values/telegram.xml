@@ -121,6 +121,7 @@
     <string name="tg_confirm_updated">أكّد تثبيت أحدث نسخة موقّعة من مُنسِّق على جميع أجهزة الدليل قبل نشر تحديث التنسيق.</string>
     <string name="tg_contact_person">شخص للتواصل</string>
     <string name="tg_contacts">التواصل</string>
+    <string name="tg_contact_and_links">التواصل والروابط</string>
     <string name="tg_contacts_hint">رقم هاتف أو بريد إلكتروني أو رابط HTTPS في كل سطر</string>
     <string name="tg_copied">تم النسخ</string>
     <string name="tg_copy_address">نسخ العنوان</string>

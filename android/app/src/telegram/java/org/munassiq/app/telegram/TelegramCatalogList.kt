@@ -28,6 +28,8 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
 
+internal const val telegramCatalogListTag = "telegram-catalog-list"
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TelegramCatalogList(
@@ -72,7 +74,7 @@ internal fun TelegramCatalogList(
         modifier = Modifier.widthIn(max = CatalogWidth).fillMaxSize().semantics {
             customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
         }) {
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = CatalogGutter), state = rememberLazyListState(),
+        LazyColumn(Modifier.fillMaxSize().testTag(telegramCatalogListTag).padding(horizontal = CatalogGutter), state = rememberLazyListState(),
             contentPadding = PaddingValues(vertical = CatalogGap), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
             if (pending && current == null && workspace.attempt?.commitStarted == false && !view.busy) item {
                 TextButton(onClick = onAbandon) { Text(stringResource(R.string.tg_abandon)) }

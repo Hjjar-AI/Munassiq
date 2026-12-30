@@ -21,8 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import org.munassiq.app.R
-import org.munassiq.app.ui.Glyph
-import org.munassiq.app.ui.QuickAction
 import org.munassiq.app.ui.mapTileTint
 
 @Composable
@@ -79,7 +77,6 @@ internal fun ListingMap(
                 }
             }
         }
-        QuickAction(Glyph.MAP, directions, onClick = onDirections)
     }
 }
 

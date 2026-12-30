@@ -121,6 +121,7 @@
     <string name="tg_confirm_updated">Confirm that every catalog device has the latest signed Munassiq APK before publishing this format update.</string>
     <string name="tg_contact_person">Contact person</string>
     <string name="tg_contacts">Contact</string>
+    <string name="tg_contact_and_links">Contact and links</string>
     <string name="tg_contacts_hint">One phone, email, or HTTPS link per line</string>
     <string name="tg_copied">Copied</string>
     <string name="tg_copy_address">Copy address</string>
