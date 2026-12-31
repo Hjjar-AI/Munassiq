@@ -12,10 +12,12 @@ import org.munassiq.app.ui.*
 /** Every unpublished change beside the published version. [reason] says why publishing is not possible yet. */
 @Composable
 internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: Boolean, idle: Boolean,
-                                 onPublish: (String) -> Unit, onResolve: (Boolean) -> Unit, reason: String? = null,
-                                 onRemoveMissingCategories: () -> Unit = {}) {
+                                 onPublish: (String) -> Unit, onDiscard: () -> Unit, onReapply: (Map<String, Boolean>) -> Unit = {},
+                                 reason: String? = null, onRemoveMissingCategories: () -> Unit = {}) {
     val stale = draft.base != snapshot.id
     val published = snapshot.listings.associateBy(Listing::id)
+    val conflicts = remember(draft, snapshot) { draft.conflicts(snapshot) }
+    var choices by remember(draft, snapshot.id) { mutableStateOf(emptyMap<String, Boolean>()) }
     val removed = draft.changes.count { it.value == null }
     val added = draft.changes.count { it.value != null && it.key !in published }
     val changed = draft.changes.size - removed - added
@@ -45,6 +47,14 @@ internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: B
                     Text(after[field] ?: stringResource(R.string.tg_current_value_missing),
                         color = MaterialTheme.colorScheme.primary)
                 }
+                if (id in conflicts) {
+                    SectionHeader(stringResource(R.string.tg_draft_listing_conflict))
+                    val selected = choices[id]?.toString().orEmpty()
+                    ChoiceChips(listOf(
+                        "false" to stringResource(R.string.tg_keep_published_listing),
+                        "true" to stringResource(R.string.tg_keep_draft_listing)
+                    ), selected) { choices = choices + (id to it.toBoolean()) }
+                }
                 if (same.isNotEmpty()) TextButton(onClick = { showUnchanged = !showUnchanged }) {
                     Text(stringResource(if (showUnchanged) R.string.tg_read_less else R.string.tg_unchanged_fields))
                 }
@@ -58,7 +68,11 @@ internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: B
     if (missingCategories) {
         InlineBanner(stringResource(R.string.tg_draft_categories_missing), Tone.Warning)
         OutlinedButton(enabled = idle, onClick = onRemoveMissingCategories) { Text(stringResource(R.string.tg_remove_missing_categories)) }
-    } else if (stale) OutlinedButton(enabled = idle, onClick = { onResolve(true) }) { Text(stringResource(R.string.tg_reapply)) }
+    } else if (stale) {
+        OutlinedButton(enabled = idle && choices.keys == conflicts, onClick = { onReapply(choices) }) {
+            Text(stringResource(R.string.tg_reapply))
+        }
+    }
     else {
         val formatChange = snapshot.schema < catalogSchema && draft.changes.values.any { it?.hasExtendedFields == true }
         val mapChange = snapshot.schema == 1 && draft.changes.values.any { it?.mapPin != null }
@@ -67,7 +81,7 @@ internal fun TelegramDraftReview(draft: Draft, snapshot: Snapshot, canPublish: B
         ProgressButton(stringResource(R.string.tg_publish), { onPublish(message) }, enabled = canPublish, busy = !idle)
         if (!canPublish) DisabledReason(reason)
     }
-    TextButton(enabled = idle, onClick = { onResolve(false) }) { Text(stringResource(R.string.tg_discard)) }
+    TextButton(enabled = idle, onClick = onDiscard) { Text(stringResource(R.string.tg_discard)) }
 }
 
 /** The fields people can read, by the name of each one. */

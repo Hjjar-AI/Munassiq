@@ -4,7 +4,26 @@ This note covers **Telegram Live and its offline demo**. Telegram Live uses Tele
 
 **Current direction:** Keep automatic in-app updates with the current invites for a trusted Telegram pilot. There is no fixed reader cap. The trust requirement comes from the invite: it gives a reader the shared credentials used to publish changes. Removing a reader in the app does not revoke credentials they already received. Wider readership can be revisited later.
 
-**Verification:** Reviewed the source on `Final` at `39c207f`. All five local checks passed, including 17 script tests. Physical phones and live Telegram were outside this verification. GitHub was unreachable, so hosted releases, tags, workflow history, and signing readiness remain unverified.
+## Status on 2026-12-31
+
+| Review IDs | Status |
+| --- | --- |
+| P1 | The trusted-pilot invite decision still applies. |
+| P2–P6 | Implemented in source. Live acceptance covers in-place refresh with edits preserved, idle and reboot reminders, refresh before delivery, and foreground seen tracking. The privacy and contact notices are in both languages. |
+| P7–P9 | Pilot release gates remain open in the project records. Smoke-test with a disposable Telegram group, confirm the signer, and verify the signed candidate and in-place update on phones. |
+| C4, C7, F3, F4 | Saved-event move and removal notices, removed-category handling in draft review, city filtering, and Open now filtering are implemented. |
+| C5, C6, C16 | Implemented in source. Stale drafts ask for one decision per conflicting listing, date filters use overlap in Damascus time, and overnight hours save as two supported windows. |
+| C11 | Live verifies the replacement invite and destination before switching. A verified continuation carries over matching saved listings and their reminders. |
+| C12, C13, F11 | The catalog now shows updates observed during the session. Import warns about similar names and accepts Excel and Markdown. Per-listing change history, warnings on manual creation, and direct CSV import remain separate choices. |
+
+The December 31 checks at `0b52874` cover repository checks, Android JVM tests,
+and a debug preview. Use [the current handoff](docs/handoff.md) and
+[the pilot checklist](docs/telegram.md#pilot-acceptance) for release evidence
+and next steps.
+
+The tables below preserve the original review at `39c207f`. They record findings
+and options from that review. Rows outside the status table remain review
+follow-ups rather than confirmed pilot gates.
 
 ## Pilot fixes and release gates
 

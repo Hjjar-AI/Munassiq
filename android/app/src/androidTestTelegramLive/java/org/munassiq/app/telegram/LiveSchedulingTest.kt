@@ -21,6 +21,25 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class LiveSchedulingTest {
     @Test
+    fun replacementRemindersUseTheNewStartAndAreImportedOnlyOnce() = withScheduler { fixture ->
+        val source = "old-catalog"
+        val id = fixture.listing.id
+        val moved = fixture.listing.copy(start = fixture.now.plus(3, ChronoUnit.DAYS))
+        val replacement = fixture.workspace.copy(
+            published = fixture.snapshot.copy(listings = listOf(moved)), reminderSourceProject = source)
+        fixture.preferences.reminder(source, id, 30)
+        fixture.sync(replacement)
+        assertEquals(30, fixture.preferences.reminders(fixture.project)[id])
+        val start = requireNotNull(moved.start)
+        assertEquals("${fixture.project}:$id:${start.minusSeconds(1800)}:$start", fixture.schedule())
+
+        fixture.preferences.reminder(fixture.project, id, null)
+        fixture.sync(replacement)
+        assertNull(fixture.preferences.reminders(fixture.project)[id])
+        assertNull(fixture.alarm())
+    }
+
+    @Test
     fun unchangedReminderIsReusedAndReschedulingOrRemovingFavoriteUpdatesAlarm() = withScheduler { fixture ->
         val listing = fixture.listing
         fixture.preferences.setFavoriteReminder(fixture.project, 30)

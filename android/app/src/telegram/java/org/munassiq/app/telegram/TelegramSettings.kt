@@ -22,6 +22,7 @@ internal enum class AccessSection(val title: Int, val glyph: Glyph) {
     NOTIFICATIONS(R.string.tg_settings_notifications, Glyph.BELL),
     ADMIN(R.string.tg_admin_tools, Glyph.CLOCK),
     BACKUP(R.string.tg_invites_backup, Glyph.LOCK),
+    SWITCH(R.string.tg_switch_catalog, Glyph.LINK),
     SUPPORT(R.string.tg_settings_support, Glyph.INFO)
 }
 
@@ -41,7 +42,7 @@ internal class SettingsScope(
 @Composable
 internal fun TelegramSettings(
     scope: SettingsScope, section: AccessSection?, onSection: (AccessSection) -> Unit, theme: String, onLanguage: (String) -> Unit,
-    onTheme: (String) -> Unit, onRota: () -> Unit, onMove: () -> Unit, onReset: () -> Unit, onImport: () -> Unit
+    onTheme: (String) -> Unit, onRota: () -> Unit, onMove: () -> Unit, onReset: () -> Unit, onImport: () -> Unit, onSwitched: () -> Unit
 ) {
     val current = scope.current
     when (section) {
@@ -50,6 +51,7 @@ internal fun TelegramSettings(
         AccessSection.NOTIFICATIONS -> if (current != null) NotificationSettings(scope, current)
         AccessSection.ADMIN -> if (current != null && scope.editor) AdminSettings(scope, current, onRota, onMove, onImport)
         AccessSection.BACKUP -> if (current != null && scope.owner) BackupSettings(scope, current, onRota)
+        AccessSection.SWITCH -> SwitchCatalogSettings(scope, onSwitched)
         AccessSection.SUPPORT -> SupportSettings(scope, onReset)
     }
 }
@@ -72,6 +74,7 @@ private fun SettingsIndex(scope: SettingsScope, onSection: (AccessSection) -> Un
                 AccessSection.NOTIFICATIONS -> current != null
                 AccessSection.ADMIN -> scope.editor && current != null
                 AccessSection.BACKUP -> scope.owner && current != null
+                AccessSection.SWITCH -> !scope.view.demo && current != null
                 else -> true
             }
         }.forEachIndexed { index, item ->

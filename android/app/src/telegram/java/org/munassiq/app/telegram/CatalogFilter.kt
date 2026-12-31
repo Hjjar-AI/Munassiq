@@ -34,13 +34,17 @@ internal fun currentListings(snapshot: Snapshot?, draft: Draft?, kind: ListingKi
 internal fun matchingListings(listings: List<Listing>, filter: CatalogFilter, bookmarks: Set<String>, now: Instant, archive: Boolean): List<Listing> {
     val key = catalogSearchKey(filter.query)
     val today = now.atZone(catalogZone).toLocalDate()
+    val firstDay = if (filter.period == "today") today else catalogWeekStart(today)
+    val periodStart = firstDay.atStartOfDay().toInstant(catalogZone)
+    val periodEnd = firstDay.plusDays(if (filter.period == "today") 1 else 7).atStartOfDay().toInstant(catalogZone)
     return listings.filter { entry ->
-        val date = entry.start?.atZone(catalogZone)?.toLocalDate()
+        val start = entry.start
         (!filter.hasMap || entry.mapPin != null) && (!filter.savedOnly || entry.id in bookmarks) &&
             (filter.category.isBlank() || filter.category in entry.categoryIds) &&
             (filter.cityKey.isEmpty() || " ${locationWords(entry.location)} ".contains(" ${filter.cityKey} ")) &&
             (!filter.openNow || entry.kind == ListingKind.SERVICE && entry.hours?.isOpen(now) == true) &&
-            (filter.period == "all" || date != null && if (filter.period == "today") date == today else sameCatalogWeek(date, today)) &&
+            (filter.period == "all" || start != null && start < periodEnd &&
+                (entry.end?.let { it > periodStart } ?: (start >= periodStart))) &&
             (key.isEmpty() || listOf(entry.title, entry.description, entry.location, entry.speaker, entry.topic).any { catalogSearchKey(it).contains(key) })
     }.sortedWith(when {
         listings.firstOrNull()?.kind == ListingKind.SERVICE -> byTitle

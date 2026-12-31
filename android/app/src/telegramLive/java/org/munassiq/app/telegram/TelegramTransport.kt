@@ -164,6 +164,28 @@ internal class TelegramTransport(
         return Document(snapshot.id, message.getJSONObject("document").getString("file_id"))
     }
 
+    override fun linkReplacement(source: Connection, destination: Connection): Connection =
+        destination.copy(replacementProof = encodeSecret(SealedCatalog.encrypt(
+            SealedCatalog.snapshotKey(source), replacementContext(source, destination), byteArrayOf(1))))
+
+    override fun verifiesReplacement(source: Connection, destination: Connection): Boolean {
+        val proof = destination.replacementProof ?: return false
+        if (source.project == destination.project || source.group == destination.group || proof.length > 64) return false
+        return try {
+            val bytes = decodeSecret(proof)
+            bytes.size == 29 && SealedCatalog.decrypt(SealedCatalog.snapshotKey(source),
+                replacementContext(source, destination), bytes).contentEquals(byteArrayOf(1))
+        } catch (_: java.security.GeneralSecurityException) {
+            false
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
+    private fun replacementContext(source: Connection, destination: Connection): String =
+        listOf("munassiq-replacement-1", source.project, source.group, destination.project, destination.group, destination.key)
+            .joinToString(":")
+
     override suspend fun commit(connection: Connection, base: Pointer?, document: Document) =
         writeIndex(connection, base, base?.current, document)
 

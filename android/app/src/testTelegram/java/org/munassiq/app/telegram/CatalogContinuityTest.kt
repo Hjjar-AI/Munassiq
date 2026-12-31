@@ -37,6 +37,34 @@ class CatalogContinuityTest {
     }
 
     @Test
+    fun aVerifiedReplacementCarriesMatchingBookmarksAndTheirReminderSource() = runBlocking {
+        val store = MemoryStore()
+        val transport = MemoryTransport()
+        val sourceSession = CatalogSession(store, transport) { now }
+        sourceSession.bootstrap(source)
+        val saved = Listing("visit", ListingKind.EVENT, title = "Clinic visit", start = now.plusSeconds(3600))
+        val removed = saved.copy(id = "removed")
+        sourceSession.edit(saved.id, saved)
+        sourceSession.edit(removed.id, removed)
+        sourceSession.publishDraft()
+        sourceSession.bookmark(saved.id)
+        sourceSession.bookmark(removed.id)
+        val original = requireNotNull(sourceSession.state.published)
+
+        val linked = destination.copy(replacementProof = source.project)
+        val revised = saved.copy(start = now.plusSeconds(7200))
+        val replacement = original.copy(project = linked.project, id = "replacement", parent = null, sequence = 1,
+            listings = listOf(revised))
+        transport.commit(linked, null, transport.upload(linked, replacement))
+        val readerStore = MemoryStore().also { it.write(sourceSession.state.copy(connection = source.copy(actor = null))) }
+        val reader = CatalogSession(readerStore, transport) { now }
+        reader.switchCatalog(linked.copy(actor = null))
+        assertEquals(setOf(saved.id), reader.state.bookmarks)
+        assertEquals(source.project, reader.state.reminderSourceProject)
+        assertEquals(revised, reader.state.published?.listings?.single())
+    }
+
+    @Test
     fun repairsDeletedIndexAndKeepsPreviousVerifiedSnapshotReachable() = runBlocking {
         val store = MemoryStore()
         val transport = MemoryTransport()
@@ -74,6 +102,9 @@ class CatalogContinuityTest {
         private val files = mutableMapOf<String, Snapshot>()
         private val pins = mutableMapOf<String, Pointer>()
         var interrupt = false
+        override fun verifiesReplacement(source: Connection, destination: Connection): Boolean =
+            destination.replacementProof == source.project
+
         override suspend fun pointer(connection: Connection) = pins[connection.project]
         override suspend fun download(connection: Connection, document: Document) = files.getValue(document.file)
         override suspend fun upload(connection: Connection, snapshot: Snapshot): Document {

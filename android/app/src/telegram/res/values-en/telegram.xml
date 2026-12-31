@@ -3,7 +3,7 @@
     <string name="tg_category_filter_removed">This category was removed. The category filter has been cleared.</string>
     <string name="tg_edit_restore_unavailable">This edit could not be restored. Go back and reopen the listing if it is still available.</string>
     <string name="tg_rota_restore_unavailable">The rota draft could not be restored. The super admin can reopen the current rota.</string>
-    <string name="tg_reapply_question">Keep these draft changes? Publishing them will replace the shared versions of the affected listings.</string>
+
     <string name="tg_demo_controls">Demo controls</string>
     <string name="tg_publish_question">Publish the reviewed changes to the shared catalog?</string>
     <string name="tg_remove_question">Remove this item from the draft catalog?</string>
@@ -368,4 +368,17 @@
     <item quantity="one">%1$d update</item>
     <item quantity="other">%1$d updates</item>
   </plurals>
+  <string name="tg_overnight_hours_hint">An earlier closing time means the service closes the next day.</string>
+  <string name="tg_invalid_service_hours">Check the time zone and hours, including overlaps after midnight.</string>
+  <string name="tg_draft_listing_conflict">Choose which version of this listing to keep</string>
+  <string name="tg_keep_published_listing">Keep published version</string>
+  <string name="tg_keep_draft_listing">Keep my draft</string>
+  <string name="tg_switch_catalog">Switch catalog</string>
+  <string name="tg_replacement_invite_selected">A replacement invite is ready to open.</string>
+  <string name="tg_switch_catalog_note">Munassiq verifies the new catalog before switching. If it is a verified replacement, saved listings and their reminders carry over when the listings still exist.</string>
+  <string name="tg_select_replacement_invite">Choose replacement invite</string>
+  <string name="tg_verify_and_switch">Verify and switch</string>
+  <string name="tg_switch_backup_first">Verify the super-admin backup before switching catalogs.</string>
+  <string name="tg_switch_finish_drafts">Finish or discard pending drafts before switching catalogs.</string>
+  <string name="tg_catalog_switched">Switched to the new catalog</string>
 </resources>

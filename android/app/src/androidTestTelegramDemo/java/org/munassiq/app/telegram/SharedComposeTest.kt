@@ -178,7 +178,7 @@ class SharedComposeTest {
         val draft = Draft(snapshot.id, mapOf(published.id to published.copy(description = "Revised description")))
         render {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true, onPublish = {}, onResolve = {})
+                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true, onPublish = {}, onDiscard = {})
             }
         }
         app.onNodeWithText("Original description").assertExists()
@@ -200,17 +200,19 @@ class SharedComposeTest {
         render {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 TelegramDraftReview(draft, snapshot, canPublish = true, idle = true,
-                    onPublish = { publicationPrompt = it }, onResolve = { reapply ->
-                        if (reapply) {
-                            resolutions++
-                            draft = draft.copy(base = snapshot.id)
-                        }
+                    onPublish = { publicationPrompt = it }, onDiscard = {}, onReapply = { choices ->
+                        assertEquals(mapOf(newListing.id to true), choices)
+                        resolutions++
+                        draft = draft.copy(base = snapshot.id)
                     })
             }
         }
         app.onNodeWithText(string(R.string.tg_conflict)).assertExists()
         app.onNodeWithText(string(R.string.tg_publish)).assertDoesNotExist()
-        app.onNodeWithText(string(R.string.tg_reapply)).performScrollTo().performClick()
+        val reapply = app.onNodeWithText(string(R.string.tg_reapply))
+        reapply.performScrollTo().assertIsNotEnabled()
+        app.onNodeWithText(string(R.string.tg_keep_draft_listing)).performScrollTo().performClick()
+        reapply.performScrollTo().performClick()
         app.onNodeWithText(string(R.string.tg_conflict)).assertDoesNotExist()
         app.runOnIdle {
             assertEquals(1, resolutions)
@@ -320,7 +322,7 @@ class SharedComposeTest {
         var draft by mutableStateOf(Draft("previous", mapOf(listing.id to listing)))
         render {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true, onPublish = {}, onResolve = {},
+                TelegramDraftReview(draft, snapshot, canPublish = true, idle = true, onPublish = {}, onDiscard = {},
                     onRemoveMissingCategories = {
                         draft = draft.copy(changes = mapOf(listing.id to listing.copy(categoryIds = emptySet())))
                     })

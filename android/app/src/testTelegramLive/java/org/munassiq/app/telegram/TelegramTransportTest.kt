@@ -14,6 +14,19 @@ class TelegramTransportTest {
         encodeSecret(ByteArray(32)), ownerId)
 
     @Test
+    fun replacementProofRecognizesTheSameMoveAfterInviteSerialization() {
+        val transport = TelegramTransport({ _, _, _, _ -> error("The invite proof is verified locally") }, { 1L })
+        val target = link.copy(project = "replacement", group = -2, key = encodeSecret(ByteArray(32) { 1 }))
+        val proof = transport.linkReplacement(link, target).copy(actor = null)
+        val decoded = connection(JSONObject(proof.encode().toString()))
+        assertTrue(transport.verifiesReplacement(link, decoded))
+        assertFalse(transport.verifiesReplacement(link, target))
+        assertFalse(transport.verifiesReplacement(link, decoded.copy(project = "unrelated")))
+        assertFalse(transport.verifiesReplacement(link, decoded.copy(group = -3)))
+        assertFalse(transport.verifiesReplacement(link.copy(project = "unrelated"), decoded))
+    }
+
+    @Test
     fun checksSupergroupAndPinRightsBeforeSetup() {
         var type = "supergroup"
         var pinRight = true

@@ -107,7 +107,7 @@ internal fun TelegramScreen(
     }
 
     SecureTelegramScreen(view.ready && !view.demo && (
-        page == TelegramPage.CREATE || page == TelegramPage.SETTINGS && owner ||
+        page == TelegramPage.CREATE || page == TelegramPage.SETTINGS && (owner || navigator.section == AccessSection.SWITCH) ||
             page == TelegramPage.CATALOG && workspace.connection == null))
     var prompt by remember { mutableStateOf<TelegramPrompt?>(null) }
     var privacy by rememberSaveable { mutableStateOf(!preferences.privacySeen) }
@@ -179,6 +179,10 @@ internal fun TelegramScreen(
         if (page == TelegramPage.SETTINGS) {
             model.clearExportPassword()
             model.verificationPassword = ""
+            if (navigator.section == AccessSection.SWITCH) {
+                model.inviteUri = null
+                model.invitePassword = ""
+            }
             if (navigator.section != null) {
                 navigator.section = null
                 return
@@ -241,12 +245,20 @@ internal fun TelegramScreen(
         }
     }
     LaunchedEffect(model.inviteUri, workspace.connection?.project) {
-        if (model.inviteUri != null && workspace.connection != null) {
-            val result = snackbar.showSnackbar(context.getString(R.string.tg_already_connected), context.getString(R.string.settings))
-            model.inviteUri = null
-            if (result == SnackbarResult.ActionPerformed) {
-                navigator.section = null
-                navigator.jump(TelegramPage.SETTINGS)
+        if (model.inviteUri != null && workspace.connection != null && navigator.section != AccessSection.SWITCH) {
+            if (view.demo) {
+                model.inviteUri = null
+                snackbar.showSnackbar(context.getString(R.string.tg_already_connected))
+            } else {
+                val result = snackbar.showSnackbar(context.getString(R.string.tg_replacement_invite_selected),
+                    context.getString(R.string.tg_switch_catalog))
+                if (result == SnackbarResult.ActionPerformed && navigator.page !in listOf(TelegramPage.EDIT, TelegramPage.ROTA)) {
+                    navigator.section = AccessSection.SWITCH
+                    navigator.jump(TelegramPage.SETTINGS)
+                } else {
+                    model.inviteUri = null
+                    model.invitePassword = ""
+                }
             }
         }
     }
@@ -353,7 +365,11 @@ internal fun TelegramScreen(
                                                 navigator.push(TelegramPage.ROTA)
                                             }
                                         }, onMove = { navigator.push(TelegramPage.CREATE) }, onReset = { model.resetLocalData(); navigator.home() },
-                                        onImport = { navigator.push(TelegramPage.IMPORT) })
+                                        onImport = { navigator.push(TelegramPage.IMPORT) }, onSwitched = {
+                                            navigator.section = null
+                                            navigator.home()
+                                            feedback(R.string.tg_catalog_switched)
+                                        })
                                 }
                                 TelegramPage.CREATE -> TelegramPane {
                                     TelegramCreate(model, view, importing = workspace.connection != null, onSuccess = navigator::home)
@@ -404,12 +420,15 @@ internal fun TelegramScreen(
                                         prompt = TelegramPrompt(message, context.getString(R.string.tg_publish)) {
                                             model.execute(after = { navigator.home(); feedback(R.string.tg_published_success) }) { session.publishDraft() }
                                         }
-                                    }, onResolve = { reapply ->
-                                        if (reapply) ask(R.string.tg_reapply_question, R.string.tg_reapply) {
-                                            model.execute { session.reviewDraft(true, expected = current.id) }
-                                        } else ask(R.string.tg_discard_question, R.string.tg_discard, true) {
+                                    }, onDiscard = {
+                                        ask(R.string.tg_discard_question, R.string.tg_discard, true) {
                                             model.execute(after = navigator::home) { session.reviewDraft(false) }
                                         }
+                                    }, onReapply = { choices ->
+                                        model.execute(after = {
+                                            if (navigator.page == TelegramPage.REVIEW && model.state.value.workspace.drafts[actor] == null)
+                                                navigator.home()
+                                        }) { session.reviewDraft(true, expected = current.id, choices = choices) }
                                     }, reason = publishReason, onRemoveMissingCategories = {
                                         model.execute { session.removeMissingDraftCategories(current.id) }
                                     })

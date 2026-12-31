@@ -45,6 +45,10 @@ internal fun syncTelegramNotifications(
     val snapshot = workspace.published ?: return
     val project = workspace.connection?.project ?: return
     val settings = TelegramPreferences(context)
+    workspace.reminderSourceProject?.let { source ->
+        val events = snapshot.listings.filter { it.kind == ListingKind.EVENT && it.id in workspace.bookmarks }
+        settings.importReplacementReminders(source, project, events.map(Listing::id).toSet())
+    }
     val persisted = workerState(context)
     val work = WorkManager.getInstance(context)
     val previousProject = persisted.getString("project", null)

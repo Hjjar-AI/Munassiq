@@ -42,6 +42,32 @@ class CatalogFilterTest {
     }
 
     @Test
+    fun dateFiltersIncludeEventsAlreadyInProgressAtTheStartOfThePeriod() {
+        val midnight = Instant.parse("2026-12-18T21:00:00Z")
+        val crossing = soon.copy(start = midnight.minusSeconds(1800), end = midnight.plusSeconds(1800))
+        val endingAtMidnight = soon.copy(id = "ends", start = midnight.minusSeconds(1800), end = midnight)
+        val midnightStart = soon.copy(id = "starts", start = midnight, end = null)
+        for (period in listOf("today", "week")) {
+            assertEquals(listOf(crossing, midnightStart), matchingListings(
+                listOf(endingAtMidnight, midnightStart, crossing), CatalogFilter(period = period), emptySet(), midnight, false))
+        }
+    }
+
+    @Test
+    fun overnightHoursSplitAcrossTheWeekAndRejectOverlapOnTheNextDay() {
+        val ranges = mapOf(DayOfWeek.SUNDAY to listOf(DayHours(1200, 120)))
+        val hours = ServiceHours("Asia/Damascus", splitWeeklyHours(ranges))
+        hours.validate()
+        assertEquals(listOf(HoursWindow(1200, 1440)), hours.weekly[DayOfWeek.SUNDAY])
+        assertEquals(listOf(HoursWindow(0, 120)), hours.weekly[DayOfWeek.MONDAY])
+        assertTrue(hours.isOpen(Instant.parse("2026-12-20T22:00:00Z")))
+        assertFalse(hours.isOpen(Instant.parse("2026-12-20T23:00:00Z")))
+
+        val overlapping = splitWeeklyHours(ranges + (DayOfWeek.MONDAY to listOf(DayHours(60, 180))))
+        assertTrue(runCatching { ServiceHours("Asia/Damascus", overlapping).validate() }.isFailure)
+    }
+
+    @Test
     fun cityMatchesLocationWordsWithArabicNormalization() {
         val listings = listOf(
             soon.copy(location = "المركز، اللَّاذِقِيَّة"),

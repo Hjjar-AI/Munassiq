@@ -101,3 +101,38 @@ internal fun TelegramEnrollment(
     RowDivider()
     OutlinedButton(enabled = !view.busy, onClick = onCreate) { Text(stringResource(R.string.tg_create)) }
 }
+
+/** A successful verification replaces the active workspace. Failed checks leave it connected. */
+@Composable
+internal fun SwitchCatalogSettings(scope: SettingsScope, onSwitched: () -> Unit) {
+    val model = scope.model
+    val workspace = scope.workspace
+    val reason = when {
+        workspace.attempt != null || workspace.move != null -> R.string.tg_uncertain
+        scope.needsBackup -> R.string.tg_switch_backup_first
+        workspace.drafts.isNotEmpty() || workspace.importedRota != null -> R.string.tg_switch_finish_drafts
+        else -> null
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            model.inviteUri = uri
+            model.invitePassword = ""
+        }
+    }
+    Text(stringResource(R.string.tg_switch_catalog_note))
+    if (reason != null) DisabledReason(stringResource(reason))
+    Button(enabled = scope.idle && reason == null, onClick = { picker.launch(inviteTypes) }) {
+        Text(stringResource(R.string.tg_select_replacement_invite))
+    }
+    model.inviteUri?.let { uri ->
+        SecretField(stringResource(R.string.tg_invite_password), model.invitePassword, { model.invitePassword = it })
+        Button(enabled = scope.idle && reason == null && model.invitePassword.length in 12..256, onClick = {
+            val password = model.invitePassword
+            model.invitePassword = ""
+            model.openInvite(uri, password, switching = true, after = onSwitched)
+        }) { Text(stringResource(R.string.tg_verify_and_switch)) }
+        TextButton(enabled = scope.idle, onClick = { model.inviteUri = null; model.invitePassword = "" }) {
+            Text(stringResource(R.string.cancel))
+        }
+    }
+}

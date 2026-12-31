@@ -127,6 +127,12 @@ private class LiveMode(private val context: Context) : TelegramMode {
         if (secret == null) session.join(selected) else session.restoreOwner(selected, secret)
     }
 
+    override suspend fun switchInvite(bytes: ByteArray, password: String) {
+        val (selected, secret) = openInviteFile(bytes, password)
+        requireCatalog(secret == null, Problem.FILE)
+        session.switchCatalog(selected)
+    }
+
     override suspend fun verifyOwnerBackup(bytes: ByteArray, password: String) {
         val (selected, secret) = openInviteFile(bytes, password)
         session.verifyOwnerBackup(selected, secret ?: throw CatalogFailure(Problem.FILE))

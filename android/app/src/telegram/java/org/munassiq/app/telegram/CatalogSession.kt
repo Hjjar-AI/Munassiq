@@ -109,9 +109,34 @@ internal class CatalogSession(
 
     suspend fun join(next: Connection): Unit = lock.withLock {
         requireCatalog(state.connection == null, Problem.ACCESS)
+        connect(next, readInvite(next))
+    }
+
+    suspend fun switchCatalog(next: Connection): Unit = lock.withLock {
+        val current = connection()
+        requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
+        requireCatalog(state.drafts.isEmpty() && state.importedRota == null &&
+            (current.actor != ownerId || state.ownerRecovery?.verified == true), Problem.ACCESS)
+        requireCatalog(next.project != current.project, Problem.INPUT)
+        // The old workspace stays intact until the destination and role pass verification and the store commits.
+        save(replacementWorkspace(next, readInvite(next)))
+    }
+
+    private fun replacementWorkspace(next: Connection, remote: Published): Workspace {
+        val source = state.connection
+        val bookmarks = if (source != null && transport.verifiesReplacement(source, next)) {
+            val previousKinds = state.published?.listings.orEmpty().associate { it.id to it.kind }
+            remote.snapshot.listings.filter { it.id in state.bookmarks && previousKinds[it.id] == it.kind }.map(Listing::id).toSet()
+        } else emptySet()
+        return Workspace(connection = next, published = remote.snapshot, refreshed = now(),
+            publishedFile = remote.pointer.current.file, verifiedPointer = remote.pointer, bookmarks = bookmarks,
+            reminderSourceProject = source?.project?.takeIf { bookmarks.isNotEmpty() })
+    }
+
+    private suspend fun readInvite(next: Connection): Published {
         val remote = read(next) ?: throw CatalogFailure(Problem.EMPTY)
         requireCatalog(next.actor == null || next.actor != ownerId && remote.snapshot.editors.any { it.id == next.actor }, Problem.ACCESS)
-        connect(next, remote)
+        return remote
     }
 
     suspend fun restoreOwner(next: Connection, secret: String): Unit = lock.withLock {
@@ -156,7 +181,13 @@ internal class CatalogSession(
         candidate.validate()
         contents.rota.validate(contents.editors)
         requireCatalog(candidate.encode().toString().encodeToByteArray().size <= snapshotLimit, Problem.FILE)
-        val move = CatalogMove(destination, candidate, contents.rota)
+        val source = state.connection
+        val published = state.published
+        val linked = if (source != null && published != null &&
+            contents == CatalogContents(published.listings, published.editors, published.rota, published.categories)) {
+            transport.linkReplacement(source, destination)
+        } else destination
+        val move = CatalogMove(linked, candidate, contents.rota)
         save(state.copy(move = move))
         completeMove(move)
     }
@@ -171,8 +202,7 @@ internal class CatalogSession(
         }
         val actual = existing ?: read(destination) ?: throw CatalogFailure(Problem.UNCERTAIN)
         requireCatalog(actual.snapshot.id == move.candidate.id, Problem.CONFLICT)
-        save(Workspace(connection = destination, published = actual.snapshot, refreshed = now(),
-            publishedFile = actual.pointer.current.file, verifiedPointer = actual.pointer, importedRota = move.proposedRota))
+        save(replacementWorkspace(destination, actual).copy(importedRota = move.proposedRota))
     }
 
     fun exportableCatalog(): Snapshot {
@@ -215,20 +245,34 @@ internal class CatalogSession(
         val base = expectedBase ?: remote.id
         val draft = state.drafts[actor] ?: Draft(base, emptyMap())
         requireCatalog(draft.base == base, Problem.CONFLICT)
-        val changes = if (remote.listings.firstOrNull { it.id == id } == listing) draft.changes - id
-            else draft.changes + (id to listing)
-        save(state.copy(drafts = if (changes.isEmpty()) state.drafts - actor else state.drafts + (actor to draft.copy(changes = changes))))
+        val published = remote.listings.firstOrNull { it.id == id }
+        val changes = if (published == listing) draft.changes - id else draft.changes + (id to listing)
+        val originals = if (id in changes && id !in draft.originals && base == remote.id) draft.originals + (id to published)
+            else draft.originals.filterKeys { it in changes }
+        saveDraft(actor, draft.copy(changes = changes, originals = originals))
     }
 
-    suspend fun reviewDraft(reapply: Boolean, expected: String? = null): Unit = lock.withLock {
+    private fun saveDraft(actor: String, draft: Draft) {
+        val drafts = if (draft.changes.isEmpty()) state.drafts - actor else state.drafts + (actor to draft)
+        save(state.copy(drafts = drafts))
+    }
+
+    /** True retains the draft version of a conflicting listing. False retains the published version. */
+    suspend fun reviewDraft(reapply: Boolean, expected: String? = null, choices: Map<String, Boolean> = emptyMap()): Unit = lock.withLock {
         val remote = if (reapply) refreshFromRemote().snapshot else state.published ?: throw CatalogFailure(Problem.EMPTY)
         val actor = draftKey()
         requireCatalog(!reapply || actor == ownerId || remote.editors.any { it.id == actor }, Problem.ACCESS)
         requireCatalog(state.attempt == null && state.move == null, Problem.UNCERTAIN)
         requireCatalog(!reapply || expected == null || remote.id == expected, Problem.CONFLICT)
         val draft = state.drafts[actor] ?: return@withLock
-        val drafts = if (reapply) state.drafts + (actor to draft.copy(base = remote.id)) else state.drafts - actor
-        save(state.copy(drafts = drafts))
+        if (!reapply) {
+            save(state.copy(drafts = state.drafts - actor))
+            return@withLock
+        }
+        requireCatalog((choices.isEmpty() || expected == remote.id) && choices.keys == draft.conflicts(remote), Problem.CONFLICT)
+        val published = remote.listings.associateBy(Listing::id)
+        val changes = draft.changes.filter { (id, value) -> choices[id] != false && published[id] != value }
+        saveDraft(actor, Draft(remote.id, changes, changes.keys.associateWith { published[it] }))
     }
 
     suspend fun addImportedListings(project: String, listings: List<Listing>): Unit = lock.withLock {
@@ -242,7 +286,11 @@ internal class CatalogSession(
         val changes = draft.changes + listings.associateBy(Listing::id)
         val projected = snapshot.listings.count { !changes.containsKey(it.id) } + changes.values.count { it != null }
         requireCatalog(projected <= 2000, Problem.INPUT)
-        save(state.copy(drafts = state.drafts + (actor to draft.copy(changes = changes))))
+        val originals = if (draft.base == snapshot.id) {
+            val published = snapshot.listings.associateBy(Listing::id)
+            draft.originals + listings.associate { it.id to published[it.id] }
+        } else draft.originals
+        saveDraft(actor, draft.copy(changes = changes, originals = originals))
     }
 
     suspend fun removeMissingDraftCategories(expected: String): Unit = lock.withLock {

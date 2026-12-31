@@ -51,6 +51,16 @@ internal class TelegramPreferences(context: Context) {
         values.edit().putStringSet("reminders:$project", intents.map { (key, value) -> "$key:$value" }.toSet()).apply()
     }
 
+    /** Seed the destination once. Later edits to its reminders take precedence, even after restart. */
+    fun importReplacementReminders(source: String, destination: String, eventIds: Set<String>) {
+        val marker = "reminders-imported:$destination"
+        if (source == destination || values.contains(marker)) return
+        val imported = reminders(source).filterKeys { it in eventIds }
+        val combined = imported + reminders(destination)
+        values.edit().putStringSet("reminders:$destination", combined.map { (id, offset) -> "$id:$offset" }.toSet())
+            .putBoolean(marker, true).apply()
+    }
+
     fun favoriteReminder(project: String): Int? =
         values.getInt("favorite-reminder:$project", 60).takeIf { it in telegramReminderOffsets }
 
@@ -70,7 +80,7 @@ internal class TelegramPreferences(context: Context) {
     fun clearCatalogPreferences() {
         val edit = values.edit()
         values.all.keys.filter { it.startsWith("alerts:") || it.startsWith("alert-categories:") ||
-            it.startsWith("reminders:") || it.startsWith("favorite-reminder:") }.forEach(edit::remove)
+            it.startsWith("reminders:") || it.startsWith("reminders-imported:") || it.startsWith("favorite-reminder:") }.forEach(edit::remove)
         edit.apply()
     }
 }
@@ -80,8 +90,11 @@ internal fun archiveAt(listing: Listing, days: Int): Instant? = (listing.end ?: 
         .plusDays(days.toLong() + 1L).atStartOfDay().toInstant(catalogZone)
 }
 
+internal fun catalogWeekStart(date: LocalDate): LocalDate =
+    date.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
+
 internal fun sameCatalogWeek(date: LocalDate, today: LocalDate): Boolean {
-    val start = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))
+    val start = catalogWeekStart(today)
     return date >= start && date < start.plusDays(7)
 }
 

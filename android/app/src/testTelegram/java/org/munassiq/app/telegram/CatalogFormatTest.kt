@@ -42,7 +42,7 @@ class CatalogFormatTest {
     fun legacySaveMarkerRequiresVerificationAndNewWorkspacePreservesDraftAndAttempt() {
         val candidate = base.copy(listings = listOf(service), ownerRecoveryHash = "a".repeat(64), schemaFloor = 3)
         val pointer = Pointer(17, Document(candidate.id, "file"), null)
-        val state = Workspace(published = candidate, drafts = mapOf(ownerId to Draft(candidate.id, mapOf(service.id to service))),
+        val state = Workspace(published = candidate, drafts = mapOf(ownerId to Draft(candidate.id, mapOf(service.id to service), mapOf(service.id to null))),
             attempt = Attempt(null, candidate, ownerId), ownerRecovery = OwnerRecovery("fixture", true), verifiedPointer = pointer,
             bookmarks = setOf(service.id), inviteExported = true)
         assertEquals(state, workspace(JSONObject(state.encode().toString())))

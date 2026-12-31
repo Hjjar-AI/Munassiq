@@ -117,7 +117,7 @@ class CatalogSessionTest {
         val cleaned = local.copy(categoryIds = setOf(kept.id))
         assertEquals(Draft(base, mapOf(local.id to cleaned)), session.state.drafts[ownerId])
         fixture.reject(Problem.CONFLICT) { session.publishDraft() }
-        session.reviewDraft(reapply = true, expected = current)
+        session.reviewDraft(reapply = true, expected = current, choices = mapOf(local.id to true))
         session.publishDraft()
         assertEquals(listOf(cleaned), fixture.remote.listings)
     }
@@ -135,7 +135,8 @@ class CatalogSessionTest {
         session.addImportedListings(project, listOf(imported))
 
         assertTrue(fixture.remote.listings.isEmpty())
-        assertEquals(before.copy(changes = before.changes + (imported.id to imported)), session.state.drafts[ownerId])
+        assertEquals(before.copy(changes = before.changes + (imported.id to imported), originals = before.originals + (imported.id to null)),
+            session.state.drafts[ownerId])
         session.publishDraft()
         assertEquals(setOf(fixture.listing, imported), fixture.remote.listings.toSet())
     }
@@ -153,6 +154,55 @@ class CatalogSessionTest {
         assertEquals(fixture.remote.id, session.state.published?.id)
         session.reviewDraft(reapply = true, expected = fixture.remote.id)
         assertEquals(fixture.remote.id, session.state.drafts[ownerId]?.base)
+    }
+
+    @Test
+    fun staleDraftAppliesOnlyTheListingVersionsChosenByTheEditor() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val first = fixture.listing
+        val second = first.copy(id = "second")
+        setOf(first, second).forEach { session.edit(it.id, it) }
+        session.publishDraft()
+
+        val localFirst = first.copy(title = "My first")
+        val remoteSecond = second.copy(title = "Published second")
+        session.edit(first.id, localFirst)
+        session.edit(second.id, null)
+        val newListing = first.copy(id = "new")
+        session.edit(newListing.id, newListing)
+        fixture.transport.compete(listOf(first.copy(title = "Published first"), remoteSecond))
+        session.refresh()
+        val expected = fixture.remote.id
+        assertEquals(setOf(first.id, second.id), session.state.drafts.getValue(ownerId).conflicts(fixture.remote))
+        fixture.reject(Problem.CONFLICT) {
+            session.reviewDraft(reapply = true, expected = expected, choices = mapOf(first.id to true))
+        }
+        session.reviewDraft(reapply = true, expected = expected, choices = mapOf(first.id to true, second.id to false))
+        session.publishDraft()
+        assertEquals(setOf(localFirst, remoteSecond, newListing), fixture.remote.listings.toSet())
+    }
+
+    @Test
+    fun replacingCatalogKeepsTheOriginalUntilTheInviteAndRoleAreVerified() = runBlocking {
+        val fixture = Fixture()
+        val original = fixture.store.value
+        fixture.store.value = original.copy(connection = original.connection?.copy(actor = null), bookmarks = setOf("old"))
+        val session = CatalogSession(fixture.store, fixture.transport) { fixture.time }
+        val starting = session.state
+        val invite = Connection("replacement", "", -2, "", "editor")
+        fixture.reject(Problem.INVALID) { session.switchCatalog(invite) }
+        assertEquals(starting, session.state)
+
+        fixture.remote = Snapshot(invite.project, published = fixture.time, rota = ownerRota())
+        fixture.reject(Problem.ACCESS) { session.switchCatalog(invite) }
+        assertEquals(starting, session.state)
+        assertEquals(starting, fixture.store.value)
+
+        session.switchCatalog(invite.copy(actor = null))
+        assertEquals(invite.project, session.state.connection?.project)
+        assertEquals(fixture.remote, session.state.published)
+        assertTrue(session.state.bookmarks.isEmpty())
     }
 
     @Test

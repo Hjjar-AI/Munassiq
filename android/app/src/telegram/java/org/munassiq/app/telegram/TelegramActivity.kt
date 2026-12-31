@@ -298,11 +298,21 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         }
     }
 
-    internal fun openInvite(uri: Uri, password: String, after: () -> Unit = {}) = execute(after = {
+    internal fun openInvite(uri: Uri, password: String, switching: Boolean = false, after: () -> Unit = {}) = execute(after = {
         inviteUri = null
+        invitePassword = ""
+        if (switching) {
+            rotaDraft = null
+            requestedListing = null
+            requestedSavedUpdates = null
+            lastRefresh = null
+        }
         after()
     }) {
-        documentOperation { importInvite(readDocument(uri, if (demo) workspaceLimit else 32 * 1024), password) }
+        documentOperation {
+            val bytes = readDocument(uri, if (demo) workspaceLimit else 32 * 1024)
+            if (switching) switchInvite(bytes, password) else importInvite(bytes, password)
+        }
     }
 
     internal fun saveInvite(uri: Uri, actor: String?, password: String) = execute {

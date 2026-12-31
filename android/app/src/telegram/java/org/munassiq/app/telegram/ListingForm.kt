@@ -60,8 +60,7 @@ internal class ListingForm(val original: Listing) {
     private val last get() = runCatching { formInstant(end) }
     val mapPin get() = runCatching { MapPin.fromText(pin) }
     private val workingHours get() = runCatching {
-        if (!hasHours) null else ServiceHours(zone.trim(), hours.filterValues { it.isNotEmpty() }
-            .mapValues { (_, ranges) -> ranges.map { HoursWindow(it.start, it.end) } }).also(ServiceHours::validate)
+        if (!hasHours) null else ServiceHours(zone.trim(), splitWeeklyHours(hours)).also(ServiceHours::validate)
     }
     private val contactList get() = contacts.lineSequence().map(String::trim).filter(String::isNotBlank).map { value ->
         when { ':' in value -> value; '@' in value -> "mailto:$value"; else -> "tel:$value" }
@@ -123,5 +122,18 @@ internal class ListingForm(val original: Listing) {
                 }
             }
         )
+    }
+}
+
+/** Store overnight ranges as two windows that existing Telegram editions can read. */
+internal fun splitWeeklyHours(hours: Map<DayOfWeek, List<DayHours>>): Map<DayOfWeek, List<HoursWindow>> = buildMap {
+    for ((day, ranges) in hours) for (range in ranges) {
+        val overnight = range.end < range.start
+        val window = HoursWindow(range.start, if (overnight) minutesPerDay else range.end)
+        put(day, get(day).orEmpty() + window)
+        if (overnight && range.end > 0) {
+            val following = day.plus(1)
+            put(following, get(following).orEmpty() + HoursWindow(0, range.end))
+        }
     }
 }

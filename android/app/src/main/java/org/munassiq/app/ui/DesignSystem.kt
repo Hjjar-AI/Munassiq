@@ -25,8 +25,8 @@ import androidx.core.view.WindowCompat
 internal val CatalogWidth = 640.dp
 internal val CatalogGutter = 16.dp
 internal val CatalogGap = 12.dp
-private val CatalogDarkBackground = Color(0xFF1D2621)
-private val CatalogLightBackground = Color(0xFFE4EBE4)
+private val CatalogDarkBackground = Color(0xFF202823)
+private val CatalogLightBackground = Color(0xFFEAECE3)
 
 internal enum class CatalogThemeMode(val preference: String, val label: Int) {
     SYSTEM("system", R.string.system),
@@ -72,28 +72,28 @@ internal val LocalCatalogDark = compositionLocalOf { false }
         tertiary=Color(0xFFFFB95D), onTertiary=Color(0xFF492900),
         tertiaryContainer=Color(0xFF4F3300), onTertiaryContainer=Color(0xFFFFDDB8),
         background=CatalogDarkBackground, onBackground=Color(0xFFE0E7E1),
-        surface=Color(0xFF2A352F), onSurface=Color(0xFFE0E7E1),
-        surfaceContainerLowest=Color(0xFF19211C),surfaceContainerLow=Color(0xFF242E28),
+        surface=Color(0xFF2D3831), onSurface=Color(0xFFE0E7E1),
+        surfaceContainerLowest=Color(0xFF19211C),surfaceContainerLow=Color(0xFF273129),
         surfaceContainer=Color(0xFF2C3830),surfaceContainerHigh=Color(0xFF354138),surfaceContainerHighest=Color(0xFF3D4A40),
         surfaceDim=CatalogDarkBackground,surfaceBright=Color(0xFF465449),
         surfaceVariant=Color(0xFF35443A), onSurfaceVariant=Color(0xFFBFCDC3),
         outline=Color(0xFF89998E), outlineVariant=Color(0xFF4E5D53),
-        inverseSurface=Color(0xFFE0E7E1), inverseOnSurface=Color(0xFF2A352F), inversePrimary=Color(0xFF216B56)
+        inverseSurface=Color(0xFFE0E7E1), inverseOnSurface=Color(0xFF2D3831), inversePrimary=Color(0xFF216B56)
     ) else lightColorScheme(
         primary=Color(0xFF216B56), onPrimary=Color.White,
         primaryContainer=Color(0xFFD5EDE1), onPrimaryContainer=Color(0xFF073C2D),
         secondary=Color(0xFF52665B), onSecondary=Color.White,
-        secondaryContainer=Color(0xFFE0EADF), onSecondaryContainer=Color(0xFF263D31),
+        secondaryContainer=Color(0xFFE7ECDD), onSecondaryContainer=Color(0xFF263D31),
         tertiary=Color(0xFF8A5100), onTertiary=Color.White,
         tertiaryContainer=Color(0xFFFFE9CC), onTertiaryContainer=Color(0xFF2E1800),
         background=CatalogLightBackground, onBackground=Color(0xFF1B2821),
-        surface=Color(0xFFF4F6F0), onSurface=Color(0xFF1B2821),
-        surfaceContainerLowest=Color(0xFFF6F7F2),surfaceContainerLow=Color(0xFFEFF3EC),
-        surfaceContainer=Color(0xFFE9EFE7),surfaceContainerHigh=Color(0xFFE1E9DF),surfaceContainerHighest=Color(0xFFD8E2D6),
-        surfaceDim=Color(0xFFD5E0D3),surfaceBright=Color(0xFFF6F7F2),
+        surface=Color(0xFFF8F7EF), onSurface=Color(0xFF1B2821),
+        surfaceContainerLowest=Color(0xFFFAF8F1),surfaceContainerLow=Color(0xFFF3F4EC),
+        surfaceContainer=Color(0xFFEDF0E6),surfaceContainerHigh=Color(0xFFE5EBE1),surfaceContainerHighest=Color(0xFFD8E2D6),
+        surfaceDim=Color(0xFFD5E0D3),surfaceBright=Color(0xFFFAF8F1),
         surfaceVariant=Color(0xFFE5ECE3), onSurfaceVariant=Color(0xFF4A5D50),
         outline=Color(0xFF75857A), outlineVariant=Color(0xFFBFCBBF),
-        inverseSurface=Color(0xFF2A352F), inverseOnSurface=Color(0xFFE0E7E1), inversePrimary=Color(0xFF9BD5C5)
+        inverseSurface=Color(0xFF2D3831), inverseOnSurface=Color(0xFFE0E7E1), inversePrimary=Color(0xFF9BD5C5)
     )
     val surfaces = if (black) colors.copy(
         background=Color.Black, surface=Color(0xFF171C19), surfaceDim=Color.Black,

@@ -99,8 +99,9 @@ private fun ServiceFields(form: ListingForm, showErrors: Boolean, error: String)
     ToggleRow(stringResource(R.string.tg_service_hours), form.hasHours) { form.hasHours = it }
     if (form.hasHours) {
         ZonePicker(stringResource(R.string.tg_hours_timezone), form.zone) { form.zone = it }
+        Text(stringResource(R.string.tg_overnight_hours_hint), style = MaterialTheme.typography.bodySmall)
         WeeklyHoursEditor(form.hours, endOfDay = true) { form.hours = it }
-        if (showErrors && form.hoursInvalid) Text(error, color = MaterialTheme.colorScheme.error)
+        if (showErrors && form.hoursInvalid) Text(stringResource(R.string.tg_invalid_service_hours), color = MaterialTheme.colorScheme.error)
     }
     CatalogField(stringResource(R.string.tg_price), form.price, { form.price = it }, ltr = true,
         keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal), error = error.takeIf { showErrors && form.priceInvalid })

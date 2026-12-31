@@ -200,12 +200,22 @@ internal data class Connection(
     val token: String,
     val group: Long,
     val key: String,
-    val actor: String? = null
+    val actor: String? = null,
+    val replacementProof: String? = null
 )
 internal data class Document(val id: String, val file: String)
 internal data class Pointer(val message: Long, val current: Document, val previous: Document?)
 internal data class Published(val pointer: Pointer, val snapshot: Snapshot)
-internal data class Draft(val base: String, val changes: Map<String, Listing?>)
+internal data class Draft(val base: String, val changes: Map<String, Listing?>, val originals: Map<String, Listing?> = emptyMap()) {
+    /** A missing key is an unknown original. A present null means the listing was new. */
+    fun conflicts(snapshot: Snapshot): Set<String> {
+        if (base == snapshot.id) return emptySet()
+        val published = snapshot.listings.associateBy(Listing::id)
+        return changes.filter { (id, proposed) ->
+            published[id] != proposed && (id !in originals || published[id] != originals[id])
+        }.keys
+    }
+}
 internal data class Attempt(
     val base: String?, val snapshot: Snapshot, val actor: String?, val repair: PinRepair? = null,
     val commitStarted: Boolean = true
@@ -229,10 +239,13 @@ internal data class Workspace(
     val importedRota: Rota? = null,
     val bookmarks: Set<String> = emptySet(),
     val inviteExported: Boolean = false,
-    val savedEventUpdates: Map<String, SavedEventUpdate> = emptyMap()
+    val savedEventUpdates: Map<String, SavedEventUpdate> = emptyMap(),
+    val reminderSourceProject: String? = null
 )
 
 internal interface CatalogTransport {
+    fun linkReplacement(source: Connection, destination: Connection): Connection = destination
+    fun verifiesReplacement(source: Connection, destination: Connection): Boolean = false
     suspend fun pointer(connection: Connection): Pointer?
     suspend fun download(connection: Connection, document: Document): Snapshot
     suspend fun upload(connection: Connection, snapshot: Snapshot): Document

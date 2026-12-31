@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemColors
@@ -27,9 +28,10 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
@@ -58,13 +60,14 @@ internal fun CatalogHeader(
                 AppGlyph(Glyph.BACK, Modifier.size(24.dp))
             }
         },
-        actions = actions
+        actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
     )
 }
 
 @Composable
 internal fun CatalogYouAction(onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+    FilledTonalButton(onClick = onClick) {
         AppGlyph(Glyph.USER, Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.you_tab))
@@ -111,7 +114,9 @@ fun CatalogDetailTitle(
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppGlyph(glyph, Modifier.size(22.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
+                    AppGlyph(glyph, Modifier.padding(7.dp).size(20.dp), MaterialTheme.colorScheme.primary)
+                }
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                 titleAction?.invoke()

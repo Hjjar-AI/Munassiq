@@ -3,7 +3,7 @@
     <string name="tg_category_filter_removed">أُزيل هذا التصنيف، لذا أُلغي عامل تصفية التصنيف.</string>
     <string name="tg_edit_restore_unavailable">تعذّرت استعادة هذا التعديل. ارجع وافتح الإدراج مجددًا إذا كان لا يزال متاحًا.</string>
     <string name="tg_rota_restore_unavailable">تعذّرت استعادة مسودة جدول المناوبات. يمكن للمشرف العام فتح الجدول الحالي مجددًا.</string>
-    <string name="tg_reapply_question">هل تريد الاحتفاظ بتعديلات المسودة؟ سيستبدل نشرها النسخ المشتركة من الإدراجات المتأثرة.</string>
+
     <string name="tg_demo_controls">أدوات العرض التجريبي</string>
     <string name="tg_publish_question">هل تريد نشر التعديلات المراجعة في الدليل المشترك؟</string>
     <string name="tg_remove_question">هل تريد إزالة هذا العنصر من مسودة الدليل؟</string>
@@ -404,4 +404,17 @@
     <item quantity="many">%1$d تحديثًا</item>
     <item quantity="other">%1$d تحديث</item>
   </plurals>
+  <string name="tg_overnight_hours_hint">إذا كان وقت الإغلاق أسبق من وقت الفتح، تستمر ساعات العمل إلى اليوم التالي.</string>
+  <string name="tg_invalid_service_hours">تحقق من المنطقة الزمنية وساعات العمل، بما فيها التداخل بعد منتصف الليل.</string>
+  <string name="tg_draft_listing_conflict">اختر النسخة التي تريد إبقاءها لهذا الإدراج</string>
+  <string name="tg_keep_published_listing">إبقاء المنشور</string>
+  <string name="tg_keep_draft_listing">إبقاء مسودتي</string>
+  <string name="tg_switch_catalog">تبديل الدليل</string>
+  <string name="tg_replacement_invite_selected">تم اختيار دعوة لدليل بديل.</string>
+  <string name="tg_switch_catalog_note">يتحقق التطبيق من الدليل الجديد قبل التبديل. إذا كان امتدادًا موثوقًا للدليل الحالي، تنتقل محفوظات الإدراجات الموجودة وتذكيراتها.</string>
+  <string name="tg_select_replacement_invite">اختيار دعوة الدليل البديل</string>
+  <string name="tg_verify_and_switch">التحقق والتبديل</string>
+  <string name="tg_switch_backup_first">تحقق من نسخة المدير العام الاحتياطية قبل تبديل الدليل.</string>
+  <string name="tg_switch_finish_drafts">أكمل المسودات المعلّقة أو تجاهلها قبل تبديل الدليل.</string>
+  <string name="tg_catalog_switched">تم التبديل إلى الدليل الجديد</string>
 </resources>

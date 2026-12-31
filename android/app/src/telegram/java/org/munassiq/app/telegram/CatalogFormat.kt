@@ -110,13 +110,15 @@ internal fun snapshot(value: JSONObject): Snapshot {
 }
 
 internal fun Connection.encode() = json("schema" to 1, "project" to project, "group" to group,
-    "token" to token, "key" to key, "actor" to actor)
+    "token" to token, "key" to key, "actor" to actor).apply {
+    replacementProof?.let { put("replacement_proof", it) }
+}
 internal fun connection(value: JSONObject): Connection {
     val schema = value.getInt("schema")
     requireCatalog(schema <= 1, Problem.OUTDATED)
     requireCatalog(schema == 1, Problem.INVALID)
     return Connection(value.getString("project"), value.getString("token"), value.getLong("group"),
-        value.getString("key"), value.optional("actor"))
+        value.getString("key"), value.optional("actor"), value.optional("replacement_proof")?.takeIf { it.length <= 64 })
 }
 internal fun Document.encode() = json("id" to id, "file" to file)
 internal fun document(value: JSONObject) = Document(value.getString("id"), value.getString("file"))
@@ -165,9 +167,15 @@ internal fun Snapshot.listingsCsv(): String = buildString {
     }
 }
 
+private fun encodeDraftListings(listings: Map<String, Listing?>) =
+    JSONArray(listings.map { (id, value) -> json("id" to id, "value" to value?.encode()) })
+
+private fun decodeDraftListings(value: JSONArray?): Map<String, Listing?> =
+    value?.values { it.getString("id") to it.optJSONObject("value")?.let(::listing) }?.toMap().orEmpty()
+
 internal fun Workspace.encode(): JSONObject {
     val draftEntries = drafts.mapValues { (_, draft) -> json("base" to draft.base,
-        "changes" to JSONArray(draft.changes.map { (id, value) -> json("id" to id, "value" to value?.encode()) }))
+        "changes" to encodeDraftListings(draft.changes), "originals" to encodeDraftListings(draft.originals))
     }
     return json("schema" to 1, "connection" to connection?.encode(), "published" to published?.encode(),
         "refreshed" to refreshed?.toString(), "drafts" to JSONObject(draftEntries),
@@ -180,6 +188,7 @@ internal fun Workspace.encode(): JSONObject {
         "move" to move?.let { json("connection" to it.destination.encode(), "candidate" to it.candidate.encode(),
             "proposed_rota" to it.proposedRota.encode()) },
         "bookmarks" to JSONArray(bookmarks.sorted()), "invite_exported" to inviteExported,
+        "reminder_source_project" to reminderSourceProject,
         "saved_event_updates" to JSONArray(savedEventUpdates.values.map {
             json("id" to it.listingId, "revision" to it.revision, "title" to it.title, "observed" to it.observedAt.toString(),
                 "old_start" to it.oldStart.toString(), "old_end" to it.oldEnd?.toString(),
@@ -195,9 +204,8 @@ internal fun workspace(value: JSONObject): Workspace {
         value.optional("refreshed")?.let(Instant::parse),
         drafts.keys().asSequence().associateWith { key ->
             val draft = drafts.getJSONObject(key)
-            Draft(draft.getString("base"), draft.getJSONArray("changes").values {
-                it.getString("id") to it.optJSONObject("value")?.let(::listing)
-            }.toMap())
+            Draft(draft.getString("base"), decodeDraftListings(draft.getJSONArray("changes")),
+                decodeDraftListings(draft.optJSONArray("originals")))
         },
         value.optJSONObject("attempt")?.let {
             Attempt(it.optional("base"), snapshot(it.getJSONObject("snapshot")), it.optional("actor"),
@@ -220,7 +228,8 @@ internal fun workspace(value: JSONObject): Workspace {
                 Instant.parse(it.getString("observed")), Instant.parse(it.getString("old_start")),
                 it.optional("old_end")?.let(Instant::parse), it.optional("new_start")?.let(Instant::parse),
                 it.optional("new_end")?.let(Instant::parse))
-        }?.associateBy(SavedEventUpdate::listingId).orEmpty()
+        }?.associateBy(SavedEventUpdate::listingId).orEmpty(),
+        value.optional("reminder_source_project")
     )
 }
 
@@ -241,6 +250,7 @@ internal interface TelegramMode {
     val session: CatalogSession
     suspend fun create(token: String, group: String)
     suspend fun importInvite(bytes: ByteArray, password: String)
+    suspend fun switchInvite(bytes: ByteArray, password: String) { throw CatalogFailure(Problem.ACCESS) }
     suspend fun exportInvite(actor: String?, password: String): ByteArray
     suspend fun exportOwnerBackup(password: String): ByteArray = throw CatalogFailure(Problem.ACCESS)
     suspend fun verifyOwnerBackup(bytes: ByteArray, password: String) { throw CatalogFailure(Problem.ACCESS) }

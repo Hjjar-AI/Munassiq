@@ -657,3 +657,20 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   during the current app session. Detail pages group location and contact actions
   and show service availability and its next opening in the service's time zone.
 - Source checks passed. Android compilation and device acceptance are pending.
+
+
+## 2026-12-31 — Telegram pilot follow-ups
+
+- Stale draft review requires one choice per conflicting listing. Older drafts
+  with an unknown original require a choice when their version differs from the
+  published one. The app verifies the reviewed revision again before applying.
+- Today and This week use event overlap in Damascus time. Overnight service hours
+  split into adjacent-day windows in the existing catalog format.
+- Telegram Live verifies replacement invites before switching catalogs. The
+  destination carries matching bookmarks and reminders when the owner creates it
+  from the active catalog export and the new invite verifies the link. Reminder
+  alarms are scheduled against the destination start times.
+- The shared Android theme uses warmer surfaces, a tonal You button, and a
+  softer title treatment across the backend and Telegram editions.
+- Source checks passed. Android JVM and emulator execution and Live acceptance
+  of these changes remain pending.
