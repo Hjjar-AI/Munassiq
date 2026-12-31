@@ -7,22 +7,15 @@ Android pilot. [GitHub workflows](docs/git.md) cover manual CI and signed delive
 
 ## What is available now
 
-The Django backend core and account/role APIs are implemented. This includes signup,
-email verification, password recovery, email changes, revocable sessions, bans,
-role management, versioned bilingual policies, account export/deletion, private
-organizer applications, review locks and audit records.
-Events/services, reviewed revisions, recurrence, registration/waitlists,
-rescheduling/reconfirmation, media, search, map-marker data, reports/feedback,
-organizer profiles, calendar files and CSV/PDF exports are now implemented too.
-The notification backend adds FCM queue/retries, follows, preferences,
-announcements/banners, public app settings and admin statistics. Real Firebase
-and phone delivery remain unverified. A server-rendered Arabic/English dashboard
-now exposes account, organizer, moderation and admin workflows. The user built a
-validation Android APK; newer native finishing/design/release changes await rebuild
-and device acceptance. Backup/restore, deletion replay, deployment configuration
-and signed-release tooling now have source implementations, not production proof.
-See [Android](docs/android.md), [deployment](docs/deployment.md),
-[backup/restore](docs/backup-restore.md) and [release](docs/release.md) guides.
+| Area | Guide |
+| --- | --- |
+| Django accounts, permissions, and bilingual web dashboard | [Accounts](docs/accounts.md), [Dashboard](docs/dashboard.md) |
+| Events, service points, reviews, registration, and exports | [Catalog](docs/catalog.md) |
+| Native Android builds and device checks | [Android](docs/android.md), [Telegram and Demo](docs/telegram.md) |
+| Push notifications, reminders, and preferences | [Notifications](docs/notifications.md) |
+| HTTPS, scheduled jobs, backups, and releases | [Deployment](docs/deployment.md), [Backup and restore](docs/backup-restore.md), [Release](docs/release.md) |
+
+See [the handoff](docs/handoff.md) for verified results and pending acceptance.
 
 ## Local setup (Linux, Python 3.10+)
 
@@ -140,12 +133,8 @@ file is separate from `runtime/database.sqlite3`; do not use it for real data.
 These commands do not build the Android app. Builds, compilation, Gradle and
 packaging require separate authorization.
 
-In CI everything is manual-dispatch (see [docs/git.md](docs/git.md)): workflow
-01 checks repository sources, workflow policy and script regressions; 02
-compiles the Android variants, runs Telegram JVM tests and lint, or builds
-preview APKs; 03 runs the device tests on API 24/35 emulators; 11 runs this
-backend suite (with an optional `tests` input for targeted labels). Job
-annotations name failures before any artifact download is needed.
+See [the Git guide](docs/git.md#manual-actions-catalog) for manual CI and
+[AGENTS.md](AGENTS.md#verification) for the local source checks.
 
 ## Try events and services
 
@@ -156,10 +145,9 @@ bash operations/scripts/run_management.sh migrate
 bash operations/scripts/run_management.sh seed_locations
 ```
 
-The first command applies the new content tables. Use development data for this
-milestone; production backup/restore instructions are not ready yet. The second
-loads Syria and all 10,816 bundled GeoNames populated places. Rerunning the location
-command preserves existing records. See [location data and attribution](docs/locations.md).
+Use development data for this walkthrough. The seed loads Syria and 10,816
+bundled GeoNames places and preserves existing records when rerun.
+[Location data and attribution](docs/locations.md)
 
 Using the API documentation with your admin access token:
 
@@ -193,60 +181,25 @@ Notification delivery uses the separate `send_notifications` command after Fireb
 configuration; see [notification setup and policies](docs/notifications.md).
 The content-job timer examples are not activated automatically.
 
-## Production operation — tooling ready, activation pending
+## Deployment and recovery
 
-[Deployment instructions](docs/deployment.md) explain the configuration generator,
-IP-SAN certificate, Nginx, static files, systemd units, cron, SMTP/FCM and updates.
-The service account is mhmmd; the actual static IP is still required.
-`run_server.sh` uses Gunicorn. Configure Nginx and self-signed HTTPS before internet
-use; never expose Gunicorn directly. Set debug off, explicit allowed hosts and
-trusted CSRF origins, `DJANGO_HTTPS_ONLY=true`, and an HTTPS `APP_PUBLIC_URL`.
-With a trusted local reverse proxy, enable `DJANGO_TRUST_PROXY=true`; Nginx must
-replace `X-Real-IP` with the actual client address and replace `X-Forwarded-Proto`
-with the actual connection scheme. Forwarded addresses from non-loopback peers
-are rejected. `ADMIN_IP_RESTRICTION` checks that validated address.
-
-Customize the systemd examples' user, project path, and runtime permissions before
-installation. If `APP_RUNTIME_DIR` changes, update `ReadWritePaths` in the main unit.
-Run scripts select the backend environment, load .env safely through Python, then
-use configured APP_BIND (default loopback). Export APP_VENV_DIR for a personal
-environment, or use the existing project/.venv. No global defaults are changed.
-Daily UTC log rotation retains 30 rotated files. Background units use separate log names.
-
-## Data, backup, restore and updates
-
-Runtime data is excluded from Git. `APP_RUNTIME_DIR` contains the database, media,
-logs, static assets and a separate `private_credentials` folder. Never expose or
-back up that credential folder. Documents are deleted after organizer decisions
-and account deletion; cleanup retries orphaned files after interrupted deletion.
-
-[Backup/restore tooling](docs/backup-restore.md) now supports online SQLite snapshots,
-referenced images/PDFs, four-archive retention and a weekly user-cron example.
-Restore uses a NEW offline runtime and the CURRENT deletion journal, never an
-in-place overwrite. APP_PRIVACY_DIR must persist across restores; credential
-uploads and active tokens/queues are excluded. Six isolated integration tests and a disposable restore drill passed; the first
-production backup and scheduling still need verification.
-[Release instructions](docs/release.md) cover signing, verification, publication,
-updates and future domain App Links. No services, public release or live integration
-were activated by writing these tools.
+- Configure Gunicorn behind Nginx with HTTPS. The deployment guide covers the
+  service account, proxy headers, systemd, cron, SMTP, and Firebase.
+  [Deployment](docs/deployment.md)
+- Keep the runtime and private credentials out of Git. Restore to a new offline
+  runtime using the current deletion journal. The backup guide covers retention,
+  credential exclusions, and restore drills. [Backup and restore](docs/backup-restore.md)
+- Keep the original Android signing key for updates. The release guide covers
+  APK verification, publication, and domain App Links. [Android releases](docs/release.md)
 
 ## Work records and Git
 
-For a new conversation or agent, start with [docs/handoff.md](docs/handoff.md)
-and the [updated project prompt](original.propmpt.md). The handoff distinguishes
-implemented APIs from missing clients/delivery/deployment and explains the repository layout.
-
-Remaining work is in [docs/plan.md](docs/plan.md); completed work and verification
-limits are in [docs/work-log.md](docs/work-log.md).
-This is one Git repository: backend, Android, operations and docs are ordinary
-folders. Backend history was preserved during consolidation; there are no active
-submodules. The only active remote is `https://github.com/Hjjar-AI/Munassiq.git`.
-Read [the Git guide](docs/git.md) for everyday commands and recovery details.
-The consolidated master branch was published to origin on 2026-10-16 after explicit
-user authorization. Local recovery snapshots remain ignored and were not published.
-
-Design references: [Django deployment checklist](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/)
-and [Django REST Framework](https://www.django-rest-framework.org/).
+- [Current status, evidence, and confirmed decisions](docs/handoff.md)
+- [Remaining work](docs/plan.md)
+- [Dated work log](docs/work-log.md)
+- [Project requirements](original.propmpt.md)
+- [Branch, recovery, and workflow instructions](docs/git.md)
+- [Agent instructions](AGENTS.md)
 
 ## Shared references on this workstation
 

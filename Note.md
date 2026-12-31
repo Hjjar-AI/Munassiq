@@ -22,7 +22,7 @@ The **Recorded** column captures your earlier answers. We can revisit any of the
 | P8 | Signing readiness and the existence of a previous distribution signer are unverified. | Inventory existing signing first. Use the backed-up original signer if the Live APK has shipped. Create and back up a signer if this is the first release. | **Recorded:** Inventory first, then reuse or create as appropriate. |
 | P9 | Hosted evidence for the intended release commit is unverified. | On the final candidate commit, run 02 `review`, 04, 08, and 03. Then run 07 as a draft and test an in-place update with the same signer and a higher version code. | **Recorded:** Run those checks, draft the release, and test the update. |
 
-[Telegram pilot checklist](/mnt/Common/IT%20Projects/Munassiq/docs/telegram.md) · [Signing and release workflow](/mnt/Common/IT%20Projects/Munassiq/docs/git.md:98) · [Android alarm guidance](https://developer.android.com/develop/background-work/services/alarms)
+[Telegram pilot checklist](docs/telegram.md#pilot-acceptance) · [Signing and release workflow](docs/git.md#signed-telegram-delivery) · [Android alarm guidance](https://developer.android.com/develop/background-work/services/alarms)
 
 ## Catalog and editor fixes
 
@@ -69,4 +69,4 @@ These are additions or launch tasks for the Telegram edition. The backend editio
 | F10 | Telegram listings support external registration links. Seat allocation and waitlists are features of the backend edition. | Keep external registration links in Telegram Live. | Keep links / discuss a separate change in scope later |
 | F11 | The app exports CSV and imports Munassiq JSON for catalog setup. It has no CSV import. | Use existing JSON import. If the catalog starts in a spreadsheet, use an offline converter once the column layout is known. | Keep JSON import / offline converter / in-app CSV import |
 
-This note is in Markdown here. Plan mode kept the repository untouched. The proposed file is `docs/telegram-review.md`.
+For current implementation and acceptance, see [the Telegram guide](docs/telegram.md) and [work log](docs/work-log.md).

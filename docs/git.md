@@ -10,14 +10,7 @@ in ignored storage.
 
 ## Source checks
 
-Run these from the root:
-
-```bash
-git diff --check
-python3 -B .github/scripts/check-repository.py
-python3 -B operations/scripts/check_android_source.py
-python3 -B .github/scripts/check-ci-policy.py
-```
+Run the [source checks in AGENTS.md](../AGENTS.md#verification) from the root.
 
 The policy checker requires PyYAML. Hosted CI installs the checksum-pinned wheel
 from `.github/requirements-ci.txt`. The source checker validates the wrapper

@@ -1,10 +1,8 @@
 # Notification backend
 
-Milestone 4 supplies device/follow/preferences APIs, reminder/digest generation,
-FCM delivery/retries, announcements/banners, public app settings and admin-wide
-statistics. The Android app receives these messages; real Firebase delivery is
-unverified.
-There is no notification inbox.
+The backend queues reminders, digests, and announcements for Firebase delivery.
+Android displays data messages in the system notification tray. Real Firebase
+delivery still needs verification.
 
 ## Setup
 
@@ -131,9 +129,7 @@ accounts, exclude soft-deleted items and count series items rather than occurren
 Server messages are now **data-only**: title/body/expiry accompany routing IDs and
 quiet-hour metadata. Android source selects `munassiq_silent` or `munassiq_default`
 at receipt, including delayed/background delivery, and deduplicates `notice_id`.
-This avoids FCM auto-display using a stale send-time channel. Real FCM/phone
-delivery, OS permission, connectivity, high-priority handling and channel behavior
-remain unverified until Android is built and tested. Provider/OS background limits
-can still delay/drop data messages; there is no guaranteed reminder delivery.
+This avoids FCM auto-display using a stale send-time channel. Phone acceptance covers permissions, connectivity, priority, and channels.
+Firebase and OS background limits can delay or drop reminders.
 Admin public settings now include `apk_version_code` (default zero/no update),
 paired with the APK URL; set it to the actual released Android version code.

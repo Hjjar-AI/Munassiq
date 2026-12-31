@@ -1,6 +1,6 @@
 # Project agent instructions
 
-Preserve unrelated edits and read current project documentation before work. Android tooling rules below apply only to Android work.
+Preserve unrelated edits. Read the current project docs before working. Apply the Android tooling rules to Android work.
 
 ## Read first
 
@@ -34,4 +34,10 @@ python3 -B -m unittest discover -s .github/scripts/tests
 
 ## Shared Android workstation
 
-For Android toolchain/build-path work, read [the shared workstation guide](/opt/android-shared/AGENTS.md) and its README before changing configuration. Project rules and explicit session authorization still apply; the guide does not authorize execution. Use the registered common Gradle home and separate per-checkout work directories. Preserve `.idea`, useful downloads, keys and original evidence. Inspect any recreated `.gradle`/`.kotlin` contents before cleanup; their names alone do not establish that everything inside is disposable. Consult current shared records before using historical paths; no automatic cleanup or additional execution authorization is granted.
+Before changing Android toolchain or build paths, read the current [shared
+workstation guide](/opt/android-shared/AGENTS.md) and [README](/opt/android-shared/README.md).
+Use the registered common Gradle home and separate per-checkout work directories.
+Preserve `.idea`, useful downloads, keys, and original evidence. Inspect recreated
+`.gradle` and `.kotlin` contents before cleanup. Check current shared records before
+using historical paths. Follow project rules and existing session authorization
+for execution and cleanup.

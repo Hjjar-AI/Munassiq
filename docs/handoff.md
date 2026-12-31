@@ -1,37 +1,23 @@
 # Handoff for the next conversation or agent
 
-Updated 2026-12-23. Read this, `../original.propmpt.md`, `plan.md`, `work-log.md`,
-and applicable AGENTS.md before work. Verify current source: this records a
-snapshot, not an automatic guarantee about subsequent edits.
+Updated 2026-12-31. Start with [AGENTS.md](../AGENTS.md), then use
+[the project requirements](../original.propmpt.md), [remaining work](plan.md),
+and [work log](work-log.md).
 
 ## Where the project stands
 
-Milestones 1-5 are implemented, and the Android apps and Telegram client have
-complete source under milestone 6. The UI-review pass (Google Doc "Munassiq UI
-review", 2026-12-21) originated on branch `arena/55eccdac-munassiq`, based on
-`Final` at `eb006e3`. It includes localized API errors and a readable bilingual website,
-event-time/registration/reminder fixes in both Android apps, and the dashboard
-redesign. The server suite passes with 197 tests. GitHub Actions (all manual
-workflows): 02 `review` compiles all three Android variants and runs the
-Telegram JVM tests (passing); 02 `preview` builds installable debug APKs; 03
-runs 76 device tests on API 24 and 35 emulators; both levels pass (one API 35
-demo-test timeout was traced to an off-screen tap in the test and fixed;
-verified green in run 51226794222); 02 `lint` passes with the committed
-baseline (run 51263485502); 11 `- Verify backend` runs
-suite in CI (passing). No physical-device acceptance yet; real Firebase/SMTP/production
-deployment remain unverified. The user runs Gradle builds personally on their
-machine; CI builds happen only through the manual workflows. Ship the new
-server and new app builds together: older apps send no `Accept-Language`, and
-the new server answers them in Arabic. Tool downloads/installs belong beside
-existing versions under /opt/android-shared without changing defaults. Use
-setup_android_tools.py and build_android.sh described in android.md. Dashboard
-behavior/limits are in `dashboard.md`. Notification backend setup/policies are
-in `notifications.md`; real FCM/phone integration is unverified. CI failures
-name themselves in job annotations (see `run-android-gradle.sh` and
-`emulator-evidence.sh`), so read the annotations before downloading artifacts.
+Milestones 1–5 are implemented, and the Android editions are in milestone 6
+acceptance. The December 31 checks for the AM/PM and Telegram catalog changes
+passed on `Final` at `0b52874`. Emulator, lint, and physical-device verification of
+this revision are pending. See the December 23 checkpoint for earlier full Android
+CI evidence. [Repository checks](https://github.com/Hjjar-AI/Munassiq/actions/runs/52935967826)
+· [Android JVM tests](https://github.com/Hjjar-AI/Munassiq/actions/runs/52936000061)
+· [Android preview build](https://github.com/Hjjar-AI/Munassiq/actions/runs/52935942554)
 
-Historical milestone-3 revisions: root `1e0fd94`, backend `9212104`. Inspect current
-Git logs/status for newer milestone-4 commits. Inspect git status/upstream before assuming newer commits are published.
+Real Firebase, SMTP, and production deployment still need verification. Ship the
+server and app updates together because older apps send no `Accept-Language` and
+the new server answers them in Arabic. See the [Android guide](android.md) for
+user-run builds and [the Git guide](git.md) for manual CI.
 
 ## Existing source and behavior
 
@@ -88,96 +74,19 @@ Source map:
   offline GeoNames converter. `operations/systemd/`: examples only.
 - `docs/accounts.md`, `catalog.md`, `locations.md`: detailed existing API behavior.
 
-## Remaining work — implementation checklist
+## Remaining work
 
-### Milestone 4: backend implemented; integration remains
-
-- [x] Device registration/revocation endpoints and FCM credentials through config.
-- [x] Delivery worker consuming Notice intents; record attempts, deduplicate,
-  bound retries/backoff, remove expired tokens, handle expired/missed reminders.
-- [x] Ensure account bans/deletion suppress delivery, including already queued work.
-- [x] Generate due reminder intents idempotently; handle rescheduling/cancellation.
-- [x] Organizer/category follow models/APIs, instant new-event delivery and daily
-  digest grouping, deduplication when both organizer/category are followed.
-- [x] User preferences: optional push types, locale/time zone, quiet hours, digest
-  choice, announcement mute; define correct cross-midnight behavior.
-- [x] Announcements: audiences, country/city filtering, banner API and expiry,
-  configurable daily sending limit, admin authorization and audit.
-- [x] App-settings/admin-wide user/event/report statistics endpoints.
-- [x] New endpoint/permission/queue tests, suppression/retry/duplicate-run coverage.
-- [x] Document notification meaning without inventing guaranteed delivery.
-- [ ] Configure real Firebase and verify receipt, channels, foreground/background,
-  quiet hours, expired tokens and retries on the actual Android app.
-
-### Milestone 5: dashboard source implemented; browser QA remains
-
-- [x] Arabic/English server-rendered RTL navigation, authentication/session/CSRF
-  integration, permission-based tools, error messages and accessibility.
-- [x] Organizer content creation/editing/resubmission, uploads, map picking,
-  recurrence, own statuses, cancel/reschedule, roster/removal/CSV/PDF and stats.
-- [x] Moderator queues/locks/decisions, organizer credentials, reports, feedback,
-  category management, archived corrections, hide/delete/restore/stewardship.
-- [x] Admin accounts/roles/bans, audit, statistics, settings, policy editing,
-  locations, announcement sending and review unlock.
-- [x] Public event fallback pages and configured APK link, category lists/events and
-  organizer public pages. Account email-link confirmation page already exists.
-- [x] API error localization completed in the UI-review pass (`core/messages.py`); unknown server messages keep localized fallbacks, not invented translations.
-  those settings do not prove all existing API errors are translated.
-- [x] Real browser QA performed 2026-12-21: about 35 pages in both languages at desktop and mobile widths, plus axe accessibility checks (0 violations on 22 pages). Map tiles and live error pages still need a deployed instance.
-  asynchronous uploads, downloads/share/clipboard and accessibility.
-- [x] Android deep-link handoff implemented and emulator-tested (workflow 03).
-
-### Milestone 6: validation build succeeded; latest changes/acceptance remain
-
-- [x] Choose/document minimum Android version (7.0/API 24), structure and candidate dependencies.
-The source for every item below is implemented. CI compiles all three variants
-(workflow 02) and workflow 03 runs 76 device tests on API 24/35 emulators;
-both levels pass (see the checkpoint at the end of this file). Physical-device
-acceptance is still
-pending. Local Gradle builds remain the user's to run; provide the command.
-- [x] Compose/MVVM navigation, API/session client and safe token storage, Room
-  cache, own-data cleanup on logout/deletion, refresh/offline/retry behavior.
-- [x] Arabic/English strings, RTL, Arabic font, phone digits, accessibility,
-  light/dark/extensible palette and placeholder icon.
-- [x] Onboarding, upcoming events, standard country/city pickers, normalized
-  search/filter/archive, multi-day/dual-zone event details.
-- [x] Service list/filter/open-now/price, clustered OpenStreetMap, manual picking
-  without GPS permission, call/directions/share/copy address.
-- [x] Signup/verification/password/email flows, privacy/export/delete and feedback.
-- [x] Registration/waitlist/reconfirm/cancel/overlap, my registrations/reminders.
-- [x] Organizer content and request uploads, status/review reason, roster exports,
-  cancellation/reschedule/template flow and organizer guide.
-- [x] Follow/preferences/quiet hours, context-triggered notification permission,
-  FCM token lifecycle, silent quiet-hour delivery and announcement banners.
-- [x] Calendar integration (existing ICS may help), deep links, PDF external open,
-  share text, Gregorian/Hijri display settings.
-- [x] APK update metadata/check/install instructions, certificate trust scoped to
-  intended server; explain moving to a real domain/certificate.
-- [x] Emulator tests run in CI via workflow 03 (API 24/35, 76 tests), both levels passing. Physical-device acceptance still pending.
-
-### Operations and final acceptance
-
-- [x] Existing-version Linux/Python 3.14 dependency snapshot; no versions changed.
-- [ ] Verify clean installation/platform portability of that snapshot.
-- [x] IP-SAN/Nginx/systemd generator and configuration/renewal/firewall guidance.
-- [ ] Actual IP/certificate, Nginx parsing, internet reachability and activation.
-- [ ] Configure real SMTP, verify bilingual links/expiry and inbox arrival.
-- [ ] Configure real FCM and verify delivery/quiet hours/invalid tokens/retries.
-- [x] Weekly cron example, configured local backup destination, four-archive
-  retention, SQLite snapshot, media/PDF coverage and credential/token exclusions.
-- [x] Offline restore implementation and guide, current deletion-journal requirement
-  with account stewardship and purged-item replay. No new database fields/migrations.
-- [x] Six explicitly authorized integration tests with a disposable restore drill.
-- [ ] First real backup/schedule/operational recovery acceptance.
-- [x] Beginner deployment, backup/restore, update, signing/APK distribution and
-  recovery guides; real operational/device acceptance remains separate.
-- [ ] Review placeholder Terms/Privacy, location accuracy/Arabic labels and credit.
-- [ ] Install/customize systemd units only in an explicitly authorized environment;
-  no example has been activated here.
-- [ ] Validate PostgreSQL portability before claiming it works there; current
-  runtime/concurrency checks used SQLite only.
-- [ ] Final cross-client permissions/privacy/language/accessibility/end-to-end
-  review. Never equate source checks with successful deployment or phone behavior.
+- [Current checklist](plan.md) for Android acceptance, dashboard QA, and operational work.
+- [Notification delivery](notifications.md) for real Firebase receipt, quiet-hour
+  channels, foreground/background delivery, expired tokens, and retries.
+- [Android device acceptance](android.md#device-acceptance-and-remaining-work)
+  and [Telegram pilot acceptance](telegram.md#pilot-acceptance).
+- [Dashboard browser evidence](dashboard.md#maps-and-verification-limits).
+- [Deployment](deployment.md) and [backup/restore](backup-restore.md) for live
+  HTTPS, SMTP, scheduling, and recovery. Confirm PostgreSQL portability before
+  relying on it. Existing runtime and concurrency checks used SQLite.
+- Final review of placeholder Terms and Privacy, location accuracy and attribution,
+  and cross-client permissions, privacy, language, and accessibility.
 
 ## Decisions to preserve and questions still open
 
@@ -222,11 +131,9 @@ and emulator behavior, not physical devices, real Firebase/SMTP, or production
 deployment. This is dated evidence, not a guarantee about later source changes.
 
 Supplied migrations were exercised in temporary databases only. Full Syria seed
-in a disposable DB added 10,817 country/place rows; second run added zero. No
-production database was migrated/seeded. No actual SMTP, FCM, browser dashboard,
-Android device behavior, internet HTTPS, installed services or restore were verified.
-Local Gradle builds are run by the user personally; CI builds run only through the manual GitHub workflows (02 and 03). Python dependencies were installed using
-prebuilt wheels and no bytecode-writing checks.
+in a disposable DB added 10,817 country/place rows; second run added zero. Production migrations, seeding, SMTP, FCM, public HTTPS, installed services,
+and live restore still need verification. Python dependencies were installed
+from prebuilt wheels.
 
 Local `.venv` exists in this workspace; do not assume it transfers to another
 computer. No production `.env`/secrets were created by the agent. Follow README
@@ -241,22 +148,6 @@ originated on branch `arena/55eccdac-munassiq`, based on `Final` at `eb006e3` (s
 publication to `master` are historical evidence. See [Git and GitHub](git.md)
 for current branch and manual workflow instructions. The Android flavors and
 their verification are described in [Telegram and demo](telegram.md).
-
-## Suggested opening message for a new agent
-
-> Continue Munassiq from this existing workspace. Read original.propmpt.md and
-> docs/handoff.md, docs/plan.md and docs/work-log.md first, then verify current
-> source and the root Git status. Backends 1-5 and the Android apps are
-> implemented. The UI-review fixes originated on branch arena/55eccdac-munassiq, and
-> workflow 03 is green on API 24/35 and lint (workflow 02) passes. Next steps
-> include physical-device acceptance. Workflow 02 with `selection=baseline`
-> uploads a combined lint baseline for review. Local Gradle builds are mine
-> to run. CI builds use the manual
-> workflows 02/03, and their job annotations name any failure. Real
-> browser/Firebase/production integration is still pending. Preserve confirmed
-> decisions and local history. Git is already consolidated; do not recreate
-> submodules, deploy, or run local builds. Ask about unresolved dependent
-> policies, and follow my current AGENTS.md restrictions.
 
 ## UI-review checkpoint (2026-12-23)
 

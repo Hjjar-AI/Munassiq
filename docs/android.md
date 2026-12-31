@@ -1,13 +1,8 @@
-# Android source and first-build handoff
+# Android source and build guide
 
-The native app source is in `android/`, tracked by the root Git repository. It is
-not another submodule. The user reported a successful validation APK build,
-including the nullable-warning corrections. Device behavior and real server
-connections remain unverified.
-The user's latest instruction is to run builds personally: agents should supply
-the command and must not invoke Gradle/builds themselves unless the user explicitly
-changes that instruction. Fixing compiler/dependency errors and runtime acceptance
-remains required work once the user supplies build output.
+The Android source is under `android/`. Follow [AGENTS.md](../AGENTS.md)
+for build authorization and [the handoff](handoff.md) for current CI evidence
+and acceptance status.
 
 ## Shared tool layout
 
@@ -74,8 +69,7 @@ and avoids a separate Android 6 trust implementation. Compile/target SDK 35,
 Java 17 bytecode, Gradle 8.14.9, AGP 8.13.2, Kotlin/Compose compiler 2.4.21,
 D8/R8 9.1.57, Compose BOM 2025.04.01, Room 2.7.1 and KSP 2.3.15 are pinned in
 source. KSP 2.3.15 requires AGP 8.12 or later. D8/R8 uses the published override
-for Kotlin 2.4 support. Build and dependency resolution under the updated pins
-remain to be verified.
+for Kotlin 2.4 support. See [current build evidence](handoff.md#where-the-project-stands).
 [KSP requirements](https://github.com/google/ksp#compatibility-and-minimum-requirements)
 · [Android Kotlin support](https://developer.android.com/build/kotlin-support)
 Initial package/version placeholders are `org.munassiq.app`, code 1, name 0.1.0;
@@ -154,38 +148,12 @@ private server service-account JSON; never bundle that server key. Without Andro
 client configuration the Firebase plugin is skipped and device sync exits safely.
 Configure the backend separately as described in notifications.md.
 
-## Checks currently allowed
+## Verification
 
-```bash
-python3 -B operations/scripts/check_android_source.py
-```
-
-Checks XML parsing, matching Arabic/English string keys, literal resource names,
-absence of location permissions, and disabled Android backup. It is **not** a
-Kotlin parser, compiler, dependency resolver or device test. A disposable text-only
-preparation check also exercised public-certificate scoping and switching back to
-system-CA trust. No TLS handshake was tested by that check.
-
-The small backend additions have real API tests: public/admin APK version metadata,
-data-only FCM payloads with title/body/expiry, and event/service deep-link kind.
-The full backend run passed 197 tests (2026-12-23, workflow 11); that does not
-validate any Android code. Android CI evidence on the same date: workflow 02
-review/lint/preview pass for all variants and workflow 03 device tests pass on
-API 24 and 35 (run IDs in `handoff.md`/`work-log.md`).
-
-## First build — user runs it
-
-The 8.14.9 wrapper JAR was matched to Gradle's published checksum. Android
-Studio sync, Gradle and build verification remain pending for the new toolchain. The equivalent explicit invocation uses the pinned wrapper, with the shared SDK selected for that command:
-
-```text
-ANDROID_HOME=/opt/android-shared/Sdk ANDROID_SDK_ROOT=/opt/android-shared/Sdk ./android/gradlew --project-dir android :app:assembleBackendLiveDebug
-```
-
-This resolves libraries, runs KSP/Room generation, compiles Kotlin/resources and
-packages a debug APK. The user successfully ran the validation build before the latest UI changes. Resolve evidenced build errors;
-do not treat source checks as success. Release signing and release APK distribution
-are separate work; keep signing keys private and stable across updates.
+Run `python3 -B operations/scripts/check_android_source.py` for bilingual
+resources, XML, and manifest checks. Use manual workflow 02 for compilation,
+JVM tests, lint, or APK previews, and workflow 03 for emulator tests. See
+[the handoff](handoff.md) for run results and [the Git guide](git.md) for CI usage.
 
 ## Device acceptance and remaining work
 
@@ -219,10 +187,11 @@ Verify every written flow, then finish gaps found by the build/device run:
   the configured HTTPS APK link. Browser downloads/install instructions are used;
   a debug validation APK was built by the user; release signing and installation remain unverified. Set matching metadata only
   after a real APK exists; do not fabricate an update.
-- Verify the new native finishing work described below on a real device. Specialized
+- Verify the native finishing work on a real device. Specialized
   staff tools remain browser-based; follow/profile displays still need acceptance.
-- Write/run meaningful Android unit/instrumentation tests after the toolchain can
-  execute them. No native test results exist yet.
+- Check the AM/PM default and the **Use 24-hour time** toggle under **Settings →
+  Display** in the Django edition and **Settings → Appearance** in Telegram Live
+  and Demo. Verify event times, opening hours, and time pickers after switching.
 
 Android milestone remains **in progress** until compilation and acceptance pass.
 Production HTTPS, backup/restore, real SMTP/FCM and browser dashboard QA also remain.
@@ -234,59 +203,8 @@ Primary references used for source choices:
 [Android trust configuration](https://developer.android.com/privacy-and-security/security-config),
 [FCM receive behavior](https://firebase.google.com/docs/cloud-messaging/android/receive-messages).
 
-## 2026-10-16 — native finishing implementation
+## Implementation history
 
-- PhotoGallery loads permitted API files into sampled, memory-only bitmaps, with
-  previous/next, a larger dialog, spoken position, error/retry and individual removal
-  in organizer forms. Event/service images and organizer profile photos use it.
-  Upload buttons respect the existing three-event/five-service photo limits.
-- The app sends its display language, so API errors arrive in it. InputSupport still
-  translates known account/content/registration errors into bilingual resources, flattens field errors instead of showing JSON, and provides localized
-  status fallbacks for unknown messages. Unknown English validation text becomes a
-  localized field/status message in Arabic; it is not an exact translation of every
-  future server error. User-authored ban reasons retain their original text.
-- Numeric input supports Arabic/Persian digits and Arabic decimal/group separators.
-  Price serialization retains decimal precision. Email/phone/password/numeric
-  keyboards are selected, with field-labelled parse errors and spoken error updates.
-- Native date/time pickers support event dates, rescheduling, deadlines, quiet hours
-  and working hours. Text entry remains available; local event dates use the selected
-  IANA zone and reject DST gaps/ambiguities. ISO text entry remains Gregorian even
-  when the display calendar is Hijri; display preferences do not change API dates.
-- ReferencePicker searches and appends city/venue pages, preserves choices by ID,
-  resets pages when search/country changes, and offers retry/loading/empty states.
-  ApiClient adapts the actual city's X-Next-Page header to results/next_page internally;
-  the backend API contract is unchanged. Countries/categories/currencies are unpaged
-  in the current API. No API endpoints were invented.
-- Map controls have localized spoken names. Coordinate entry, select-center and a
-  text list provide alternatives to canvas gestures. The embedded map has a bounded
-  scroll area, and existing venue coordinates initialize organizer editing.
-
-XML, resource parity (304 keys), literal resource references, manifest and whitespace
-checks passed. No Gradle, compilation, builds or test-suite work was performed for
-this change. Prior user build success predates this source: rebuild and exercise
-RTL/LTR, TalkBack, small screens, upload/removal, page two/search/country reset,
-invalid dates/numbers, permissions and offline failures before declaring acceptance.
-
-## HTML-inspired native visual refresh
-
-See [design notes](android-design.md). DesignSystem.kt now centralizes the teal/sage
-light/dark scheme, shapes, typography and native glyphs. A bottom bar, clearer
-headers, tonal browse/detail cards, collapsible advanced filters and grouped settings
-adapt ideas from the user's local Material You/One UI/minimal HTML examples.
-313 bilingual resource keys pass source checks. Rebuild and visual/device acceptance
-remain required; no HTML WebView, dependency/version change or build was introduced.
-
-## Release tooling checkpoint
-
-See release.md for environment-only signing, --release in the user-run build helper,
-verified APK publication and domain assetlinks generation. Validation releases are
-rejected. Version code/name remain unchanged. HTTPS service deep links now route
-natively too; autoVerify remains false for static-IP/self-signed deployments and
-can be enabled only for a domain/public-trust configuration. No release build,
-key generation, signing verification or device App Link verification ran.
-
-## Shared workstation paths — 2026-11-14
-
-[The shared Android guide](/opt/android-shared/AGENTS.md) and [current layout](/opt/android-shared/README.md) own workstation paths. All five projects select their pinned wrappers, common Gradle home, JDK 21 and registered future work directories; helpers retain portable CI defaults. Project-local `.gradle`/`.kotlin` caches and two stale old-account JDK configuration files were removed after retention/verification; `.idea`, current project build outputs, exports, credentials, signing and version counters remain unchanged. Aqaqeer's pinned 9.8.2 distribution was downloaded with authorization, verified against the official/project SHA-256 and prepared without invoking Gradle.
-
-The separately authorized retained-data consolidation verified 4,977 dependency files and four extracted distribution trees as byte-identical to their canonical active-cache copies, then removed redundant copies and regeneratable caches (97,856 readable files, 11,478,857,070 bytes). No artifacts were missing and no identity conflicts were found; binary resolver/cache metadata was never merged. Keystores, configuration and original verification/APK outputs are preserved privately under `maintenance/organization-20261114/retained-consolidation/preserved`. The current result/administrator receipt there records the remaining old-account daemon cleanup status. Public dependency hashes, wrapper/cache paths, distribution availability, document references and whitespace are checked separately from runtime. No Gradle/build/test/lint/device command accompanied this maintenance; compilation, IDE sync, cache reuse and runtime behavior remain unverified. Earlier stage inventories are historical; removed regeneratable caches are no longer available for byte-for-byte rollback.
+See the [work log](work-log.md) for the native finishing work, release tooling,
+and shared-workstation changes. The [design notes](android-design.md) cover the
+shared UI and [the release guide](release.md) covers signing and App Links.

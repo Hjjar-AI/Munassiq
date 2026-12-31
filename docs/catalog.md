@@ -106,7 +106,6 @@ items are removed. Account export includes owned revision payloads, registration
 reminders, reports/feedback, profile and uploaded-media metadata; credentials and
 security secrets are excluded.
 
-Delivery now uses the separately configured worker in [notifications.md](notifications.md).
-Firebase is disabled by default and actual phone delivery remains unverified. Web share/fallback pages and
-APK links arrive with the dashboard/Android milestones. No production HTTPS, real
-SMTP/FCM, scheduled service installation or Android runtime has been verified.
+Use [the notification worker](notifications.md) for delivery and [the dashboard
+guide](dashboard.md) for public event pages and APK links. See [the handoff](handoff.md)
+for current verification.
