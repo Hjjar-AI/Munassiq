@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,7 +82,7 @@ internal fun ServiceAvailability(hours: ServiceHours?, open: Boolean, now: Insta
             val opening = if (next.toLocalDate() == localDate) {
                 stringResource(R.string.tg_opens_today, clock)
             } else {
-                val date = catalogCalendarDate(next.toLocalDate(), context.resources.configuration.locales[0], weekday = true)
+                val date = catalogCalendarDate(next.toLocalDate(), LocalConfiguration.current.locales[0], weekday = true)
                 stringResource(R.string.tg_opens_on, date, clock)
             }
             "$closed · $opening"

@@ -7,12 +7,14 @@ and [work log](work-log.md).
 ## Where the project stands
 
 Milestones 1–5 are implemented, and the Android editions are in milestone 6
-acceptance. The December 31 checks for the AM/PM and Telegram catalog changes
-passed on `Final` at `0b52874`. Emulator, lint, and physical-device verification of
-this revision are pending. See the December 23 checkpoint for earlier full Android
-CI evidence. [Repository checks](https://github.com/Hjjar-AI/Munassiq/actions/runs/52935967826)
-· [Android JVM tests](https://github.com/Hjjar-AI/Munassiq/actions/runs/52936000061)
-· [Android preview build](https://github.com/Hjjar-AI/Munassiq/actions/runs/52935942554)
+acceptance. On `Final` at `1a52986`, repository checks, Android review, and
+emulator tests on API 24 and 35 passed. Android lint found one Compose locale
+read error shared by Telegram Live and Demo. The local fix uses
+`LocalConfiguration`. Hosted lint on the fix and physical-device acceptance
+remain pending. [Repository checks](https://github.com/Hjjar-AI/Munassiq/actions/runs/53016713905)
+· [Android review](https://github.com/Hjjar-AI/Munassiq/actions/runs/53016718627)
+· [Emulator tests](https://github.com/Hjjar-AI/Munassiq/actions/runs/53016723074)
+· [Lint findings](https://github.com/Hjjar-AI/Munassiq/actions/runs/53016762150)
 
 Real Firebase, SMTP, and production deployment still need verification. Ship the
 server and app updates together because older apps send no `Accept-Language` and
