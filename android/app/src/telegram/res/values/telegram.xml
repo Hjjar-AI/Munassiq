@@ -424,4 +424,16 @@
   <string name="tg_widget_load_catalog">افتح مُنسّق لعرض الدليل</string>
   <string name="tg_widget_wait_for_update">سيظهر الدليل في التحديث التالي</string>
   <string name="tg_widget_reminder_time">التذكير · %1$s</string>
+  <string name="tg_widget_refreshing">جارٍ التحديث…</string>
+  <string name="tg_widget_refresh_failed">تعذّر تحديث الدليل. حاول مجددًا.</string>
+  <string name="tg_reminder_ringing">رنين تذكيرات الفعاليات المحفوظة</string>
+  <string name="tg_reminder_ringing_hint">تنبيه شبيه بالمكالمة برنين قصير. في وضع الاهتزاز، يهتز الهاتف فقط.</string>
+  <string name="tg_reminder_call_title">اتصال تذكير · %1$s</string>
+  <string name="tg_dismiss_reminder">إغلاق التنبيه</string>
+  <string name="tg_open_reminder_event">فتح الفعالية</string>
+  <string name="tg_reminder_ringtone">نغمة الرنين</string>
+  <string name="tg_ringtone_mellow">رنين هادئ</string>
+  <string name="tg_ringtone_classic">رنين تقليدي</string>
+  <string name="tg_ringtone_chime">جرس ناعم</string>
+  <string name="tg_ringtone_channel">رنين التذكير · %1$s</string>
 </resources>

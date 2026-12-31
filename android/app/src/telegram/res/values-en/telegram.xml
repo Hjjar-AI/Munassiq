@@ -388,4 +388,16 @@
   <string name="tg_widget_load_catalog">Open Munassiq to load the catalog</string>
   <string name="tg_widget_wait_for_update">Catalog updates at the next refresh</string>
   <string name="tg_widget_reminder_time">Reminder · %1$s</string>
+  <string name="tg_widget_refreshing">Refreshing…</string>
+  <string name="tg_widget_refresh_failed">Could not refresh the catalog. Retry.</string>
+  <string name="tg_reminder_ringing">Ring for saved-event reminders</string>
+  <string name="tg_reminder_ringing_hint">A call-style alert with a brief ring. In vibrate mode, the phone only vibrates.</string>
+  <string name="tg_reminder_call_title">Reminder call · %1$s</string>
+  <string name="tg_dismiss_reminder">Dismiss alert</string>
+  <string name="tg_open_reminder_event">Open event</string>
+  <string name="tg_reminder_ringtone">Ringtone</string>
+  <string name="tg_ringtone_mellow">Mellow ring</string>
+  <string name="tg_ringtone_classic">Classic phone</string>
+  <string name="tg_ringtone_chime">Soft chime</string>
+  <string name="tg_ringtone_channel">Reminder ring · %1$s</string>
 </resources>

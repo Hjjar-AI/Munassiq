@@ -22,6 +22,8 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
     val prefs = scope.preferences
     val hours = remember(snapshot.project, scope.version) { prefs.alertHours(snapshot.project) }
     val categories = remember(snapshot.project, scope.version) { prefs.alertCategories(snapshot.project) }
+    val ringing = remember(scope.version) { prefs.reminderRinging }
+    val ringtone = remember(scope.version) { prefs.reminderRingtone }
     val favoriteReminder = remember(snapshot.project, scope.version) { prefs.favoriteReminder(snapshot.project) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scope.onPreference() }
     var testResult by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -33,7 +35,8 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
         if (granted) sendTest() else testResult = R.string.tg_test_notification_blocked
     }
     // Reminders and new events can be turned off one by one in Android, so only what is in use here counts.
-    val channels = listOfNotNull(reminderChannel.takeIf { favoriteReminder != null }, alertsChannel.takeIf { hours > 0 })
+    val channels = reminderNotificationChannels(prefs).takeIf { favoriteReminder != null || ringing }.orEmpty() +
+        listOfNotNull(alertsChannel.takeIf { hours > 0 })
     if (channels.isNotEmpty()) BlockedNotifications(channels, scope.version)
     GroupCard(title = stringResource(R.string.tg_reminders_section)) {
         GroupCardBody {
@@ -42,6 +45,19 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
                 prefs.setFavoriteReminder(snapshot.project, minutes)
                 scope.onPreference()
                 if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        ToggleRow(stringResource(R.string.tg_reminder_ringing), ringing, subtitle = stringResource(R.string.tg_reminder_ringing_hint)) {
+            prefs.reminderRinging = it
+            testResult = null
+            scope.onPreference()
+        }
+        if (ringing) GroupCardBody {
+            TelegramChoice(stringResource(R.string.tg_reminder_ringtone),
+                ReminderRingtone.entries.map { it.name to stringResource(it.label) }, ringtone.name) {
+                prefs.reminderRingtone = ReminderRingtone.valueOf(it)
+                testResult = null
+                scope.onPreference()
             }
         }
     }

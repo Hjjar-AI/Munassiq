@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,7 +76,6 @@ internal fun TelegramScreen(
     val draft = workspace.drafts[actor]?.takeIf { editor }
     val draftBase = draft?.base ?: current?.id
     val context = LocalContext.current
-    val touchView = LocalView.current
     val display = remember(context) { context.getSharedPreferences("display", 0) }
     val preferences = remember(context) { TelegramPreferences(context) }
     var themePreference by rememberSaveable { mutableStateOf(display.getString("theme", "system") ?: "system") }
@@ -219,15 +216,11 @@ internal fun TelegramScreen(
                 offer(if (reminded) R.string.tg_unsaved_reminder else R.string.tg_unsaved, R.string.tg_undo) {
                     model.toggleBookmark(target.id, applyDefaultReminder = false)
                 }
-            } else {
-                touchView.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM
-                    else HapticFeedbackConstants.VIRTUAL_KEY)
-                if (Build.VERSION.SDK_INT >= 33 && !preferences.favoriteReminderPermissionRequested &&
-                    preferences.reminders(workspaceKey)[target.id]?.let { target.start?.isAfter(model.now().plusSeconds(it * 60L)) } == true &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    preferences.favoriteReminderPermissionRequested = true
-                    reminderPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+            } else if (Build.VERSION.SDK_INT >= 33 && !preferences.favoriteReminderPermissionRequested &&
+                preferences.reminders(workspaceKey)[target.id]?.let { target.start?.isAfter(model.now().plusSeconds(it * 60L)) } == true &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                preferences.favoriteReminderPermissionRequested = true
+                reminderPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }

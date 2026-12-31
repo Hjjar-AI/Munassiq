@@ -5,9 +5,15 @@ import android.content.Context
 import org.munassiq.app.ui.isFirstLaunch
 import org.munassiq.app.ui.showMunassiqStartup
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.ComponentActivity
@@ -247,8 +253,10 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         val workspace = session.state
         val project = workspace.connection?.project
         if (applyDefaultReminder && project != null && id in workspace.bookmarks) {
+            val context = getApplication<Application>()
+            playFavoritePulse(context)
             workspace.published?.listings?.firstOrNull { it.id == id }?.let { listing ->
-                TelegramPreferences(getApplication<Application>()).applyFavoriteReminder(project, listing, session.now())
+                TelegramPreferences(context).applyFavoriteReminder(project, listing, session.now())
             }
         }
     }
@@ -399,6 +407,29 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     internal fun simulate(action: DemoAction) = execute(after = { view.value = view.value.copy(simulated = action) }) {
         demoAction(action)
         if (action == DemoAction.RESET) runCatching { CatalogWidgets.clear(getApplication()) }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun playFavoritePulse(context: Context) {
+    val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+        context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+    } else {
+        context.getSystemService(Vibrator::class.java)
+    } ?: return
+    if (!vibrator.hasVibrator()) return
+
+    val duration = 35L
+    if (Build.VERSION.SDK_INT >= 33) {
+        vibrator.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE),
+            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
+    } else {
+        val touch = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).build()
+        if (Build.VERSION.SDK_INT >= 26) {
+            vibrator.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE), touch)
+        } else {
+            vibrator.vibrate(duration, touch)
+        }
     }
 }
 

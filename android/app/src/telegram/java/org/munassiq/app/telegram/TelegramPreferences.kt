@@ -27,6 +27,15 @@ internal class TelegramPreferences(context: Context) {
     var privacySeen: Boolean
         get() = values.getBoolean("privacy-seen", false)
         set(value) { values.edit().putBoolean("privacy-seen", value).apply() }
+    var reminderRinging: Boolean
+        get() = values.getBoolean("reminder-ringing", false)
+        set(value) { values.edit().putBoolean("reminder-ringing", value).apply() }
+    var reminderRingtone: ReminderRingtone
+        get() {
+            val selected = values.getString("reminder-ringtone", null)
+            return ReminderRingtone.entries.firstOrNull { it.name == selected } ?: ReminderRingtone.MELLOW
+        }
+        set(value) { values.edit().putString("reminder-ringtone", value.name).apply() }
     var favoriteReminderPermissionRequested: Boolean
         get() = values.getBoolean("favorite-reminder-permission-requested", false)
         set(value) { values.edit().putBoolean("favorite-reminder-permission-requested", value).apply() }

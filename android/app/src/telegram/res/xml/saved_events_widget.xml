@@ -2,7 +2,7 @@
     android:description="@string/tg_widget_saved"
     android:initialLayout="@layout/telegram_event_widget"
     android:minWidth="180dp"
-    android:minHeight="112dp"
+    android:minHeight="152dp"
     android:targetCellWidth="3"
     android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"

@@ -2,6 +2,8 @@ package org.munassiq.app.telegram
 
 import android.content.Context
 import org.json.JSONObject
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import org.munassiq.app.R
 import org.munassiq.app.withDisplayLanguage
 import java.time.DayOfWeek
@@ -28,6 +30,21 @@ internal fun readWidgetWorkspace(context: Context): Pair<Workspace, Instant> {
     val controls = context.getSharedPreferences("demo-controls", Context.MODE_PRIVATE)
     val now = Instant.ofEpochSecond(controls.getLong("clock", sampleTime.epochSecond))
     return WorkspaceFile(context.filesDir.resolve("demo-workspace")).read() to now
+}
+
+internal suspend fun requestWidgetRefresh(context: Context, expectedProject: String?) {
+    val refreshed = withTimeoutOrNull(7_000) {
+        telegramOperationLock.withLock {
+            val mode = createTelegramMode(context)
+            val project = mode.session.state.connection?.project
+            if (project != null && (expectedProject == null || project == expectedProject)) {
+                mode.session.refresh()
+                mode.updateNotifications()
+            }
+        }
+        true
+    } ?: false
+    CatalogWidgets.render(context, refreshFailed = !refreshed)
 }
 
 private class DemoMode(private val context: Context) : TelegramMode {

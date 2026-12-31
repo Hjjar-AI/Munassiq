@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <application>
+        <receiver android:name=".telegram.TelegramReminderDismissReceiver" android:exported="false" />
         <receiver android:name=".telegram.SavedEventsWidget" android:exported="false"
             android:label="@string/tg_widget_saved">
             <intent-filter>

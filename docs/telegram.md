@@ -48,11 +48,17 @@ widget shows one event and its reminder time when available. The upcoming widget
 shows the next two events. Both use the last published catalog saved on the device.
 Android schedules updates around 8 a.m. and 6 p.m. in phone time and can deliver them
 later. Event times use Damascus time. The widgets follow the app’s appearance
-settings.
+settings. Tap **Refresh** at the top left to fetch the latest Telegram catalog
+in Live or refresh from the fictional catalog in Demo. A failed manual refresh
+keeps the saved widget data and offers **Retry**.
 
 Saving a listing gives a short vibration when Android touch feedback is on.
 New notification categories start with vibration enabled. For existing categories,
 open **You → Settings → Notifications → Android notification settings**.
+Enable **Ring for saved-event reminders** in Notifications for a brief call-style
+alert. Choose **Mellow ring** (the default), **Classic phone**, or **Soft chime**.
+Android’s ring, vibrate, and silent modes still apply. **Send test notification**
+previews the current choice.
 
 ## Recover or move a catalog
 

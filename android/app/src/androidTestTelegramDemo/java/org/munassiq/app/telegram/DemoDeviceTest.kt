@@ -381,6 +381,26 @@ class DemoDeviceTest {
             assertEquals(R.drawable.ic_notification, posted.smallIcon.resId)
             assertEquals(string(R.string.tg_test_notification_body),
                 posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+
+            manager.cancel(telegramTestNotificationId)
+            val ring = app.onNodeWithText(string(R.string.tg_reminder_ringing))
+            ring.performScrollTo().assertIsOff().performClick()
+            ring.assertIsOn()
+            val prefs = TelegramPreferences(app.activity)
+            assertEquals(ReminderRingtone.MELLOW, prefs.reminderRingtone)
+            app.onNodeWithText(string(R.string.tg_ringtone_chime)).performScrollTo().performClick()
+            app.runOnIdle { assertEquals(ReminderRingtone.CHIME, prefs.reminderRingtone) }
+            send.performScrollTo().performClick()
+            val title = app.activity.getString(R.string.tg_reminder_call_title, string(R.string.tg_test_notification))
+            app.waitUntil(5_000) {
+                manager.activeNotifications.any { it.id == telegramTestNotificationId &&
+                    it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == title }
+            }
+            val preview = manager.activeNotifications.single { it.id == telegramTestNotificationId }.notification
+            if (Build.VERSION.SDK_INT >= 26) assertEquals(ReminderRingtone.CHIME.channel, preview.channelId)
+            val dismiss = preview.actions.single { it.title.toString() == string(R.string.tg_dismiss_reminder) }
+            dismiss.actionIntent.send()
+            app.waitUntil(5_000) { manager.activeNotifications.none { it.id == telegramTestNotificationId } }
         } finally {
             manager.cancel(telegramTestNotificationId)
         }

@@ -15,6 +15,7 @@ import android.widget.RemoteViews
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.toArgb
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,6 +33,16 @@ abstract class CatalogWidgetProvider(private val saved: Boolean) : AppWidgetProv
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             CatalogWidgets.refreshAction -> updateInBackground(context)
+            CatalogWidgets.manualRefreshAction -> runInBackground(context) { app ->
+                CatalogWidgets.showRefreshing(app)
+                try {
+                    requestWidgetRefresh(app, intent.getStringExtra(CatalogWidgets.refreshProject))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    CatalogWidgets.render(app, refreshFailed = true)
+                }
+            }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> CatalogWidgets.schedule(context)
             else -> super.onReceive(context, intent)
@@ -43,13 +54,18 @@ abstract class CatalogWidgetProvider(private val saved: Boolean) : AppWidgetProv
 
     override fun onDisabled(context: Context) = CatalogWidgets.schedule(context)
 
-    private fun updateInBackground(context: Context, targets: Map<Boolean, IntArray>? = null) {
+    private fun updateInBackground(context: Context, targets: Map<Boolean, IntArray>? = null) =
+        runInBackground(context) { app ->
+            CatalogWidgets.schedule(app)
+            CatalogWidgets.render(app, targets)
+        }
+
+    private fun runInBackground(context: Context, action: suspend (Context) -> Unit) {
         val pending = goAsync()
         val app = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                CatalogWidgets.schedule(app)
-                CatalogWidgets.render(app, targets)
+                action(app)
             } finally {
                 pending?.finish()
             }
@@ -60,6 +76,8 @@ abstract class CatalogWidgetProvider(private val saved: Boolean) : AppWidgetProv
 internal object CatalogWidgets {
     private val renderLock = Any()
     const val refreshAction = "org.munassiq.app.telegram.REFRESH_WIDGETS"
+    const val manualRefreshAction = "org.munassiq.app.telegram.REFRESH_WIDGET_NOW"
+    const val refreshProject = "org.munassiq.app.telegram.WIDGET_PROJECT"
 
     private fun ids(context: Context, manager: AppWidgetManager) = mapOf(
         true to manager.getAppWidgetIds(ComponentName(context, SavedEventsWidget::class.java)),
@@ -85,12 +103,12 @@ internal object CatalogWidgets {
         alarms.setWindow(AlarmManager.RTC, refresh.toEpochMilli(), 90 * 60_000L, alarm)
     }
 
-    fun render(context: Context, targets: Map<Boolean, IntArray>? = null) = synchronized(renderLock) {
+    fun render(context: Context, targets: Map<Boolean, IntArray>? = null, refreshFailed: Boolean = false) = synchronized(renderLock) {
         val manager = AppWidgetManager.getInstance(context) ?: return@synchronized
         val destinations = targets ?: ids(context, manager)
         if (destinations.values.all { it.isEmpty() }) return@synchronized
         val cached = runCatching { readWidgetWorkspace(context) }.getOrNull()
-        update(context, manager, destinations, cached?.first, cached?.second ?: Instant.now())
+        update(context, manager, destinations, cached?.first, cached?.second ?: Instant.now(), refreshFailed = refreshFailed)
     }
 
     fun clear(context: Context) = synchronized(renderLock) {
@@ -101,7 +119,7 @@ internal object CatalogWidgets {
     }
 
     private fun update(context: Context, manager: AppWidgetManager, destinations: Map<Boolean, IntArray>,
-                       workspace: Workspace?, now: Instant, cleared: Boolean = false) {
+                       workspace: Workspace?, now: Instant, cleared: Boolean = false, refreshFailed: Boolean = false) {
         val words = context.withDisplayLanguage(westernDigits = true)
         val preferences = TelegramPreferences(context)
         val project = workspace?.connection?.project
@@ -117,6 +135,10 @@ internal object CatalogWidgets {
             } else null
             val views = RemoteViews(context.packageName, R.layout.telegram_event_widget)
             views.applyAppTheme(context)
+            val refreshLabel = words.getString(if (refreshFailed) R.string.retry else R.string.tg_refresh)
+            views.setTextViewText(R.id.widget_refresh, refreshLabel)
+            views.setContentDescription(R.id.widget_refresh,
+                if (refreshFailed) words.getString(R.string.tg_widget_refresh_failed) else refreshLabel)
             views.setTextViewText(R.id.widget_heading, words.getString(if (saved) R.string.tg_widget_saved else R.string.tg_widget_upcoming))
             views.setTextViewText(R.id.widget_first, first?.title ?: words.getString(when {
                 cleared -> R.string.tg_widget_wait_for_update
@@ -127,6 +149,7 @@ internal object CatalogWidgets {
             views.visibleText(R.id.widget_first_time, first?.start?.let {
                 catalogEventTime(words, it, null, catalogZone, dayOnOwnLine = false)
             })
+            views.setViewVisibility(R.id.widget_secondary_card, if (second != null || reminder != null) View.VISIBLE else View.GONE)
             views.visibleText(R.id.widget_second, second?.title)
             views.visibleText(R.id.widget_second_time, when {
                 reminder != null -> words.getString(R.string.tg_widget_reminder_time,
@@ -139,17 +162,29 @@ internal object CatalogWidgets {
             if (saved && project != null) open.putExtra(telegramSavedUpdatesExtra, project)
             views.setOnClickPendingIntent(R.id.widget_content, PendingIntent.getActivity(context, if (saved) 401 else 402, open,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            val provider = if (saved) SavedEventsWidget::class.java else UpcomingEventsWidget::class.java
+            val refresh = Intent(context, provider).setAction(manualRefreshAction).putExtra(refreshProject, project)
+            views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context, 0, refresh,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             manager.updateAppWidget(instances, views)
         }
     }
 
-    fun updateTheme(context: Context) {
+    fun updateTheme(context: Context) = partialUpdate(context) { applyAppTheme(context) }
+
+    fun showRefreshing(context: Context) = partialUpdate(context) {
+        val words = context.withDisplayLanguage(westernDigits = true)
+        val label = words.getString(R.string.tg_widget_refreshing)
+        setTextViewText(R.id.widget_refresh, label)
+        setContentDescription(R.id.widget_refresh, label)
+    }
+
+    private fun partialUpdate(context: Context, change: RemoteViews.() -> Unit) {
         val manager = AppWidgetManager.getInstance(context) ?: return
         val instances = ids(context, manager).values.flatMap { it.asIterable() }.toIntArray()
         if (instances.isEmpty()) return
-        val appearance = RemoteViews(context.packageName, R.layout.telegram_event_widget)
-        appearance.applyAppTheme(context)
-        runCatching { manager.partiallyUpdateAppWidget(instances, appearance) }
+        val views = RemoteViews(context.packageName, R.layout.telegram_event_widget).apply(change)
+        runCatching { manager.partiallyUpdateAppWidget(instances, views) }
     }
 
     private fun RemoteViews.applyAppTheme(context: Context) {
@@ -167,11 +202,21 @@ internal object CatalogWidgets {
         val accent = if (Build.VERSION.SDK_INT >= 31 && TelegramPreferences(context).dynamicColor) {
             (if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)).primary.toArgb()
         } else context.getColor(if (dark) R.color.telegram_widget_accent_dark else R.color.telegram_widget_accent)
-        setInt(R.id.widget_content, "setBackgroundResource", background)
-        setTextColor(R.id.widget_heading, accent)
-        for (id in listOf(R.id.widget_first, R.id.widget_first_time, R.id.widget_second, R.id.widget_second_time)) {
-            setTextColor(id, ink)
+        val card = when {
+            theme == CatalogThemeMode.BLACK -> R.drawable.telegram_widget_card_black
+            dark -> R.drawable.telegram_widget_card_dark
+            else -> R.drawable.telegram_widget_card
         }
+        val metadata = context.getColor(if (dark) R.color.telegram_widget_metadata_dark else R.color.telegram_widget_metadata)
+        setInt(R.id.widget_content, "setBackgroundResource", background)
+        setInt(R.id.widget_primary_card, "setBackgroundResource", card)
+        setInt(R.id.widget_secondary_card, "setBackgroundResource", card)
+        setTextColor(R.id.widget_refresh, accent)
+        setTextColor(R.id.widget_heading, accent)
+        setTextColor(R.id.widget_first, ink)
+        setTextColor(R.id.widget_second, ink)
+        setTextColor(R.id.widget_first_time, metadata)
+        setTextColor(R.id.widget_second_time, metadata)
     }
 
     private fun RemoteViews.visibleText(id: Int, text: String?) {

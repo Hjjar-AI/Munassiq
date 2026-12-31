@@ -6,4 +6,9 @@
     <color name="telegram_widget_background_black">#101511</color>
     <color name="telegram_widget_text_dark">#E0E7E1</color>
     <color name="telegram_widget_accent_dark">#9BD5C5</color>
+    <color name="telegram_widget_card">#F8F7EF</color>
+    <color name="telegram_widget_card_dark">#2D3831</color>
+    <color name="telegram_widget_card_black">#1A211C</color>
+    <color name="telegram_widget_metadata">#4A5D50</color>
+    <color name="telegram_widget_metadata_dark">#BFCDC3</color>
 </resources>
