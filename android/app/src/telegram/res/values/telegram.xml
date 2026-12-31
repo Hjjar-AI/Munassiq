@@ -182,7 +182,6 @@
     <string name="tg_join">الانضمام إلى الدليل</string>
     <string name="tg_join_hint">اختر ملف الدعوة أو النسخة الاحتياطية التي تلقيتها وأدخل كلمة المرور.</string>
     <string name="tg_leave_changes">هل تريد مغادرة الشاشة وتجاهل التغييرات غير المحفوظة؟</string>
-    <string name="tg_listing_info">معلومات العنصر</string>
     <string name="tg_map_east">شرق</string>
     <string name="tg_map_named_preview">خريطة %1$s</string>
     <string name="tg_map_north">شمال</string>
@@ -264,8 +263,8 @@
     <string name="tg_your_role">دورك</string>
     <string name="tg_yours">مسودتك</string>
     <string name="tg_already_connected">هذا الجهاز متصل بدليل بالفعل. راجع بيانات الجهاز في الإعدادات قبل الاتصال بدليل آخر.</string>
-  <string name="tg_filters">عوامل التصفية</string>
-  <string name="tg_filters_count">عوامل التصفية (%1$d)</string>
+  <string name="tg_filters">تصفية</string>
+  <string name="tg_filters_count">تصفية (%1$d)</string>
   <string name="tg_clear_filters">مسح عوامل التصفية</string>
   <string name="tg_verified_at">تم التحقق · %1$s</string>
   <string name="tg_just_now">الآن</string>
@@ -302,14 +301,6 @@
     <item quantity="few">قبل %1$d دقائق</item>
     <item quantity="many">قبل %1$d دقيقة</item>
     <item quantity="other">قبل %1$d دقيقة</item>
-  </plurals>
-  <plurals name="tg_listing_count">
-    <item quantity="zero">لا توجد نتائج</item>
-    <item quantity="one">نتيجة واحدة</item>
-    <item quantity="two">نتيجتان</item>
-    <item quantity="few">%1$d نتائج</item>
-    <item quantity="many">%1$d نتيجة</item>
-    <item quantity="other">%1$d نتيجة</item>
   </plurals>
   <plurals name="tg_reminder_minutes">
     <item quantity="zero">عند البدء</item>
@@ -375,4 +366,42 @@
   <string name="tg_saved_event_old_time">الموعد السابق: %1$s</string>
   <string name="tg_saved_event_new_time">الموعد الجديد: %1$s</string>
   <string name="tg_dismiss_saved_update">إخفاء التحديث</string>
+  <string name="tg_about_event">عن الفعالية</string>
+  <string name="tg_about_service">عن الخدمة</string>
+  <string name="tg_location_section">الموقع</string>
+  <string name="tg_online_place">عبر الإنترنت</string>
+  <string name="tg_hours_unavailable">ساعات العمل غير متاحة</string>
+  <string name="tg_opens_today">يفتح اليوم الساعة %1$s</string>
+  <string name="tg_opens_on">يفتح %1$s الساعة %2$s</string>
+  <string name="tg_view_lecture_pdf">عرض ملف المحاضرة (PDF)</string>
+  <string name="tg_view_pdf">عرض ملف PDF</string>
+  <string name="tg_registration_unavailable">التسجيل غير متاح</string>
+  <string name="tg_catalog_offline">غير متصل · بيانات محفوظة</string>
+  <string name="tg_catalog_stale">تحتاج إلى تحديث · آخر تحقق %1$s</string>
+  <string name="tg_address_copied">تم نسخ العنوان</string>
+  <string name="tg_coordinates_copied">تم نسخ الإحداثيات</string>
+  <plurals name="tg_event_count">
+    <item quantity="zero">لا فعاليات</item>
+    <item quantity="one">فعالية واحدة</item>
+    <item quantity="two">فعاليتان</item>
+    <item quantity="few">%1$d فعاليات</item>
+    <item quantity="many">%1$d فعالية</item>
+    <item quantity="other">%1$d فعالية</item>
+  </plurals>
+  <plurals name="tg_service_count">
+    <item quantity="zero">لا خدمات</item>
+    <item quantity="one">خدمة واحدة</item>
+    <item quantity="two">خدمتان</item>
+    <item quantity="few">%1$d خدمات</item>
+    <item quantity="many">%1$d خدمة</item>
+    <item quantity="other">%1$d خدمة</item>
+  </plurals>
+  <plurals name="tg_update_count">
+    <item quantity="zero">لا تحديثات</item>
+    <item quantity="one">تحديث واحد</item>
+    <item quantity="two">تحديثان</item>
+    <item quantity="few">%1$d تحديثات</item>
+    <item quantity="many">%1$d تحديثًا</item>
+    <item quantity="other">%1$d تحديث</item>
+  </plurals>
 </resources>

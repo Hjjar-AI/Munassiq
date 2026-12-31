@@ -1,6 +1,5 @@
 package org.munassiq.app.ui
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,8 +37,6 @@ import java.time.ZoneOffset
 import java.time.chrono.HijrahDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
-import java.time.format.FormatStyle
-import java.time.temporal.TemporalAccessor
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +62,7 @@ internal fun CatalogDateDialog(initial: LocalDate, onClose: () -> Unit, onPick: 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CatalogTimeDialog(initial: LocalTime, onClose: () -> Unit, halfHour: Boolean = false, onPick: (LocalTime) -> Unit) {
-    val state = rememberTimePickerState(initial.hour, initial.minute, DateFormat.is24HourFormat(LocalContext.current))
+    val state = rememberTimePickerState(initial.hour, initial.minute, uses24HourClock(LocalContext.current))
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.choose_time)) },
@@ -123,10 +120,10 @@ internal fun CatalogTimeButton(
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val time = LocalTime.ofSecondOfDay(minutes.coerceIn(0, 1439).toLong() * 60)
-    val display = if (minutes == 1440) "24:00" else DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT).format(time)
+    val context = LocalContext.current
     Column(modifier) {
-        PickerField(caption, technicalText(display), Glyph.CLOCK) { open = true }
-        if (endOfDay && minutes != 1440) TextButton(onClick = { onPick(1440) }) { Text("24:00") }
+        PickerField(caption, catalogMinuteClock(context, minutes), Glyph.CLOCK) { open = true }
+        if (endOfDay && minutes != 1440) TextButton(onClick = { onPick(1440) }) { Text(catalogMinuteClock(context, 1440)) }
     }
     if (open) CatalogTimeDialog(time, { open = false }, halfHour = halfHour) {
         open = false
@@ -162,9 +159,8 @@ internal fun CatalogScheduleDay(
     if (expanded) GroupCardBody(content)
 }
 
-internal fun catalogDateTime(value: TemporalAccessor, locale: Locale): String =
-    DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-        .withLocale(locale).withDecimalStyle(DecimalStyle.STANDARD).format(value)
+internal fun catalogDateTime(value: LocalDateTime, locale: Locale, twentyFourHours: Boolean = false): String =
+    catalogCalendarDate(value.toLocalDate(), locale) + " · " + catalogClock(value.toLocalTime(), locale, twentyFourHours)
 
 internal fun catalogHijri(date: LocalDate, locale: Locale): String = runCatching {
     DateTimeFormatter.ofPattern("d MMM yyyy G", locale).withDecimalStyle(DecimalStyle.STANDARD)

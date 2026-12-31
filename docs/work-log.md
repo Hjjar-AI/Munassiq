@@ -644,3 +644,16 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
 - The Django backend continues to send lifecycle notices to active
   registrants and waitlisted users. A reminder by itself does not subscribe
   a backend user to those registration notices.
+
+## 2026-12-31 — Android clock format and Telegram catalog polish
+
+- The Android apps now default to AM/PM. The display settings in the Django
+  edition and Appearance settings in Telegram Live and Demo offer a local
+  24-hour switch. Event times, weekly hours, schedules, and time pickers use
+  the chosen format. Manual date/time entry and stored values keep their
+  existing formats.
+- The Telegram Events and Services tabs show localized counts that stay steady
+  during search. They count additions and edits observed in verified publications
+  during the current app session. Detail pages group location and contact actions
+  and show service availability and its next opening in the service's time zone.
+- Source checks passed. Android compilation and device acceptance are pending.

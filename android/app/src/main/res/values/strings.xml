@@ -479,4 +479,6 @@
   <string name="import_draft_remove">إزالة المسودة</string>
   <string name="import_draft_remove_question">هل تريد إزالة هذه المسودة المحلية؟</string>
   <string name="import_drafts_saved">حُفظت المسودات المحددة.</string>
+    <string name="use_24_hour_clock">عرض الوقت بنظام 24 ساعة</string>
+    <string name="end_of_day_clock">%1$s (نهاية اليوم)</string>
 </resources>

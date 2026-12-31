@@ -454,4 +454,6 @@
   <string name="import_draft_remove">Remove draft</string>
   <string name="import_draft_remove_question">Remove this local draft?</string>
   <string name="import_drafts_saved">Selected drafts saved.</string>
+    <string name="use_24_hour_clock">Use 24-hour time</string>
+    <string name="end_of_day_clock">%1$s (end of day)</string>
 </resources>

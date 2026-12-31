@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -33,13 +34,13 @@ import java.time.temporal.ChronoUnit
 
 internal const val telegramCatalogListTag = "telegram-catalog-list"
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun TelegramCatalogList(
     view: TelegramView, kind: ListingKind, turn: Turn?, now: Instant, trusted: Boolean, draft: Draft?,
     archiveDelay: Int, archiveVisible: Boolean, preferenceVersion: Int, onArchive: (Boolean) -> Unit,
     onRefresh: () -> Unit, onDetails: (String) -> Unit, onBookmark: (Listing) -> Unit, onReview: () -> Unit,
-    onAbandon: () -> Unit, onNewListing: (() -> Unit)?, canCreateDraft: Boolean
+    onAbandon: () -> Unit, onNewListing: (() -> Unit)?, canCreateDraft: Boolean, updates: Set<String> = emptySet()
 ) {
     var query by rememberSaveable(kind) { mutableStateOf("") }
     var period by rememberSaveable(kind) { mutableStateOf("all") }
@@ -71,6 +72,11 @@ internal fun TelegramCatalogList(
         matchingListings(shown, filter, workspace.bookmarks, now, archiveVisible)
     }
     val visible = if (event) matches.filter { isArchived(it, archiveDelay, now) == archiveVisible } else matches
+    val count = if (query.isBlank()) visible.size else {
+        matchingListings(shown, filter.copy(query = ""), workspace.bookmarks, now, archiveVisible)
+            .count { !event || isArchived(it, archiveDelay, now) == archiveVisible }
+    }
+    val updated = shown.count { it.id in updates && (!event || isArchived(it, archiveDelay, now) == archiveVisible) }
     val filterCount = filter.count + if (event && archiveVisible) 1 else 0
     fun clearFilters() {
         period = "all"; category = ""; hasMap = false; savedOnly = false; categoryRemoved = false
@@ -85,7 +91,7 @@ internal fun TelegramCatalogList(
             customActions = listOf(CustomAccessibilityAction(refreshLabel) { onRefresh(); true })
         }) {
         LazyColumn(Modifier.fillMaxSize().testTag(telegramCatalogListTag).padding(horizontal = CatalogGutter), state = rememberLazyListState(),
-            contentPadding = PaddingValues(vertical = CatalogGap), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
+            contentPadding = PaddingValues(top = 4.dp, bottom = CatalogGap), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (pending && current == null && workspace.attempt?.commitStarted == false && !view.busy) item {
                 TextButton(onClick = onAbandon) { Text(stringResource(R.string.tg_abandon)) }
             }
@@ -95,21 +101,43 @@ internal fun TelegramCatalogList(
             if (current != null) {
                 item(key = "controls") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (view.error != Problem.CONNECTION) VerifiedLine(workspace.refreshed, now)
-                        CatalogSearch(query) { query = it }
+                        val configuration = LocalConfiguration.current
+                        val filterButton: @Composable () -> Unit = {
+                            OutlinedButton(onClick = { filtersOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                Text(if (filterCount == 0) stringResource(R.string.tg_filters) else stringResource(R.string.tg_filters_count, filterCount))
+                            }
+                        }
+                        if (configuration.screenWidthDp < 360 || configuration.fontScale >= 1.4f) {
+                            CatalogSearch(query) { query = it }
+                            filterButton()
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CatalogSearch(query, Modifier.weight(1f)) { query = it }
+                                filterButton()
+                            }
+                        }
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val countId = if (event) R.plurals.tg_event_count else R.plurals.tg_service_count
+                            val total = pluralStringResource(countId, count, count)
+                            val text = if (updated == 0) total else total + " · " +
+                                pluralStringResource(R.plurals.tg_update_count, updated, updated)
+                            Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            VerifiedLine(workspace.refreshed, now, offline = view.error == Problem.CONNECTION)
+                        }
                         if (categoryRemoved) InlineBanner(stringResource(R.string.tg_category_filter_removed), Tone.Info,
                             onDismiss = { categoryRemoved = false }, live = true)
-                        FilterRow(filterCount, onOpen = { filtersOpen = true }, onClear = ::clearFilters) {
-                            if (onNewListing != null) Button(onClick = onNewListing, enabled = canCreateDraft && !view.busy,
-                                modifier = Modifier.testTag(telegramNewListingTag)) {
-                                AppGlyph(Glyph.PLUS, Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(stringResource(kind.newLabel()))
+                        if (onNewListing != null || filterCount > 0) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (onNewListing != null) Button(onClick = onNewListing, enabled = canCreateDraft && !view.busy,
+                                    modifier = Modifier.testTag(telegramNewListingTag)) {
+                                    AppGlyph(Glyph.PLUS, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(stringResource(kind.newLabel()))
+                                }
+                                if (filterCount > 0) TextButton(onClick = ::clearFilters) { Text(stringResource(R.string.tg_clear_filters)) }
                             }
                         }
                         if (onNewListing != null && workspace.move != null) DisabledReason(stringResource(R.string.tg_move_blocks_draft))
-                        Text(pluralStringResource(R.plurals.tg_listing_count, visible.size, visible.size),
-                            style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (visible.isEmpty()) item {
@@ -117,9 +145,10 @@ internal fun TelegramCatalogList(
                         actionLabel = stringResource(R.string.tg_clear_filters).takeIf { filterCount > 0 },
                         onAction = ::clearFilters)
                 }
-                for ((date, entries) in visible.groupBy { if (event) it.start?.atZone(catalogZone)?.toLocalDate() else null }) {
+                for ((index, group) in visible.groupBy { if (event) it.start?.atZone(catalogZone)?.toLocalDate() else null }.entries.withIndex()) {
+                    val (date, entries) = group
                     if (date != null) item(key = "date:$date") {
-                        Column {
+                        Column(Modifier.padding(top = if (index == 0) 0.dp else 8.dp)) {
                             SectionHeader(telegramDay(date))
                             TelegramHijriCaption(date)
                         }
@@ -128,7 +157,7 @@ internal fun TelegramCatalogList(
                         val unpublished = draft?.changes?.containsKey(listing.id) == true
                         ListingCard(listing, listing.isOngoing(now), listing.hours?.isOpen(now) == true,
                             listing.id in workspace.bookmarks, unpublished, groupedDay = date != null, bookmarkEnabled = !view.busy,
-                            onBookmark = if (unpublished || !event) null else ({ onBookmark(listing) })) { onDetails(listing.id) }
+                            onBookmark = if (unpublished) null else ({ onBookmark(listing) })) { onDetails(listing.id) }
                     }
                 }
             } else if (!pending) item {
@@ -170,7 +199,7 @@ private fun DutyHeader(current: Snapshot, actor: String?, turn: Turn?, now: Inst
 }
 
 @Composable
-private fun VerifiedLine(refreshed: Instant?, now: Instant) {
+private fun VerifiedLine(refreshed: Instant?, now: Instant, offline: Boolean) {
     val context = LocalContext.current
     val minutes = refreshed?.let { Duration.between(it, now).toMinutes().coerceAtLeast(0) }
     val time = when {
@@ -179,22 +208,15 @@ private fun VerifiedLine(refreshed: Instant?, now: Instant) {
         minutes < 60 -> pluralStringResource(R.plurals.tg_minutes_ago, minutes.toInt(), minutes)
         else -> telegramMoment(context, refreshed)
     }
-    Text(if (time == null) stringResource(R.string.tg_verified) else stringResource(R.string.tg_verified_at, time),
-        style = MaterialTheme.typography.labelMedium, color = toneContent(Tone.Success))
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FilterRow(count: Int, onOpen: () -> Unit, onClear: () -> Unit, create: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(onClick = onOpen) {
-            AppGlyph(Glyph.FILTER, Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(if (count == 0) stringResource(R.string.tg_filters) else stringResource(R.string.tg_filters_count, count))
-        }
-        create()
-        if (count > 0) TextButton(onClick = onClear) { Text(stringResource(R.string.tg_clear_filters)) }
+    val stale = minutes != null && minutes >= 24 * 60
+    val caption = when {
+        offline -> stringResource(R.string.tg_catalog_offline)
+        stale -> stringResource(R.string.tg_catalog_stale, time.orEmpty())
+        time == null -> stringResource(R.string.tg_verified)
+        else -> stringResource(R.string.tg_verified_at, time)
     }
+    Text(caption, style = MaterialTheme.typography.labelMedium,
+        color = if (offline || stale) toneContent(Tone.Warning) else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** [archive] is null for services, which have no dates and so no archive. */

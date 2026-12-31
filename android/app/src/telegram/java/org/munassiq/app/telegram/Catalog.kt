@@ -6,6 +6,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.UUID
 
 // Damascus has observed UTC+03 year-round since 2022. Old Android tzdata can still apply the former offset.
@@ -82,7 +83,7 @@ internal enum class ServiceType { CLINIC, CONTACT, AT_PLACE, OTHER }
 internal data class Category(val id: String, val name: String)
 internal data class HoursWindow(val start: Int, val end: Int)
 internal data class ServiceHours(val zone: String, val weekly: Map<DayOfWeek, List<HoursWindow>>) {
-    private fun timeZone(): ZoneId = if (zone == "Asia/Damascus") catalogZone else ZoneId.of(zone)
+    fun timeZone(): ZoneId = if (zone == "Asia/Damascus") catalogZone else ZoneId.of(zone)
 
     fun validate() {
         requireCatalog(zone in ZoneId.getAvailableZoneIds(), Problem.INPUT)
@@ -96,6 +97,21 @@ internal data class ServiceHours(val zone: String, val weekly: Map<DayOfWeek, Li
         val local = now.atZone(timeZone())
         val minute = local.hour * 60 + local.minute
         return weekly[local.dayOfWeek].orEmpty().any { minute >= it.start && minute < it.end }
+    }
+
+    fun nextOpening(now: Instant): ZonedDateTime? {
+        val zone = timeZone()
+        val today = now.atZone(zone).toLocalDate()
+        return (0L..7L).asSequence().flatMap { offset ->
+            val day = today.plusDays(offset).atStartOfDay()
+            weekly[day.dayOfWeek].orEmpty().asSequence().flatMap { window ->
+                val scheduled = day.plusMinutes(window.start.toLong())
+                val transition = zone.rules.getTransition(scheduled)
+                val start = if (transition?.isGap == true) transition.dateTimeAfter else scheduled
+                if (start >= day.plusMinutes(window.end.toLong())) emptySequence()
+                else zone.rules.getValidOffsets(start).asSequence().map { ZonedDateTime.ofLocal(start, zone, it) }
+            }
+        }.filter { it.toInstant().isAfter(now) }.minOrNull()
     }
 }
 

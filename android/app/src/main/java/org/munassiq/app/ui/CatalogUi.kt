@@ -98,8 +98,8 @@ fun CatalogCard(
 
 @Composable
 internal fun CatalogListingCard(onClick: (() -> Unit)?, content: @Composable () -> Unit) {
-    CatalogCard(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-        contentSpacing = 6.dp, content = content)
+    CatalogCard(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        contentSpacing = 4.dp, content = content)
 }
 
 /** Tonal title card at the top of detail screens; [extra] can hold pills or other metadata. */
@@ -109,7 +109,7 @@ fun CatalogDetailTitle(
     extra: @Composable () -> Unit = {}
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppGlyph(glyph, Modifier.size(22.dp), MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,

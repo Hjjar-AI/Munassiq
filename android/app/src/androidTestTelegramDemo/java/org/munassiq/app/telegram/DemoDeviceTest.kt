@@ -58,6 +58,7 @@ import org.junit.runners.model.Statement
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.munassiq.app.R
+import org.munassiq.app.ui.uses24HourClock
 
 @RunWith(AndroidJUnit4::class)
 class DemoDeviceTest {
@@ -120,10 +121,17 @@ class DemoDeviceTest {
         app.onNodeWithText(app.activity.getString(R.string.you_tab)).performClick()
         app.onNodeWithText(app.activity.getString(R.string.settings)).performClick()
         app.onNodeWithText(app.activity.getString(R.string.tg_settings_appearance)).performClick()
+        val clockSetting = string(R.string.use_24_hour_clock)
+        val clockSwitch = app.onNodeWithText(clockSetting)
+        clockSwitch.performScrollTo().assertIsOff().performClick()
+        clockSwitch.assertIsOn()
+        assertTrue(uses24HourClock(context))
         app.onNodeWithText("English").performScrollTo().performClick()
         app.awaitText("Language")
         assertEquals("en", app.activity.resources.configuration.locales[0].language)
         app.onNodeWithText("Language").assertIsDisplayed()
+        app.onNodeWithText(string(R.string.use_24_hour_clock)).performScrollTo().assertIsOn().performClick()
+        assertFalse(uses24HourClock(context))
         app.onNodeWithText("العربية").performScrollTo().performClick()
         app.awaitText("اللغة")
         assertEquals("ar", app.activity.resources.configuration.locales[0].language)

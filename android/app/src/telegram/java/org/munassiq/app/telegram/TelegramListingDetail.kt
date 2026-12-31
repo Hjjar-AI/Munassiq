@@ -48,12 +48,13 @@ internal fun ListingDetail(
     listing: Listing, categories: List<Category>, view: TelegramView, now: Instant, unpublished: Boolean, canEdit: Boolean,
     preferences: TelegramPreferences, preferenceVersion: Int, onPreference: () -> Unit, onBookmark: () -> Unit,
     onEdit: () -> Unit, onDuplicate: () -> Unit, onRemove: () -> Unit, load: suspend (MapPin) -> ImageBitmap?,
-    open: (String) -> Unit, launch: (Intent, Intent?) -> Unit, copy: (String) -> Unit, share: (String) -> Unit
+    open: (String) -> Unit, launch: (Intent, Intent?) -> Unit, copy: (String, Int) -> Unit, share: (String) -> Unit
 ) {
     val context = LocalContext.current
     val saved = listing.id in view.workspace.bookmarks
     val event = listing.kind == ListingKind.EVENT
     val pin = listing.mapPin
+    val online = listing.isOnlineOnly()
     fun directions() {
         val target = pin ?: return
         val coordinates = "${target.latitudeText},${target.longitudeText}"
@@ -64,14 +65,15 @@ internal fun ListingDetail(
         ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
     })
     CatalogDetailTitle(listing.kind.glyph(), telegramListingTitle(listing.title), titleAction = favorite) {
+        EventHeader(listing.start?.let { catalogEventTime(context, it, listing.end, catalogZone, weekday = true) }, listing.placeLabel(),
+            damascusNotes(listing), placeGlyph = listing.placeGlyph())
+        if (!event) ServiceAvailability(listing.hours, listing.hours?.isOpen(now) == true, now)
         if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), tone = Tone.Warning)
         else if (listing.isOngoing(now)) StatusPill(stringResource(R.string.tg_ongoing), tone = Tone.Success)
-        EventHeader(listing.start?.let { catalogEventTime(context, it, listing.end, catalogZone, weekday = true) }, listing.location, damascusNotes(listing))
         listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
     }
     val start = listing.start
     CatalogListingActions {
-        if (pin != null) QuickAction(Glyph.MAP, stringResource(R.string.tg_directions), onClick = ::directions)
         CatalogSecondaryAction(Glyph.SHARE, stringResource(R.string.share)) {
             val time = start?.let {
                 catalogEventTime(context, it, listing.end, catalogZone, dayOnOwnLine = false) +
@@ -100,6 +102,17 @@ internal fun ListingDetail(
         }
         if (offset != null) BlockedNotifications(listOf(reminderChannel), preferenceVersion)
     }
+    if (!event) listing.hours?.let { hours ->
+        val locale = LocalConfiguration.current.locales[0]
+        val zone = hours.timeZone()
+        GroupCard(title = stringResource(R.string.tg_service_hours)) {
+            GroupCardBody {
+                InfoLine(Glyph.GLOBE, if (hours.zone == "Asia/Damascus") stringResource(R.string.tg_damascus)
+                    else zone.getDisplayName(java.time.format.TextStyle.FULL, locale))
+                WeeklyHoursTable(hours.byDay(), now.atZone(zone).dayOfWeek)
+            }
+        }
+    }
     if (listing.description.isNotBlank()) ExpandableText(listing.description)
     val descriptionLinks = remember(listing.description) {
         Regex("https://[^\\s<>]+").findAll(listing.description).map { it.value.trimEnd('.', ',', ')', '…') }
@@ -111,47 +124,51 @@ internal fun ListingDetail(
         R.string.tg_service_type to listing.serviceType?.let { stringResource(it.labelId()) }.orEmpty(),
         R.string.tg_service_note to listing.serviceTypeNote,
         R.string.tg_speaker to listing.speaker,
-        R.string.tg_topic to listing.topic,
+        R.string.tg_topic to listing.topic.takeUnless { it.trim() == labels.trim() }.orEmpty(),
         R.string.tg_price to if (listing.price.isBlank()) "" else technicalText("${listing.price} ${listing.currency}")
     ).filter { it.second.isNotBlank() }
-    if (facts.isNotEmpty()) GroupCard(title = stringResource(R.string.tg_listing_info)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (facts.isNotEmpty()) GroupCard(title = stringResource(if (event) R.string.tg_about_event else R.string.tg_about_service)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((caption, value) in facts) Column {
                 Text(stringResource(caption), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(value, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
-    listing.hours?.let { hours ->
-        val locale = LocalConfiguration.current.locales[0]
-        val zone = if (hours.zone == "Asia/Damascus") catalogZone else ZoneId.of(hours.zone)
-        GroupCard(title = stringResource(R.string.tg_service_hours)) {
-            GroupCardBody {
-                Text(if (hours.zone == "Asia/Damascus") stringResource(R.string.tg_damascus) else zone.getDisplayName(java.time.format.TextStyle.FULL, locale))
-                val openNow = hours.isOpen(now)
-                StatusPill(stringResource(if (openNow) R.string.tg_open_now else R.string.tg_closed_now), tone = if (openNow) Tone.Success else Tone.Neutral)
-                WeeklyHoursTable(hours.byDay(), now.atZone(zone).dayOfWeek)
+    if (pin != null || listing.location.isNotBlank() || online) GroupCard(title = stringResource(R.string.tg_location_section)) {
+        GroupCardBody {
+            if (online) {
+                if (!event && listing.online.isNotBlank()) {
+                    ActionRow(Glyph.GLOBE, stringResource(R.string.tg_online_place)) { open(listing.online) }
+                } else InfoLine(Glyph.GLOBE, listing.placeLabel())
+            } else {
+                if (pin != null) {
+                    ListingMap(pin, view.demo, load, open, onDirections = ::directions, place = listing.location.ifBlank { listing.title })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = ::directions) {
+                            AppGlyph(Glyph.MAP, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.tg_directions))
+                        }
+                        TextButton(onClick = { copy("${pin.latitudeText}, ${pin.longitudeText}", R.string.tg_coordinates_copied) }) {
+                            AppGlyph(Glyph.COPY, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.tg_copy_coordinates))
+                        }
+                    }
+                }
+                if (listing.location.isNotBlank()) ActionRow(Glyph.COPY, stringResource(R.string.tg_copy_address), trailing = {}) {
+                    copy(listing.location, R.string.tg_address_copied)
+                }
             }
         }
     }
-    if (pin != null || listing.location.isNotBlank()) GroupCard(title = stringResource(R.string.tg_place)) {
-        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (pin != null) 12.dp else 0.dp)) {
-            if (pin != null) ListingMap(pin, view.demo, load, open, onDirections = ::directions, place = listing.location.ifBlank { listing.title })
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (listing.location.isNotBlank()) TextButton(onClick = { copy(listing.location) }) {
-                    Text(stringResource(R.string.tg_copy_address))
-                }
-                if (pin != null) TextButton(onClick = { copy("${pin.latitudeText}, ${pin.longitudeText}") }) {
-                    Text(stringResource(R.string.tg_copy_coordinates))
-                }
-            }
-        }
-    }
-    val links = listOf(listing.online to R.string.tg_online_link, listing.pdf to R.string.tg_pdf_link)
-        .filter { it.first.isNotBlank() }
-    val extraLinks = descriptionLinks - (listing.contactLinks + links.map { it.first } + listing.registration)
+    val pdfLabel = if (event) R.string.tg_view_lecture_pdf else R.string.tg_view_pdf
+    val links = listOf(listing.online.takeIf { event || !online }.orEmpty() to R.string.tg_online_link,
+        listing.pdf to pdfLabel).filter { it.first.isNotBlank() }
+    val extraLinks = descriptionLinks - (listing.contactLinks + links.map { it.first } + listing.registration + listing.online)
     if (listing.contactLinks.isNotEmpty() || links.isNotEmpty() || extraLinks.isNotEmpty()) {
-        GroupCard(title = stringResource(R.string.tg_contact_and_links)) {
+        GroupCard(title = stringResource(if (event) R.string.tg_contact_and_links else R.string.tg_contacts)) {
             listing.contactLinks.forEachIndexed { index, link ->
                 if (index > 0) RowDivider()
                 val (glyph, action) = when {

@@ -2,7 +2,6 @@ package org.munassiq.app.telegram
 
 import android.content.Intent
 import android.provider.CalendarContract
-import android.text.format.DateFormat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -122,9 +121,8 @@ class SharedComposeTest {
                 groupedDay = grouped, open = {})
         }
         val locale = app.activity.resources.configuration.locales[0]
-        val use24Hour = DateFormat.is24HourFormat(app.activity)
-        val start = catalogClock(LocalTime.of(23, 45), locale, use24Hour)
-        val end = catalogClock(LocalTime.of(0, 15), locale, use24Hour)
+        val start = catalogClock(LocalTime.of(23, 45), locale, twentyFourHours = false)
+        val end = catalogClock(LocalTime.of(0, 15), locale, twentyFourHours = false)
         val firstDate = catalogCalendarDate(LocalDate.of(2026, 12, 31), locale)
         val lastDate = catalogCalendarDate(LocalDate.of(2027, 1, 1), locale)
         val lastEndpoint = "$lastDate · $end"
@@ -231,7 +229,7 @@ class SharedComposeTest {
         val second = Listing("second", ListingKind.SERVICE, title = "A library")
         var snapshot by mutableStateOf(Snapshot("filter-fixture", published = now, listings = listOf(first, second),
             categories = listOf(category), rota = ownerRota()))
-        fun resultCount(count: Int) = app.activity.resources.getQuantityString(R.plurals.tg_listing_count, count, count)
+        fun resultCount(count: Int) = app.activity.resources.getQuantityString(R.plurals.tg_service_count, count, count)
         render {
             TelegramCatalogList(TelegramView(workspace = Workspace(published = snapshot), busy = false, ready = true),
                 ListingKind.SERVICE, turn = null, now = now, trusted = true, draft = null, archiveDelay = 0,
@@ -240,6 +238,13 @@ class SharedComposeTest {
         }
 
         app.onNodeWithText(resultCount(2)).assertExists()
+        val search = app.onNode(hasSetTextAction())
+        search.performTextInput("library")
+        search.performImeAction()
+        app.onNodeWithText(resultCount(2)).assertExists()
+        app.onNodeWithText(first.title).assertDoesNotExist()
+        search.performTextReplacement("")
+        search.performImeAction()
         app.onNodeWithText(string(R.string.tg_filters)).performClick()
         app.onNodeWithText(category.name).performScrollTo().performClick()
         app.onNodeWithText(string(R.string.close)).performScrollTo().performClick()
@@ -261,7 +266,7 @@ class SharedComposeTest {
         val snapshot = Snapshot("hours-fixture", published = now,
             listings = listOf(first, first.copy(id = "other", location = "Aleppo"), first.copy(id = "unknown", hours = null)),
             rota = ownerRota())
-        fun resultCount(count: Int) = app.activity.resources.getQuantityString(R.plurals.tg_listing_count, count, count)
+        fun resultCount(count: Int) = app.activity.resources.getQuantityString(R.plurals.tg_service_count, count, count)
         render {
             TelegramCatalogList(TelegramView(workspace = Workspace(published = snapshot), busy = false, ready = true),
                 ListingKind.SERVICE, turn = null, now = now, trusted = true, draft = null, archiveDelay = 0,
@@ -344,7 +349,7 @@ class SharedComposeTest {
                     unpublished = false, canEdit = false, preferences = remember(context) { TelegramPreferences(context) },
                     preferenceVersion = 0, onPreference = {}, onBookmark = {}, onEdit = {}, onDuplicate = {}, onRemove = {},
                     load = { null }, open = {}, launch = { primary, fallback -> launched += primary to fallback },
-                    copy = {}, share = { shared = it })
+                    copy = { _, _ -> }, share = { shared = it })
             }
         }
 

@@ -99,6 +99,7 @@ private fun AppearanceSettings(scope: SettingsScope, theme: String, onLanguage: 
             preferences.dynamicColor = it
             scope.onPreference()
         }
+        CatalogClockSetting()
         ToggleRow(stringResource(R.string.tg_hijri), appearance.second) {
             preferences.hijri = it
             scope.onPreference()

@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -139,9 +140,10 @@ private fun BoundedField(caption: Int, value: String, edit: (String) -> Unit, ma
 @Composable
 private fun ListingDateField(caption: String, value: String, error: String?, change: (String) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
+    val context = LocalContext.current
     val date = runCatching { formInstant(value)?.atZone(catalogZone)?.toLocalDateTime() }.getOrNull()
     CatalogDateTimeField(caption, value, date ?: LocalDateTime.now(catalogZone),
-        date?.let { catalogDateTime(it, locale) } ?: value, "2026-12-20 18:30",
+        date?.let { catalogDateTime(it, locale, uses24HourClock(context)) } ?: value, "2026-12-20 18:30",
         error = error, onManual = change, onPick = { change(it.format(listingInputFormat)) })
 }
 

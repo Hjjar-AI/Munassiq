@@ -182,7 +182,6 @@
     <string name="tg_join">Join catalog</string>
     <string name="tg_join_hint">Choose the invite or backup file you received and enter its password.</string>
     <string name="tg_leave_changes">Leave this screen and discard unsaved changes?</string>
-    <string name="tg_listing_info">Listing information</string>
     <string name="tg_map_east">East</string>
     <string name="tg_map_named_preview">Map of %1$s</string>
     <string name="tg_map_north">North</string>
@@ -299,10 +298,6 @@
     <item quantity="one">%1$d minute ago</item>
     <item quantity="other">%1$d minutes ago</item>
   </plurals>
-  <plurals name="tg_listing_count">
-    <item quantity="one">%1$d listing</item>
-    <item quantity="other">%1$d listings</item>
-  </plurals>
   <plurals name="tg_reminder_minutes">
     <item quantity="one">%1$d minute before</item>
     <item quantity="other">%1$d minutes before</item>
@@ -347,4 +342,30 @@
   <string name="tg_saved_event_old_time">Previous time: %1$s</string>
   <string name="tg_saved_event_new_time">New time: %1$s</string>
   <string name="tg_dismiss_saved_update">Dismiss update</string>
+  <string name="tg_about_event">About the event</string>
+  <string name="tg_about_service">About the service</string>
+  <string name="tg_location_section">Location</string>
+  <string name="tg_online_place">Online</string>
+  <string name="tg_hours_unavailable">Hours unavailable</string>
+  <string name="tg_opens_today">Opens today at %1$s</string>
+  <string name="tg_opens_on">Opens %1$s at %2$s</string>
+  <string name="tg_view_lecture_pdf">View lecture PDF</string>
+  <string name="tg_view_pdf">View PDF</string>
+  <string name="tg_registration_unavailable">Registration unavailable</string>
+  <string name="tg_catalog_offline">Offline · saved catalog</string>
+  <string name="tg_catalog_stale">Refresh needed · last verified %1$s</string>
+  <string name="tg_address_copied">Address copied</string>
+  <string name="tg_coordinates_copied">Coordinates copied</string>
+  <plurals name="tg_event_count">
+    <item quantity="one">%1$d event</item>
+    <item quantity="other">%1$d events</item>
+  </plurals>
+  <plurals name="tg_service_count">
+    <item quantity="one">%1$d service</item>
+    <item quantity="other">%1$d services</item>
+  </plurals>
+  <plurals name="tg_update_count">
+    <item quantity="one">%1$d update</item>
+    <item quantity="other">%1$d updates</item>
+  </plurals>
 </resources>

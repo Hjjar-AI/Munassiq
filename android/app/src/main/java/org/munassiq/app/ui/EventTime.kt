@@ -1,10 +1,15 @@
 package org.munassiq.app.ui
 
 import android.content.Context
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.munassiq.app.R
 import java.time.Instant
@@ -33,6 +38,22 @@ internal fun catalogCalendarDate(date: LocalDate, locale: Locale, weekday: Boole
     return pattern.withDecimalStyle(DecimalStyle.STANDARD).format(date)
 }
 
+private const val clockFormatKey = "use_24_hour_clock"
+
+private fun clockPreferences(context: Context) = context.getSharedPreferences("display", Context.MODE_PRIVATE)
+
+internal fun uses24HourClock(context: Context): Boolean = clockPreferences(context).getBoolean(clockFormatKey, false)
+
+@Composable
+internal fun CatalogClockSetting() {
+    val context = LocalContext.current
+    var use24Hours by remember(context) { mutableStateOf(uses24HourClock(context)) }
+    ToggleRow(stringResource(R.string.use_24_hour_clock), use24Hours) { enabled ->
+        clockPreferences(context).edit().putBoolean(clockFormatKey, enabled).apply()
+        use24Hours = enabled
+    }
+}
+
 internal fun catalogClock(time: LocalTime, locale: Locale, twentyFourHours: Boolean): String {
     if (twentyFourHours) return technicalText(clock24.format(time))
     val hour = clock12.format(time)
@@ -40,6 +61,15 @@ internal fun catalogClock(time: LocalTime, locale: Locale, twentyFourHours: Bool
     // Keep digits in reading order and keep the Arabic day period with this endpoint.
     return if (locale.language == "ar") "\u2067${technicalText(hour)}\u00a0$period\u2069"
         else technicalText("$hour\u00a0$period")
+}
+
+/** 1440 represents midnight at the end of the selected day. */
+internal fun catalogMinuteClock(context: Context, minutes: Int): String {
+    val twentyFourHours = uses24HourClock(context)
+    if (twentyFourHours && minutes == 1440) return technicalText("24:00")
+    val time = LocalTime.ofSecondOfDay((minutes % 1440) * 60L)
+    val clock = catalogClock(time, context.resources.configuration.locales[0], twentyFourHours)
+    return if (minutes == 1440) context.getString(R.string.end_of_day_clock, clock) else clock
 }
 
 /**
@@ -52,7 +82,7 @@ internal fun catalogEventTime(
     showDay: Boolean = true, weekday: Boolean = false, dayOnOwnLine: Boolean = true
 ): String {
     val locale = context.resources.configuration.locales[0]
-    val twentyFourHours = DateFormat.is24HourFormat(context)
+    val twentyFourHours = uses24HourClock(context)
     val first = start.atZone(zone)
     val last = end?.atZone(zone)
     val day = catalogCalendarDate(first.toLocalDate(), locale, weekday)
@@ -69,12 +99,12 @@ internal fun catalogEventTime(
 
 /** The two facts people look for first, date and place, together on cards and at the top of details. */
 @Composable
-internal fun EventHeader(time: String?, place: String, zones: List<String> = emptyList(), more: String? = null) {
+internal fun EventHeader(time: String?, place: String, zones: List<String> = emptyList(), more: String? = null, placeGlyph: Glyph = Glyph.MAP) {
     if (time.isNullOrBlank() && place.isBlank()) return
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!time.isNullOrBlank()) InfoLine(Glyph.CLOCK, time, maxLines = Int.MAX_VALUE)
         for (zone in zones) InfoLine(Glyph.GLOBE, zone)
         if (more != null) InfoLine(Glyph.EVENTS, more)
-        if (place.isNotBlank()) InfoLine(Glyph.MAP, place)
+        if (place.isNotBlank()) InfoLine(placeGlyph, place, maxLines = Int.MAX_VALUE)
     }
 }

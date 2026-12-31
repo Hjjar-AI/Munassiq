@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.munassiq.app.R
@@ -41,6 +42,7 @@ private fun Instant.minuteOfDay(): Int = atZone(catalogZone).let { it.hour * 60 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RotaTimeline(slots: List<Slot>, editors: List<Editor>, now: Instant? = null) {
+    val context = LocalContext.current
     val colors = rotaColors(editors)
     val scheme = MaterialTheme.colorScheme
     val description = stringResource(R.string.tg_timeline)
@@ -67,7 +69,11 @@ internal fun RotaTimeline(slots: List<Slot>, editors: List<Editor>, now: Instant
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                for (hour in listOf("00:00", "06:00", "12:00", "18:00", "24:00")) Text(hour, style = MaterialTheme.typography.labelSmall)
+                for (minute in 0..minutesPerDay step 360) {
+                    val time = if (minute == minutesPerDay && !uses24HourClock(context)) 0 else minute
+                    Text(catalogMinuteClock(context, time), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center)
+                }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -102,7 +108,7 @@ internal fun WeeklySchedule(snapshot: Snapshot, now: Instant) {
         val slots = snapshot.rota.weekly[day].orEmpty().sortedBy(Slot::start)
         SectionHeader(day.getDisplayName(TextStyle.FULL, locale))
         RotaTimeline(slots, snapshot.editors, now.takeIf { day == today })
-        for (slot in slots) InfoLine(Glyph.CLOCK, context.getString(R.string.time_range, technicalText(clockMinutes(slot.start)),
-            technicalText(clockMinutes(slot.end))) + " · " + snapshot.editorName(slot.editor).orEmpty())
+        for (slot in slots) InfoLine(Glyph.CLOCK, context.getString(R.string.time_range, catalogMinuteClock(context, slot.start),
+            catalogMinuteClock(context, slot.end)) + " · " + snapshot.editorName(slot.editor).orEmpty())
     }
 }

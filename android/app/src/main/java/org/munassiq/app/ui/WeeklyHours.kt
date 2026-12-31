@@ -1,5 +1,7 @@
 package org.munassiq.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +53,7 @@ internal fun nextHours(ranges: List<DayHours>, endOfDay: Boolean): DayHours? {
 private fun hoursText(ranges: List<DayHours>, separator: String): String {
     val context = LocalContext.current
     return if (ranges.isEmpty()) stringResource(R.string.closed_day) else ranges.sortedBy(DayHours::start).joinToString(separator) {
-        context.getString(R.string.time_range, technicalText(clockMinutes(it.start)), technicalText(clockMinutes(it.end)))
+        context.getString(R.string.time_range, catalogMinuteClock(context, it.start), catalogMinuteClock(context, it.end))
     }
 }
 
@@ -63,7 +65,9 @@ internal fun WeeklyHoursTable(hours: Map<DayOfWeek, List<DayHours>>, today: DayO
         for (day in catalogWeek) {
             val name = day.getDisplayName(TextStyle.FULL, locale)
             val style = if (day == today) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium
-            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(CatalogGap)) {
+            val highlight = if (day == today) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small) else Modifier
+            Row(Modifier.fillMaxWidth().then(highlight).padding(horizontal = 6.dp, vertical = 3.dp).semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(CatalogGap)) {
                 Text(if (day == today) "$name · ${stringResource(R.string.today)}" else name, Modifier.weight(1f), style = style)
                 Text(hoursText(hours[day].orEmpty(), "\n"), Modifier.weight(1.3f), style = style)
             }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -128,11 +129,12 @@ fun localizedError(context: Context, error: Exception): String {
 @Composable
 fun DateTimeEntry(caption: String, value: String, zone: String, onChange: (String) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
+    val context = LocalContext.current
     val selectedZone = runCatching { zoneRules(zone) }.getOrDefault(ZoneId.systemDefault())
     val normalized = normalizedInput(value).replace(' ', 'T')
     val parsed = runCatching { OffsetDateTime.parse(normalized).atZoneSameInstant(selectedZone).toLocalDateTime() }
         .getOrElse { runCatching { LocalDateTime.parse(normalized) }.getOrNull() }
-    val display = parsed?.let { catalogDateTime(it, locale) } ?: value
+    val display = parsed?.let { catalogDateTime(it, locale, uses24HourClock(context)) } ?: value
     CatalogDateTimeField(caption, value, parsed ?: LocalDateTime.now(selectedZone), display, "2026-12-20 18:30",
         onManual = onChange, onPick = { onChange(it.toString()) })
 }
@@ -142,9 +144,10 @@ fun DateTimeEntry(caption: String, value: String, zone: String, onChange: (Strin
 fun TimeEntry(caption: String, value: String, onChange: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val time = runCatching { LocalTime.parse(normalizedInput(value)) }.getOrNull()
+    val context = LocalContext.current
     val clear = label("remove")
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PickerField(caption, time?.let { technicalText(clockMinutes(it.hour * 60 + it.minute)) }.orEmpty(), Glyph.CLOCK, Modifier.weight(1f)) { open = true }
+        PickerField(caption, time?.let { catalogMinuteClock(context, it.hour * 60 + it.minute) }.orEmpty(), Glyph.CLOCK, Modifier.weight(1f)) { open = true }
         if (value.isNotBlank()) IconButton(onClick = { onChange("") }, modifier = Modifier.semantics { contentDescription = "$clear: $caption" }) {
             AppGlyph(Glyph.CLOSE, Modifier.size(20.dp))
         }

@@ -133,6 +133,8 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
                     }
                 }
                 RowDivider()
+                CatalogClockSetting()
+                RowDivider()
                 ToggleRow(label("hijri"), hijri) {
                     hijri = it
                     prefs.edit().putBoolean("hijri", it).apply()

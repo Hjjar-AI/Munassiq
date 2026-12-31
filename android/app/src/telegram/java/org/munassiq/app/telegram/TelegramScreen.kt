@@ -94,6 +94,17 @@ internal fun TelegramScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val workspaceKey = workspace.connection?.project.orEmpty()
     val catalogState = key(workspaceKey) { rememberSaveableStateHolder() }
+    var lastListings by remember(workspaceKey) { mutableStateOf<Map<String, Listing>?>(null) }
+    var catalogUpdates by remember(workspaceKey) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(workspaceKey, current) {
+        if (current != null) {
+            val listings = current.listings.associateBy(Listing::id)
+            lastListings?.let { previous ->
+                catalogUpdates = catalogUpdates.intersect(listings.keys) + listings.keys.filter { listings[it] != previous[it] }
+            }
+            lastListings = listings
+        }
+    }
 
     SecureTelegramScreen(view.ready && !view.demo && (
         page == TelegramPage.CREATE || page == TelegramPage.SETTINGS && owner ||
@@ -155,9 +166,9 @@ internal fun TelegramScreen(
         val uri = Uri.parse(url)
         launch(Intent(if (uri.scheme == "tel") Intent.ACTION_DIAL else Intent.ACTION_VIEW, uri))
     }
-    fun copy(value: String) {
+    fun copy(value: String, message: Int = R.string.tg_copied) {
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.app_name), value))
-        feedback(R.string.tg_copied)
+        feedback(message)
     }
     fun share(message: String) = launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, message), context.getString(R.string.share)))
@@ -306,7 +317,7 @@ internal fun TelegramScreen(
                                                     }, onNewListing = if (editor && draftBase != null) ({
                                                         navigator.show(tab)
                                                         navigator.edit(null, draftBase)
-                                                    }) else null, canCreateDraft = allowDraft)
+                                                    }) else null, canCreateDraft = allowDraft, updates = catalogUpdates)
                                             }
                                         }
                                     }
@@ -325,7 +336,7 @@ internal fun TelegramScreen(
                                 }
                                 TelegramPage.SETTINGS -> TelegramPane {
                                     TelegramSettings(SettingsScope(model, view, owner, editor, publishReason, preferences, preferenceVersion,
-                                        ::changePreference, { prompt = it }, ::copy, ::open, { launch(it) }), navigator.section,
+                                        ::changePreference, { prompt = it }, { copy(it) }, ::open, { launch(it) }), navigator.section,
                                         onSection = { navigator.section = it }, theme = themePreference, onLanguage = onLanguageChange,
                                         onTheme = { selected ->
                                             themePreference = selected
@@ -355,8 +366,9 @@ internal fun TelegramScreen(
                                     CatalogImportScreen(names, onSave = { model.saveImportedListings(current.project, it) },
                                         onSaved = { navigator.jump(TelegramPage.REVIEW) })
                                 }
-                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(gap = 10.dp, bottom = if (listing.registration.isBlank()) null else ({
-                                    Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(gap = 10.dp, bottom = if (listing.kind != ListingKind.EVENT && listing.registration.isBlank()) null else ({
+                                    if (listing.registration.isBlank()) DisabledReason(stringResource(R.string.tg_registration_unavailable))
+                                    else Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                                         AppGlyph(Glyph.LINK, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.tg_registration_action))

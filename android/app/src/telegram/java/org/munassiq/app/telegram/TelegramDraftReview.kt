@@ -80,7 +80,7 @@ private fun draftFields(listing: Listing?, categories: List<Category>): Map<Int,
         listOf(hours.zone) + catalogWeek.mapNotNull { day ->
             hours.weekly[day]?.takeIf { it.isNotEmpty() }?.let { ranges ->
                 day.getDisplayName(java.time.format.TextStyle.FULL, locale) + " · " +
-                    ranges.joinToString { context.getString(R.string.time_range, technicalText(clockMinutes(it.start)), technicalText(clockMinutes(it.end))) }
+                    ranges.joinToString { context.getString(R.string.time_range, catalogMinuteClock(context, it.start), catalogMinuteClock(context, it.end)) }
             }
         }
     }.orEmpty().joinToString("\n")

@@ -66,6 +66,18 @@ class CatalogFilterTest {
     }
 
     @Test
+    fun nextOpeningUsesTheServiceDayAndSkipsMissingLocalHours() {
+        val hours = ServiceHours("America/Los_Angeles", mapOf(
+            DayOfWeek.SATURDAY to listOf(HoursWindow(1200, 1260)),
+            DayOfWeek.SUNDAY to listOf(HoursWindow(120, 150), HoursWindow(165, 240))
+        ))
+        val saturday = Instant.parse("2026-03-08T03:00:00Z")
+        assertEquals(Instant.parse("2026-03-08T04:00:00Z"), hours.nextOpening(saturday)?.toInstant())
+        val beforeClockChange = Instant.parse("2026-03-08T09:00:00Z")
+        assertEquals(Instant.parse("2026-03-08T10:00:00Z"), hours.nextOpening(beforeClockChange)?.toInstant())
+    }
+
+    @Test
     fun savedListingsPutComingEventsFirstAndFinishedOnesLast() {
         val clinic = Listing("clinic", ListingKind.SERVICE, title = "عيادة")
         val older = past.copy(id = "older", start = now.minusSeconds(9 * 86400), end = null)
