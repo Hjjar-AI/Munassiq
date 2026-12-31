@@ -209,8 +209,8 @@ internal fun PlaceActions(payload: JSONObject) {
         val point = "${payload.optDouble("latitude")},${payload.optDouble("longitude")}"
         DeviceActions.external(context, Uri.parse("geo:$point?q=" + Uri.encode("$point(${address.ifBlank { payload.text("name") }})", ",")))
     }
-    if (phone.isNotBlank()) QuickAction(Glyph.PHONE, stringResource(R.string.call)) { DeviceActions.external(context, Uri.parse("tel:$phone")) }
-    if (address.isNotBlank()) QuickAction(Glyph.COPY, stringResource(R.string.copy_address)) { DeviceActions.copy(context, address) }
+    if (phone.isNotBlank()) CatalogSecondaryAction(Glyph.PHONE, stringResource(R.string.call)) { DeviceActions.external(context, Uri.parse("tel:$phone")) }
+    if (address.isNotBlank()) CatalogSecondaryAction(Glyph.COPY, stringResource(R.string.copy_address)) { DeviceActions.copy(context, address) }
 }
 
 /** The Hijri date beside the Gregorian one, for people who turned it on. */

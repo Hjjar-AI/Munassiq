@@ -73,6 +73,8 @@ cases=(
   org.munassiq.app.telegram.SharedComposeTest#refreshTurnNoticeInvokesRefreshAndHidesTheActionWhileBusy
   org.munassiq.app.telegram.SharedComposeTest#removedDraftCategoryCanBeClearedBeforeReapplying
   org.munassiq.app.telegram.SharedComposeTest#listingActionsOpenDirectionsShareAndCalendar
+  org.munassiq.app.telegram.CatalogWorkbookTest#workbookAcceptsInlineAndSharedTextCells
+  org.munassiq.app.telegram.CatalogWorkbookTest#workbookRejectsFormulasInsteadOfImportingCachedResults
   org.munassiq.app.telegram.SharedComposeTest#manualDateEntrySurvivesSwitchingBackToPicker
   org.munassiq.app.telegram.SharedComposeTest#searchImeKeepsQueryAndClearResetsIt
   org.munassiq.app.telegram.SharedComposeTest#warningCanBeDismissedAndBusySubmitCannotRun

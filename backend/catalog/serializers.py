@@ -332,6 +332,20 @@ class DuplicateResultSerializer(serializers.Serializer):
     similar_name_exists = serializers.BooleanField()
 
 
+class ImportNameSerializer(serializers.Serializer):
+    row = serializers.IntegerField(min_value=1)
+    kind = serializers.ChoiceField(choices=('event', 'service'))
+    title = serializers.CharField(max_length=160)
+
+
+class ImportNamesSerializer(serializers.Serializer):
+    entries = ImportNameSerializer(many=True, min_length=1, max_length=100)
+
+
+class ImportNamesResultSerializer(serializers.Serializer):
+    matches = serializers.ListField(child=serializers.IntegerField())
+
+
 class ViewResultSerializer(serializers.Serializer):
     counted = serializers.BooleanField()
 

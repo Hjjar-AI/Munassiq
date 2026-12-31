@@ -59,7 +59,7 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
     val status = row.text("status")
     val state = eventState(dates, now)
     val hours = weeklyHours(payload.optJSONArray("hours")).isNotEmpty()
-    CatalogCard(onClick = onOpen) {
+    CatalogListingCard(onClick = onOpen) {
         if (owned || state != null || hours) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (owned) StatusPill(stringResource(if (event) R.string.event_kind else R.string.service_kind),
                 glyph = if (event) Glyph.EVENTS else Glyph.SERVICES)

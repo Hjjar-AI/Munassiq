@@ -23,11 +23,11 @@ from .models import (Asset, Category, City, Country, Currency, EventView, EventV
     Item, Notice, Occurrence, Registration, Report)
 from .presentation import (add_warnings, display_zone, item_data, my_registrations, occurrence_data,
     reference_names, registration_data)
-from .search import normalize
+from .search import normalize, similar_names
 from .serializers import (AssetSerializer, CategorySerializer, CitySerializer, CountrySerializer,
     CurrencySerializer, DecisionSerializer, DuplicateCheckSerializer, DuplicateResultSerializer,
     DuplicateSerializer, EventSerializer, FeedbackResultSerializer, FeedbackSerializer,
-    ItemPageSerializer, ItemResultSerializer, MyRegistrationSerializer, OccurrenceSerializer,
+    ImportNamesResultSerializer, ImportNamesSerializer, ItemPageSerializer, ItemResultSerializer, MyRegistrationSerializer, OccurrenceSerializer,
     OccurrenceDetailSerializer, QuerySerializer,
     RegistrationResultSerializer, RegistrantSerializer, RemoveRegistrationSerializer,
     ReportResolutionSerializer, ReportResultSerializer, ReportSerializer,
@@ -351,6 +351,33 @@ class DuplicateCheckView(InputView):
     def post(self, request):
         svc.require_creator(request.user)
         return Response({'similar_name_exists': bool(svc.duplicate_services(self.input(request)['name']))})
+
+
+class ImportNameCheckView(InputView):
+    serializer_class = ImportNamesSerializer
+
+    @extend_schema(responses=ImportNamesResultSerializer)
+    def post(self, request):
+        svc.require_creator(request.user)
+        limited(request, 'catalog-import-names', 60)
+        entries = self.input(request)['entries']
+        candidates = Item.objects.filter(
+            Q(status__in=svc.PUBLIC_STATUSES, published_revision__isnull=False) | Q(owner=request.user)
+        ).exclude(status='soft_deleted').values_list(
+            'kind', 'name', 'owner_id', 'proposed_revision__payload'
+        ).iterator()
+        names = {'event': set(), 'service': set()}
+        for kind, published_name, owner, proposal in candidates:
+            if published_name:
+                names[kind].add(published_name)
+            if owner == request.user.pk and proposal:
+                title = proposal.get('title' if kind == 'event' else 'name')
+                if title:
+                    names[kind].add(title)
+        return Response({'matches': [
+            entry['row'] for entry in entries
+            if any(similar_names(entry['title'], name) for name in names[entry['kind']])
+        ]})
 
 
 class DuplicateView(InputView):

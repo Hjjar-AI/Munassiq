@@ -16,7 +16,7 @@ import java.util.UUID
 /** The rota, readable exports, and for the super admin also recovery and categories. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AdminSettings(scope: SettingsScope, current: Snapshot, onRota: () -> Unit, onMove: () -> Unit) {
+internal fun AdminSettings(scope: SettingsScope, current: Snapshot, onRota: () -> Unit, onMove: () -> Unit, onImport: () -> Unit) {
     val context = LocalContext.current
     val model = scope.model
     val workspace = scope.workspace
@@ -33,6 +33,7 @@ internal fun AdminSettings(scope: SettingsScope, current: Snapshot, onRota: () -
         GroupCardBody { WeeklySchedule(current, model.now()) }
     }
     GroupCard(title = stringResource(R.string.tg_exports)) {
+        ActionRow(Glyph.DOWNLOAD, stringResource(R.string.import_catalog), reason = busyReason(scope.view), onClick = onImport)
         GroupCardBody {
             Text(stringResource(R.string.tg_export_plaintext))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

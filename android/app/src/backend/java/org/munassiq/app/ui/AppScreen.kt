@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -16,13 +17,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.json.JSONObject
@@ -118,12 +120,15 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
         Scaffold(containerColor = MaterialTheme.colorScheme.background, snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 Column {
-                    val settings = label("settings")
-                    CatalogHeader(label(form?.spec?.title ?: if (screen.kind in listOf("detail", "occurrence")) "details" else screen.title),
+                    CatalogHeader(label(form?.spec?.title ?: when (screen.kind) {
+                        "detail", "occurrence" -> "details"
+                        "settings" -> "you_tab"
+                        else -> screen.title
+                    }),
                         if (showBack) goBack else null) {
                         // Leaving an open form through here would lose what was typed.
-                        if (form == null && screen.kind !in listOf("settings", "login")) IconButton(onClick = { model.open(Screen("", "settings", "settings")) },
-                            modifier = Modifier.semantics { contentDescription = settings }) { AppGlyph(Glyph.SETTINGS, Modifier.size(24.dp)) }
+                        if (form == null && screen.kind !in listOf("settings", "login", "import_catalog"))
+                            CatalogYouAction { model.open(Screen("", "settings", "settings")) }
                     }
                     if (showBar && screen.kind == "list" && state.depth == 0) LazyRow(Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = CatalogGutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,7 +141,9 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
             },
             bottomBar = {
                 if (showBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                    for ((key, glyph) in tabs) NavigationBarItem(selected = screen.title == key, onClick = { model.openTop(destination(key)) },
+                    for ((key, glyph) in tabs) NavigationBarItem(selected = screen.title == key, onClick = {
+                        if (key in listOf("events", "services")) model.switchBrowse(key) else model.openTop(destination(key))
+                    },
                         icon = { AppGlyph(glyph, Modifier.size(24.dp)) }, colors = catalogTabColors(),
                         label = { Text(label(key), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
@@ -151,10 +158,11 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
                     if (form != null) CatalogContent(Modifier.fillMaxSize()) { FormsScreen(model, form.spec) { model.closeForm() } }
                     else visited.SaveableStateProvider(state.entry) {
                         if (screen.kind == "map") MapScreen(model)
-                        else CatalogContent(Modifier.fillMaxSize()) {
+                        else CatalogContent(Modifier.fillMaxSize().browseSwipe(screen.browseKind(), LocalLayoutDirection.current, model::switchBrowse)) {
                             when (screen.kind) {
                                 "login" -> LoginScreen(model, state.working)
                                 "settings" -> SettingsScreen(model, state) { question = it }
+                                "imported_drafts", "import_catalog" -> ImportedCatalogScreen(model, state) { question = it }
                                 "follows" -> FollowsScreen(model, state) { question = it }
                                 "list" -> ListScreen(model, state, { question = it }, ::withAccount)
                                 else -> LoadState(state.waiting, state.loadError, { model.refresh() }) {
@@ -191,6 +199,23 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
                 },
                 confirmButton = { Button(onClick = finish) { Text(label("get_started")) } })
         }
+    }
+}
+
+private fun Modifier.browseSwipe(kind: String?, layoutDirection: LayoutDirection, onSwitch: (String) -> Unit): Modifier {
+    if (kind == null) return this
+    return pointerInput(kind, layoutDirection) {
+        var distance = 0f
+        val threshold = 64.dp.toPx()
+        val direction = if (layoutDirection == LayoutDirection.Rtl) 1 else -1
+        detectHorizontalDragGestures(
+            onDragStart = { distance = 0f },
+            onHorizontalDrag = { _, amount -> distance += amount },
+            onDragEnd = {
+                if (kind == "events" && distance * direction >= threshold) onSwitch("services")
+                if (kind == "services" && distance * direction <= -threshold) onSwitch("events")
+            }
+        )
     }
 }
 

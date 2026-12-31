@@ -456,4 +456,27 @@
         <item quantity="many">قبل %1$d دقيقة</item>
         <item quantity="other">قبل %1$d دقيقة</item>
     </plurals>
+  <string name="import_catalog">استيراد الإدراجات</string>
+  <string name="import_choose_file">اختيار ملف Excel أو Markdown</string>
+  <string name="import_help">راجع الإدراجات واختر ما تريد حفظه كمسودة.</string>
+  <string name="import_file_error">تعذّرت قراءة الملف. استخدم قالب مُنسِّق بصيغة Excel أو Markdown وبحد أقصى 100 إدراج.</string>
+  <string name="import_save_error">تعذّر حفظ المسودات. تحقّق من صلاحياتك وحاول مجددًا.</string>
+  <string name="import_row">الإدراج %1$d</string>
+  <string name="import_kind">نوع الإدراج</string>
+  <string name="import_end">النهاية بالتوقيت المحلي المحدد</string>
+  <string name="import_service_type">نوع الخدمة</string>
+  <string name="import_source_url">رابط المصدر العام</string>
+  <string name="import_checking_names">جارٍ التحقق من الأسماء المشابهة…</string>
+  <string name="import_names_unavailable">تعذّر التحقق من الأسماء المشابهة في الدليل المشترك.</string>
+  <string name="import_similar_name">يوجد إدراج من النوع نفسه يحمل اسمًا مطابقًا أو مشابهًا. احتفظ بهما إذا كانا إدراجين مختلفين.</string>
+  <string name="import_similar_names_title">أسماء إدراجات متشابهة</string>
+  <string name="import_confirm_similar">تحمل بعض الإدراجات المحددة أسماء مطابقة أو مشابهة لإدراجات أخرى. هل تريد حفظها كمسودات؟</string>
+  <string name="import_fix_fields">تحقّق من هذه الحقول: %1$s</string>
+  <string name="import_save_selected">حفظ المحدّد كمسودات</string>
+  <string name="import_invalid_value">تحقّق من هذه القيمة.</string>
+  <string name="imported_drafts">المسودات المستوردة</string>
+  <string name="import_no_drafts">لا توجد مسودات مستوردة بعد.</string>
+  <string name="import_draft_remove">إزالة المسودة</string>
+  <string name="import_draft_remove_question">هل تريد إزالة هذه المسودة المحلية؟</string>
+  <string name="import_drafts_saved">حُفظت المسودات المحددة.</string>
 </resources>

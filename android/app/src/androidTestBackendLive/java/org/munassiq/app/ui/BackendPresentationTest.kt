@@ -1,6 +1,7 @@
 package org.munassiq.app.ui
 
 import android.net.Uri
+import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.lifecycle.ViewModelProvider
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -41,7 +45,7 @@ class BackendPresentationTest {
     fun validationSettingsShowsCreditsAndReturnsToBrowse() {
         openBrowse()
         assertTrue(BuildConfig.IS_VALIDATION)
-        app.onNodeWithContentDescription(string(R.string.settings)).performClick()
+        app.onNodeWithText(string(R.string.you_tab)).performClick()
         val settings = app.onNode(hasScrollToIndexAction())
         for (resource in listOf(R.string.map_credits_geonames, R.string.map_credits_osm)) {
             settings.performScrollToNode(hasText(string(resource)))
@@ -224,6 +228,16 @@ class BackendPresentationTest {
             assertEquals("date", path.getQueryParameter("sort"))
             assertEquals(setOf("q", "sort"), path.queryParameterNames)
             assertEquals(1, screen.depth)
+        }
+        val rtl = app.activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        list.performTouchInput { if (rtl) swipeRight() else swipeLeft() }
+        app.activityRule.scenario.onActivity { activity ->
+            assertEquals("services", ViewModelProvider(activity)[AppViewModel::class.java].state.value.screen.title)
+        }
+        app.onNodeWithText(string(R.string.events)).performClick()
+        app.activityRule.scenario.onActivity { activity ->
+            val screen = ViewModelProvider(activity)[AppViewModel::class.java].state.value
+            assertEquals(query, Uri.parse(screen.screen.path).getQueryParameter("q"))
         }
         app.onNodeWithContentDescription(string(R.string.back)).performClick()
         app.onNodeWithText(string(R.string.services)).assertIsDisplayed()

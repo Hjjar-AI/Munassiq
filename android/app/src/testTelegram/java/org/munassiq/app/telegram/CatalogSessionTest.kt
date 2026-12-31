@@ -123,6 +123,24 @@ class CatalogSessionTest {
     }
 
     @Test
+    fun importAddsSelectedListingsToTheDraftWithoutPublishingOrDroppingExistingEdits() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val project = fixture.remote.project
+        val imported = fixture.listing.copy(id = "imported", title = "Imported service")
+        session.edit(fixture.listing.id, fixture.listing)
+        val before = session.state.drafts.getValue(ownerId)
+        fixture.reject(Problem.CONFLICT) { session.addImportedListings("another-catalog", listOf(imported)) }
+        assertEquals(before, session.state.drafts[ownerId])
+        session.addImportedListings(project, listOf(imported))
+
+        assertTrue(fixture.remote.listings.isEmpty())
+        assertEquals(before.copy(changes = before.changes + (imported.id to imported)), session.state.drafts[ownerId])
+        session.publishDraft()
+        assertEquals(setOf(fixture.listing, imported), fixture.remote.listings.toSet())
+    }
+
+    @Test
     fun reapplyRequiresTheSharedVersionThatWasReviewed() = runBlocking {
         val fixture = Fixture()
         val session = fixture.session

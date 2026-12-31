@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
@@ -61,30 +60,26 @@ internal fun ListingDetail(
         val geo = "geo:$coordinates?q=" + Uri.encode("$coordinates(${listing.location.ifBlank { listing.title }})", ",")
         launch(Intent(Intent.ACTION_VIEW, Uri.parse(geo)), Intent(Intent.ACTION_VIEW, Uri.parse(target.link)))
     }
-    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AppGlyph(listing.kind.glyph(), Modifier.size(22.dp))
-                Text(telegramListingTitle(listing.title), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                if (!unpublished) ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
-            }
-            if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), tone = Tone.Warning)
-            else if (listing.isOngoing(now)) StatusPill(stringResource(R.string.tg_ongoing), tone = Tone.Success)
-            EventHeader(listing.start?.let { catalogEventTime(context, it, listing.end, catalogZone, weekday = true) }, listing.location, damascusNotes(listing))
-            listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
-        }
+    val favorite: (@Composable () -> Unit)? = if (unpublished) null else ({
+        ListingFavorite(saved, !view.busy, onBookmark, inHeader = true)
+    })
+    CatalogDetailTitle(listing.kind.glyph(), telegramListingTitle(listing.title), titleAction = favorite) {
+        if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), tone = Tone.Warning)
+        else if (listing.isOngoing(now)) StatusPill(stringResource(R.string.tg_ongoing), tone = Tone.Success)
+        EventHeader(listing.start?.let { catalogEventTime(context, it, listing.end, catalogZone, weekday = true) }, listing.location, damascusNotes(listing))
+        listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
     }
     val start = listing.start
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    CatalogListingActions {
         if (pin != null) QuickAction(Glyph.MAP, stringResource(R.string.tg_directions), onClick = ::directions)
-        ListingAction(Glyph.SHARE, stringResource(R.string.share)) {
+        CatalogSecondaryAction(Glyph.SHARE, stringResource(R.string.share)) {
             val time = start?.let {
                 catalogEventTime(context, it, listing.end, catalogZone, dayOnOwnLine = false) +
                     " · " + context.getString(R.string.tg_damascus)
             }.orEmpty()
             share(listOf(listing.title, time, listing.location, pin?.link.orEmpty()).filter(String::isNotBlank).joinToString("\n"))
         }
-        if (event && start != null) ListingAction(Glyph.EVENTS, stringResource(R.string.add_calendar)) {
+        if (event && start != null) CatalogSecondaryAction(Glyph.EVENTS, stringResource(R.string.add_calendar)) {
             launch(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                 .putExtra(CalendarContract.Events.TITLE, listing.title)
                 .putExtra(CalendarContract.Events.DESCRIPTION, listOf(listing.description, listing.online).filter(String::isNotBlank).joinToString("\n\n"))
@@ -184,14 +179,5 @@ internal fun ListingDetail(
         ActionRow(Glyph.COPY, stringResource(R.string.tg_duplicate), reason = busyReason(view), onClick = onDuplicate)
         RowDivider()
         ActionRow(Glyph.TRASH, stringResource(R.string.tg_remove), destructive = true, reason = busyReason(view), onClick = onRemove)
-    }
-}
-
-@Composable
-private fun ListingAction(glyph: Glyph, label: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-        AppGlyph(glyph, Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }

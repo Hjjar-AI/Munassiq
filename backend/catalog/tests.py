@@ -86,6 +86,26 @@ class FixtureMixin:
 
 
 class CatalogueTests(FixtureMixin, TestCase):
+    def test_import_name_check_flags_near_names_without_exposing_other_private_drafts(self):
+        self.approved('event', title='Community workshop')
+        self.approved('service', name='مَرْكَز أَمَل')
+        svc.create_item(self.owner, 'event', self.event_payload(title='Owner draft'))
+        RoleGrant.objects.create(user=self.other, role='organizer')
+        svc.create_item(self.other, 'event', self.event_payload(title='Private workshop'))
+        payload = {'entries': [
+            {'row': 2, 'kind': 'event', 'title': 'Community workshops'},
+            {'row': 3, 'kind': 'service', 'title': 'مركز امل'},
+            {'row': 4, 'kind': 'service', 'title': 'Community workshop'},
+            {'row': 5, 'kind': 'event', 'title': 'Private workshop'},
+            {'row': 6, 'kind': 'event', 'title': 'Owner draft'},
+        ]}
+        self.signin(self.user)
+        self.assertEqual(self.post('catalog/import-name-check', payload).status_code, 403)
+        self.signin(self.owner)
+        result = self.post('catalog/import-name-check', payload)
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.data, {'matches': [2, 3, 6]})
+
     def test_only_organizers_create_even_admin_and_moderator(self):
         for user in [self.user, self.mod, self.admin]:
             self.signin(user)

@@ -9,7 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import org.munassiq.app.R
 
-internal enum class TelegramPage { CATALOG, YOU, SAVED, REMINDERS, DETAILS, EDIT, REVIEW, ROTA, SETTINGS, CREATE, DEMO }
+internal enum class TelegramPage { CATALOG, YOU, SAVED, REMINDERS, DETAILS, EDIT, REVIEW, ROTA, SETTINGS, CREATE, DEMO, IMPORT }
 
 /** Where the reader is, and which listing they picked. All of it survives rotation and process death. */
 internal class TelegramNavigator(stack: List<TelegramPage> = listOf(TelegramPage.CATALOG)) {
@@ -97,4 +97,5 @@ internal fun TelegramNavigator.title(listing: Listing?): Int = when (page) {
     TelegramPage.SETTINGS -> section?.title ?: R.string.settings
     TelegramPage.CREATE -> R.string.tg_create
     TelegramPage.DEMO -> R.string.tg_demo_controls
+    TelegramPage.IMPORT -> R.string.import_catalog
 }

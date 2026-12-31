@@ -41,14 +41,14 @@ internal class SettingsScope(
 @Composable
 internal fun TelegramSettings(
     scope: SettingsScope, section: AccessSection?, onSection: (AccessSection) -> Unit, theme: String, onLanguage: (String) -> Unit,
-    onTheme: (String) -> Unit, onRota: () -> Unit, onMove: () -> Unit, onReset: () -> Unit
+    onTheme: (String) -> Unit, onRota: () -> Unit, onMove: () -> Unit, onReset: () -> Unit, onImport: () -> Unit
 ) {
     val current = scope.current
     when (section) {
         null -> SettingsIndex(scope, onSection)
         AccessSection.APPEARANCE -> AppearanceSettings(scope, theme, onLanguage, onTheme)
         AccessSection.NOTIFICATIONS -> if (current != null) NotificationSettings(scope, current)
-        AccessSection.ADMIN -> if (current != null && scope.editor) AdminSettings(scope, current, onRota, onMove)
+        AccessSection.ADMIN -> if (current != null && scope.editor) AdminSettings(scope, current, onRota, onMove, onImport)
         AccessSection.BACKUP -> if (current != null && scope.owner) BackupSettings(scope, current, onRota)
         AccessSection.SUPPORT -> SupportSettings(scope, onReset)
     }

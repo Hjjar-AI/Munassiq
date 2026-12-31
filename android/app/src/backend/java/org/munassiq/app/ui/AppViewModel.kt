@@ -20,6 +20,10 @@ import org.munassiq.app.BuildConfig
 import org.munassiq.app.MunassiqApplication
 import org.munassiq.app.R
 import org.munassiq.app.data.Repository
+import org.munassiq.app.data.ImportedCatalogDraft
+import org.munassiq.app.data.ImportedCatalogDrafts
+import org.munassiq.app.imports.CatalogImportRow
+import org.munassiq.app.imports.normalizedImportPhone
 import org.munassiq.app.displayLanguage
 import org.munassiq.app.notifications.DeviceSync
 import org.munassiq.app.withDisplayLanguage
@@ -50,6 +54,9 @@ internal fun destination(key: String) = when (key) {
     else -> Screen("$key/" + (if (key == "events") "?sort=date" else ""), key)
 }
 
+internal fun Screen.browseKind(): String? =
+    title.takeIf { kind == "list" && it in listOf("events", "services") && path.startsWith("$it/") }
+
 private val deviceZone: String get() = "time_zone=" + Uri.encode(ZoneId.systemDefault().id)
 internal fun occurrenceScreen(id: Long) = Screen("occurrences/$id/?$deviceZone", "events", "occurrence")
 internal fun itemScreen(kind: String, id: Long) = Screen("${kind}s/$id/?$deviceZone", "${kind}s", "detail")
@@ -59,10 +66,13 @@ private fun paged(path: String, page: Int) = path + (if ('?' in path) "&" else "
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     val repository: Repository = (application as MunassiqApplication).repository
+    internal val importedDrafts = ImportedCatalogDrafts(application)
     private val mutable = MutableStateFlow(UiState(user = repository.user()))
     val state = mutable.asStateFlow()
     /** Earlier screens with their data, so Back shows them exactly as they were left. */
     private val history = mutableListOf<UiState>()
+    private data class BrowseVisit(val state: UiState, val history: List<UiState>)
+    private val browseVisits = mutableMapOf<String, BrowseVisit>()
     private var pending: Job? = null
     private var ticket = 0
     private var entries = 0
@@ -100,8 +110,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Opens a top-level destination: earlier screens are dropped, so Back leaves the app from here. */
     fun openTop(screen: Screen) {
+        rememberBrowseVisit()
         history.clear()
         show(screen)
+    }
+
+    internal fun switchBrowse(kind: String) {
+        val now = mutable.value
+        if (now.screen.browseKind() == kind) return
+        rememberBrowseVisit()
+        history.clear()
+        val visit = browseVisits[kind]?.takeIf { it.state.user?.optLong("id") == now.user?.optLong("id") }
+        if (visit == null) show(destination(kind))
+        else {
+            history.addAll(visit.history)
+            mutable.value = visit.state.copy(user = now.user, working = now.working)
+            refresh(quiet = visit.state.loaded)
+        }
+    }
+
+    private fun rememberBrowseVisit() {
+        val now = mutable.value
+        val kind = now.screen.browseKind() ?: return
+        browseVisits[kind] = BrowseVisit(now.copy(busy = false, loadingMore = false, error = null, message = null), history.toList())
     }
 
     private fun show(screen: Screen) {
@@ -135,7 +166,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         pending?.cancel()
         val mine = ++ticket
         val screen = mutable.value.screen
-        if (screen.kind in listOf("login", "settings") || mutable.value.needsAccount) {
+        if (screen.kind in listOf("login", "settings", "imported_drafts", "import_catalog") || mutable.value.needsAccount) {
             mutable.value = mutable.value.copy(busy = false)
             return
         }
@@ -222,6 +253,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The same start for a sign-in and a new account, then back to whatever asked for one. */
     private suspend fun signedIn(message: String?) {
+        browseVisits.clear()
         val language = getApplication<Application>().displayLanguage()
         runCatching { repository.mutate("me/notification-preferences/", "PATCH", JSONObject().put("language", language).put("time_zone", ZoneId.systemDefault().id)) }
         DeviceSync.enqueue(getApplication())
@@ -233,6 +265,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** A clean start without an account. */
     private fun signedOut(message: String, signIn: Boolean = false) {
+        browseVisits.clear()
         history.clear()
         mutable.value = UiState(entry = ++entries, message = message)
         if (signIn) {
@@ -322,6 +355,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun edit(spec: FormSpec) { form = FormSession(spec, getApplication<Application>().displayLanguage()) }
     fun closeForm() { form = null }
 
+    internal suspend fun checkImportedNames(rows: List<CatalogImportRow>): Set<Int> {
+        val entries = rows.filter { it.kind in setOf("event", "service") && it.title.length in 1..160 }
+        if (entries.isEmpty()) return emptySet()
+        val body = JSONObject().put("entries", JSONArray(entries.map {
+            JSONObject().put("row", it.number).put("kind", it.kind).put("title", it.title)
+        }))
+        val response = repository.api.request("catalog/import-name-check/", "POST", body) as JSONObject
+        val matches = response.getJSONArray("matches")
+        return (0 until matches.length()).map(matches::getInt).toSet()
+    }
+
+    internal suspend fun saveImportedDrafts(owner: Long, rows: List<CatalogImportRow>) = withContext(Dispatchers.IO) {
+        require(repository.user()?.optLong("id") == owner && hasRole(repository.user(), "organizer"))
+        require(rows.isNotEmpty() && rows.all { it.problems().isEmpty() })
+        importedDrafts.add(owner, rows)
+    }
+
+    internal fun openImportedDraft(owner: Long, draft: ImportedCatalogDraft) {
+        val row = draft.row
+        val event = row.kind == "event"
+        val initial = JSONObject().put(if (event) "title" else "name", row.title)
+            .put("description", row.description).put("address", row["location"])
+            .put("phone", normalizedImportPhone(row["phone"])).put("time_zone", "Asia/Damascus")
+        if (row["latitude"].isNotBlank()) {
+            initial.put("latitude", row["latitude"]).put("longitude", row["longitude"])
+        }
+        if (event) {
+            initial.put("starts_at", row.startsAt?.toString()).put("speaker_name", row["speaker"])
+                .put("topic", row["topic"]).put("online_url", row["online_url"]).put("registration_url", row["registration_url"])
+            val start = row.startsAt
+            val end = row.endsAt
+            if (start != null && end != null) initial.put("duration_minutes", java.time.Duration.between(start, end).toMinutes().coerceAtLeast(1))
+            if (row["online_url"].isNotBlank()) initial.put("mode", if (row["location"].isBlank()) "online" else "both")
+        } else if (row["service_type"].isNotBlank()) initial.put("type", row["service_type"])
+        edit(NativeForms.content(row.kind, initial = initial))
+        form?.importedDraft = owner to draft.id
+    }
+
     fun session(spec: FormSpec): FormSession =
         form?.takeIf { it.spec === spec } ?: FormSession(spec, getApplication<Application>().displayLanguage())
 
@@ -340,6 +411,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val response = if (spec.title == "apply") repository.api.upload(spec.path, checkNotNull(session.credential), body, "credential")
                     else repository.mutate(spec.path, spec.method, body)
+                session.importedDraft?.let { (owner, id) -> importedDrafts.remove(owner, id) }
                 completed(session, body, response)
                 session.finished = true
             } catch (error: Exception) { session.error = localizedError(words, error) }

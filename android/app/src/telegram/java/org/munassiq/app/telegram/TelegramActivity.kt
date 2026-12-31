@@ -31,6 +31,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.munassiq.app.withDisplayLanguage
+import org.munassiq.app.imports.CatalogImportRow
+import org.munassiq.app.imports.normalizedImportPhone
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -197,6 +199,32 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
     internal suspend fun markEventsShown(snapshot: Snapshot) = withContext(Dispatchers.IO) {
         telegramOperationLock.withLock { mode.markEventsShown(snapshot) }
+    }
+
+    internal suspend fun saveImportedListings(project: String, rows: List<CatalogImportRow>) {
+        require(rows.isNotEmpty() && rows.all { it.problems().isEmpty() })
+        val updated = withContext(Dispatchers.IO) {
+            telegramOperationLock.withLock {
+                mode.session.addImportedListings(project, rows.map { row ->
+                    Listing(kind = if (row.kind == "event") ListingKind.EVENT else ListingKind.SERVICE,
+                        title = row.title, description = row.description, location = row["location"],
+                        start = row.startsAt, end = row.endsAt, speaker = row["speaker"], topic = row["topic"],
+                        contacts = normalizedImportPhone(row["phone"]).takeIf(String::isNotBlank)?.let { listOf("tel:$it") }.orEmpty(),
+                        online = row["online_url"], registration = row["registration_url"],
+                        mapPin = row["latitude"].toDoubleOrNull()?.let { MapPin(it, row["longitude"].toDouble()) },
+                        serviceTypeNote = row["service_type"].takeIf { it == "center" }.orEmpty(),
+                        serviceType = when (row["service_type"]) {
+                            "clinic" -> ServiceType.CLINIC
+                            "center" -> ServiceType.OTHER
+                            "contact_office" -> ServiceType.CONTACT
+                            "service_at_place" -> ServiceType.AT_PLACE
+                            else -> null
+                        })
+                })
+                mode.session.state
+            }
+        }
+        view.value = view.value.copy(workspace = updated)
     }
 
     internal fun toggleBookmark(id: String, applyDefaultReminder: Boolean = true, after: () -> Unit = {}) = execute(after) {

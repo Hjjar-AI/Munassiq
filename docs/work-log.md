@@ -623,3 +623,14 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   and Demo. The default applies when the reminder time is still in the future.
   Readers can choose another interval or turn the default off. On Android 13
   and later, saving an eligible event can prompt for notification permission.
+
+## Shared Android interface and contributor import
+
+- The user confirmed that shared Android presentation applies to the
+  Django-backed edition as well as Telegram Live and Demo. The icon,
+  catalog cards, listing action styles, and top-bar You control now share
+  components. Both catalogs support swiping between Events and Services.
+- The user chose one contributor template for Excel and Markdown. Each file
+  can contain multiple events and services. Review and selection happen before
+  drafts are saved. Exact and similar names trigger a warning within a batch
+  and against existing listings of the same type.

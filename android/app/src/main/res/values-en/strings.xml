@@ -431,4 +431,27 @@
         <item quantity="one">%1$d minute before</item>
         <item quantity="other">%1$d minutes before</item>
     </plurals>
+  <string name="import_catalog">Import listings</string>
+  <string name="import_choose_file">Choose Excel or Markdown file</string>
+  <string name="import_help">Review the entries and choose which ones to save as drafts.</string>
+  <string name="import_file_error">This file could not be read. Use the Munassiq Excel or Markdown template with up to 100 entries.</string>
+  <string name="import_save_error">The drafts could not be saved. Check your access and try again.</string>
+  <string name="import_row">Entry %1$d</string>
+  <string name="import_kind">Listing type</string>
+  <string name="import_end">End in selected local time</string>
+  <string name="import_service_type">Service type</string>
+  <string name="import_source_url">Public source link</string>
+  <string name="import_checking_names">Checking for similar names…</string>
+  <string name="import_names_unavailable">The shared catalog could not be checked for similar names.</string>
+  <string name="import_similar_name">A listing of this type has the same or a similar name. Keep both only if they are different listings.</string>
+  <string name="import_similar_names_title">Similar listing names</string>
+  <string name="import_confirm_similar">Some selected entries have the same or a similar name to another listing. Save them as drafts anyway?</string>
+  <string name="import_fix_fields">Check these fields: %1$s</string>
+  <string name="import_save_selected">Save selected as drafts</string>
+  <string name="import_invalid_value">Check this value.</string>
+  <string name="imported_drafts">Imported drafts</string>
+  <string name="import_no_drafts">There are no imported drafts yet.</string>
+  <string name="import_draft_remove">Remove draft</string>
+  <string name="import_draft_remove_question">Remove this local draft?</string>
+  <string name="import_drafts_saved">Selected drafts saved.</string>
 </resources>

@@ -82,13 +82,13 @@ import java.time.ZoneId
             }
             if (single != null) registrationStatus(model, context, single, title, now, ask)
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (single != null) {
-                        QuickAction(Glyph.EVENTS, label("add_calendar")) { DeviceActions.calendar(context, single.row, payload, "/events/$id/") }
-                        QuickAction(Glyph.BELL, label("reminder")) { model.open(occurrenceScreen(single.id)) }
-                    }
+                CatalogListingActions {
                     PlaceActions(payload)
-                    QuickAction(Glyph.SHARE, label("share")) { DeviceActions.share(context, title, BuildConfig.SERVER_ORIGIN + "/${if (event) "events" else "services"}/$id/") }
+                    CatalogSecondaryAction(Glyph.SHARE, label("share")) { DeviceActions.share(context, title, BuildConfig.SERVER_ORIGIN + "/${if (event) "events" else "services"}/$id/") }
+                    if (single != null) {
+                        CatalogSecondaryAction(Glyph.EVENTS, label("add_calendar")) { DeviceActions.calendar(context, single.row, payload, "/events/$id/") }
+                        CatalogSecondaryAction(Glyph.BELL, label("reminder")) { model.open(occurrenceScreen(single.id)) }
+                    }
                 }
             }
             payload.text("description").takeIf(String::isNotBlank)?.let { text ->

@@ -231,6 +231,21 @@ internal fun LazyListScope.loadState(loading: Boolean, error: String?, onRetry: 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun CatalogListingActions(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+}
+
+@Composable
+internal fun CatalogSecondaryAction(glyph: Glyph, label: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+        AppGlyph(glyph, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
 /** Full-width primary button that shows progress and ignores taps while busy. */
 @Composable fun ProgressButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, destructive: Boolean = false) {
     val colors = if (destructive) androidx.compose.material3.ButtonDefaults.buttonColors(

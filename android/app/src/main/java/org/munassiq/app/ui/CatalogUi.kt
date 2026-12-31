@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.layout.RowScope
@@ -59,6 +62,15 @@ internal fun CatalogHeader(
     )
 }
 
+@Composable
+internal fun CatalogYouAction(onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        AppGlyph(Glyph.USER, Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.you_tab))
+    }
+}
+
 /** The default pill almost matches the bar in light mode (1.06:1), so the selected tab takes the primary colour. */
 @Composable
 internal fun catalogTabColors(): NavigationBarItemColors = NavigationBarItemDefaults.colors(
@@ -84,6 +96,12 @@ fun CatalogCard(
     else Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, elevation = elevation, border = border, content = body)
 }
 
+@Composable
+internal fun CatalogListingCard(onClick: (() -> Unit)?, content: @Composable () -> Unit) {
+    CatalogCard(onClick = onClick, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        contentSpacing = 6.dp, content = content)
+}
+
 /** Tonal title card at the top of detail screens; [extra] can hold pills or other metadata. */
 @Composable
 fun CatalogDetailTitle(
@@ -91,9 +109,9 @@ fun CatalogDetailTitle(
     extra: @Composable () -> Unit = {}
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
-        Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AppGlyph(glyph, Modifier.size(28.dp), MaterialTheme.colorScheme.onPrimaryContainer)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AppGlyph(glyph, Modifier.size(22.dp), MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                 titleAction?.invoke()

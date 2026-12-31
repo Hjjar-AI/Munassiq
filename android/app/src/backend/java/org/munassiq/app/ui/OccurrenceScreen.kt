@@ -75,10 +75,10 @@ internal fun LazyListScope.registrationStatus(
             }
             registrationStatus(model, context, date, title, now, ask)
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickAction(Glyph.EVENTS, label("add_calendar")) { DeviceActions.calendar(context, row, page = if (eventId != 0L) "/events/$eventId/" else null) }
+                CatalogListingActions {
                     PlaceActions(payload)
-                    if (eventId != 0L) QuickAction(Glyph.SHARE, label("share")) { DeviceActions.share(context, title, BuildConfig.SERVER_ORIGIN + "/events/$eventId/") }
+                    if (eventId != 0L) CatalogSecondaryAction(Glyph.SHARE, label("share")) { DeviceActions.share(context, title, BuildConfig.SERVER_ORIGIN + "/events/$eventId/") }
+                    CatalogSecondaryAction(Glyph.EVENTS, label("add_calendar")) { DeviceActions.calendar(context, row, page = if (eventId != 0L) "/events/$eventId/" else null) }
                 }
             }
             if (date.isAhead(now)) item(key = "reminder") {

@@ -48,6 +48,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.munassiq.app.R
+import org.munassiq.app.imports.CatalogImportName
+import org.munassiq.app.imports.CatalogImportScreen
 import org.munassiq.app.ui.*
 import java.time.Duration
 import java.time.Instant
@@ -245,11 +247,7 @@ internal fun TelegramScreen(
                                 TextButton(onClick = { navigator.push(TelegramPage.DEMO) }) { Text(stringResource(R.string.tg_demo_badge)) }
                             if (page == TelegramPage.CATALOG) {
                                 if (current == null) GlyphAction(Glyph.SETTINGS, R.string.settings) { navigator.openSettings() }
-                                else TextButton(onClick = { navigator.push(TelegramPage.YOU) }) {
-                                    AppGlyph(Glyph.USER, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.you_tab))
-                                }
+                                else CatalogYouAction { navigator.push(TelegramPage.YOU) }
                             }
                         })
                 },
@@ -331,10 +329,19 @@ internal fun TelegramScreen(
                                                 startRota(current)
                                                 navigator.push(TelegramPage.ROTA)
                                             }
-                                        }, onMove = { navigator.push(TelegramPage.CREATE) }, onReset = { model.resetLocalData(); navigator.home() })
+                                        }, onMove = { navigator.push(TelegramPage.CREATE) }, onReset = { model.resetLocalData(); navigator.home() },
+                                        onImport = { navigator.push(TelegramPage.IMPORT) })
                                 }
                                 TelegramPage.CREATE -> TelegramPane {
                                     TelegramCreate(model, view, importing = workspace.connection != null, onSuccess = navigator::home)
+                                }
+                                TelegramPage.IMPORT -> if (editor && current != null) {
+                                    val names = remember(current, draft) {
+                                        (current.listings + draft?.changes?.values.orEmpty().filterNotNull())
+                                            .map { CatalogImportName(it.kind.name.lowercase(java.util.Locale.ROOT), it.title) }
+                                    }
+                                    CatalogImportScreen(names, onSave = { model.saveImportedListings(current.project, it) },
+                                        onSaved = { navigator.jump(TelegramPage.REVIEW) })
                                 }
                                 TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(gap = 10.dp, bottom = if (listing.registration.isBlank()) null else ({
                                     Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {

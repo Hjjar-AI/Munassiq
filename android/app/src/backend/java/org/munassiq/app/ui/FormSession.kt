@@ -20,6 +20,7 @@ private val phoneDigits = setOf("phone", "quiet_start", "quiet_end")
 
 /** Everything typed into one open form. The view model keeps it, so turning the phone loses nothing and does not stop a submission. */
 class FormSession(val spec: FormSpec, language: String) {
+    internal var importedDraft: Pair<Long, String>? = null
     val values = mutableStateMapOf<String, String>()
     val choices = mutableStateMapOf<String, List<JSONObject>>()
     var credential by mutableStateOf<ByteArray?>(null)

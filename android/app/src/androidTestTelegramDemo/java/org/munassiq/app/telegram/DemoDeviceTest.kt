@@ -365,7 +365,7 @@ class DemoDeviceTest {
             app.waitUntil(5_000) { manager.activeNotifications.any { it.id == telegramTestNotificationId } }
             app.onNodeWithText(string(R.string.tg_test_notification_sent)).performScrollTo().assertIsDisplayed()
             val posted = manager.activeNotifications.single { it.id == telegramTestNotificationId }.notification
-            assertEquals(R.drawable.ic_telegram_notification, posted.smallIcon.resId)
+            assertEquals(R.drawable.ic_notification, posted.smallIcon.resId)
             assertEquals(string(R.string.tg_test_notification_body),
                 posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
         } finally {

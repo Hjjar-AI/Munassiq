@@ -47,6 +47,7 @@ class Repository(val context: Context, val api: ApiClient, val vault: SessionVau
     }
     suspend fun clearLocal() = withContext(Dispatchers.IO) {
         vault.clear(); cache.clear(); context.cacheDir.resolve("exports").deleteRecursively()
+        ImportedCatalogDrafts(context).clear()
         androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
     }
     suspend fun mutate(path: String, method: String, body: JSONObject = JSONObject()): Any {

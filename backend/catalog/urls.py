@@ -17,6 +17,7 @@ urlpatterns = [
     path('services/<int:item_id>/events/', v.ServiceEventsView.as_view()),
     path('map/services/', v.MapView.as_view()),
     path('search/', v.SearchView.as_view()),
+    path('catalog/import-name-check/', v.ImportNameCheckView.as_view()),
     path('me/items/', v.MyItemsView.as_view()),
     path('me/registrations/', v.MyRegistrationsView.as_view()),
     path('occurrences/<int:occurrence_id>/', v.OccurrenceView.as_view()),

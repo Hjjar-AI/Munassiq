@@ -76,7 +76,9 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
         if (hasRole(user, "organizer")) SettingsEntry(Glyph.USER, label("organizer_profile")) { openForm("organizer_profile") }
         else SettingsEntry(Glyph.PLUS, label("apply")) { openForm("apply") },
         SettingsEntry(Glyph.REQUESTS, label("requests")) { model.open(Screen("me/organizer-requests/", "requests")) }
-    )
+    ) + if (hasRole(user, "organizer")) {
+        listOf(SettingsEntry(Glyph.EDIT, label("imported_drafts")) { model.open(importedCatalogScreen()) })
+    } else emptyList()
     val support = model.service?.text("support_email").orEmpty()
     val privacy = listOfNotNull(
         if (support.isBlank()) null else SettingsEntry(Glyph.MAIL, label("contact_support"), technicalText(support)) { DeviceActions.external(context, Uri.parse("mailto:$support")) },
