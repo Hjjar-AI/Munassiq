@@ -56,9 +56,11 @@ internal class CatalogSession(
         val drafts = if (applied && attempt?.actor != null) state.drafts - attempt.actor else state.drafts
         val imported = state.importedRota?.takeUnless { applied && attempt?.actor == null &&
             prior?.rota != remote.rota && attempt?.repair == null }
+        val observed = now()
         val cached = state.copy(published = remote, publishedFile = published.pointer.current.file,
-            verifiedPointer = published.pointer, drafts = drafts, attempt = if (applied) null else attempt, importedRota = imported)
-        if (cached == state) state = cached.copy(refreshed = now()) else save(cached.copy(refreshed = now()))
+            verifiedPointer = published.pointer, drafts = drafts, attempt = if (applied) null else attempt, importedRota = imported,
+            savedEventUpdates = state.withSavedEventUpdates(remote, observed))
+        if (cached == state) state = cached.copy(refreshed = observed) else save(cached.copy(refreshed = observed))
     }
 
     private suspend fun refreshFromRemote(fast: Boolean = false): Published {
@@ -184,7 +186,14 @@ internal class CatalogSession(
     suspend fun bookmark(id: String): Unit = lock.withLock {
         requireCatalog(state.published?.listings?.any { it.id == id } == true, Problem.EMPTY)
         val bookmarks = if (id in state.bookmarks) state.bookmarks - id else state.bookmarks + id
-        save(state.copy(bookmarks = bookmarks))
+        val updates = if (id in bookmarks) state.savedEventUpdates else state.savedEventUpdates - id
+        save(state.copy(bookmarks = bookmarks, savedEventUpdates = updates))
+    }
+
+    suspend fun dismissSavedEventUpdate(id: String, revision: String): Unit = lock.withLock {
+        if (state.savedEventUpdates[id]?.revision == revision) {
+            save(state.copy(savedEventUpdates = state.savedEventUpdates - id))
+        }
     }
 
     private fun requireTurn(snapshot: Snapshot, ownerOnly: Boolean = false): Turn {

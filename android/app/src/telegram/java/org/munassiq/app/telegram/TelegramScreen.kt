@@ -221,6 +221,14 @@ internal fun TelegramScreen(
             navigator.openListing(id)
         }
     }
+    LaunchedEffect(model.requestedSavedUpdates, workspaceKey) {
+        val project = model.requestedSavedUpdates ?: return@LaunchedEffect
+        if (workspaceKey.isEmpty()) return@LaunchedEffect
+        model.requestedSavedUpdates = null
+        if (project == workspaceKey && page != TelegramPage.EDIT && page != TelegramPage.ROTA) {
+            navigator.jump(TelegramPage.YOU, TelegramPage.SAVED)
+        }
+    }
     LaunchedEffect(model.inviteUri, workspace.connection?.project) {
         if (model.inviteUri != null && workspace.connection != null) {
             val result = snackbar.showSnackbar(context.getString(R.string.tg_already_connected), context.getString(R.string.settings))
@@ -263,7 +271,8 @@ internal fun TelegramScreen(
                 Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
                     NoticeStack(telegramNotices(view, page, needsBackup, refreshTurn, onRefresh = { model.refresh() },
                         onVerify = { model.execute(after = { if (page != TelegramPage.CATALOG) navigator.home() }) { session.releaseAttempt() } },
-                        onBackup = { navigator.openSettings(AccessSection.BACKUP) }, onDismissError = model::dismissError, open = ::open),
+                        onBackup = { navigator.openSettings(AccessSection.BACKUP) }, onDismissError = model::dismissError, open = ::open,
+                        onSavedUpdates = { navigator.push(TelegramPage.SAVED) }),
                         Modifier.widthIn(max = CatalogWidth).padding(horizontal = CatalogGutter, vertical = 6.dp))
                     BusyBar(view.busy && view.ready && (!view.refreshing || page != TelegramPage.CATALOG), Modifier.weight(1f).fillMaxWidth()) {
                         AnimatedContent(page, label = "telegram-page", transitionSpec = {
@@ -308,8 +317,11 @@ internal fun TelegramScreen(
                                 }
                                 TelegramPage.SAVED, TelegramPage.REMINDERS -> TelegramPane {
                                     val reminders = remember(preferenceVersion, workspaceKey) { preferences.reminders(workspaceKey).keys }
+                                    val updates = workspace.savedEventUpdates.values.takeIf { destination == TelegramPage.SAVED }.orEmpty()
+                                    if (updates.isNotEmpty()) TelegramSavedEventUpdates(updates, !view.busy,
+                                        onOpen = navigator::openListing, onDismiss = model::dismissSavedEventUpdate)
                                     TelegramSaved(current?.listings.orEmpty(), reminders.takeIf { destination == TelegramPage.REMINDERS },
-                                        workspace.bookmarks, tick, !view.busy, ::toggleBookmark, navigator::openListing)
+                                        workspace.bookmarks, tick, !view.busy, ::toggleBookmark, navigator::openListing, showEmpty = updates.isEmpty())
                                 }
                                 TelegramPage.SETTINGS -> TelegramPane {
                                     TelegramSettings(SettingsScope(model, view, owner, editor, publishReason, preferences, preferenceVersion,

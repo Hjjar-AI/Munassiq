@@ -366,4 +366,11 @@
     <string name="tg_rename_category">تعديل اسم الفئة</string>
     <string name="tg_exports">تصدير الدليل</string>
     <string name="tg_recovery">الاستعادة والإصلاح</string>
+  <string name="tg_saved_updates_title">تغيّرات في الفعاليات المحفوظة</string>
+  <string name="tg_saved_updates_hint">افتح المحفوظات لمعرفة الفعاليات التي تغيّر موعدها أو أُزيلت.</string>
+  <string name="tg_saved_event_removed">أُزيلت من الدليل</string>
+  <string name="tg_saved_event_moved">تغيّر الموعد</string>
+  <string name="tg_saved_event_old_time">الموعد السابق: %1$s</string>
+  <string name="tg_saved_event_new_time">الموعد الجديد: %1$s</string>
+  <string name="tg_dismiss_saved_update">إخفاء التحديث</string>
 </resources>

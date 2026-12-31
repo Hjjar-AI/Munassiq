@@ -18,9 +18,12 @@ import java.time.Instant
 
 internal const val reminderChannel = "telegram-event-reminders"
 internal const val alertsChannel = "telegram-new-events"
+internal const val savedUpdatesChannel = "telegram-saved-event-updates"
+internal const val telegramSavedUpdatesNotificationId = 0x4D4F
 internal const val telegramTestNotificationId = 0x4D4E
 /** The listing a notification is about, so that opening it leads there. */
 internal const val telegramListingExtra = "org.munassiq.app.telegram.LISTING"
+internal const val telegramSavedUpdatesExtra = "org.munassiq.app.telegram.SAVED_UPDATES"
 
 internal fun newTelegramEvents(listings: List<Listing>, seen: Set<String>, categories: Set<String>, now: Instant) =
     listings.filter { it.kind == ListingKind.EVENT && it.id !in seen &&
@@ -54,6 +57,20 @@ internal fun postTelegramNewEvents(context: Context, count: Int) {
     }
 }
 
+internal fun postTelegramSavedUpdates(context: Context, project: String, updates: List<SavedEventUpdate>): Boolean =
+    postTelegramNotification(context, savedUpdatesChannel, R.string.tg_saved_updates_title,
+        telegramSavedUpdatesNotificationId, savedUpdatesProject = project) { words ->
+        val update = updates.singleOrNull()
+        if (update == null) {
+            words.getString(R.string.tg_saved_updates_title) to words.getString(R.string.tg_saved_updates_hint)
+        } else {
+            val newTime = update.newStart?.let { catalogEventTime(words, it, update.newEnd, catalogZone, dayOnOwnLine = false) }
+            val title = words.getString(if (update.removed) R.string.tg_saved_event_removed else R.string.tg_saved_event_moved)
+            title to listOfNotNull(update.title, newTime?.let { words.getString(R.string.tg_saved_event_new_time, it) })
+                .joinToString("\n")
+        }
+    }
+
 internal fun postTelegramTestNotification(context: Context): Boolean =
     postTelegramNotification(context, reminderChannel, R.string.tg_event_reminder, telegramTestNotificationId) { words ->
         words.getString(R.string.tg_test_notification) to words.getString(R.string.tg_test_notification_body)
@@ -62,7 +79,8 @@ internal fun postTelegramTestNotification(context: Context): Boolean =
 /** [message] returns the title and the text in the app's own language. */
 @android.annotation.SuppressLint("MissingPermission")
 private fun postTelegramNotification(
-    context: Context, channel: String, channelTitle: Int, id: Int, listing: String? = null, message: (Context) -> Pair<String, String>
+    context: Context, channel: String, channelTitle: Int, id: Int, listing: String? = null,
+    savedUpdatesProject: String? = null, message: (Context) -> Pair<String, String>
 ): Boolean {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED) return false
@@ -76,6 +94,7 @@ private fun postTelegramNotification(
         if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
     }
     val open = Intent(context, TelegramActivity::class.java).putExtra(telegramListingExtra, listing)
+        .putExtra(telegramSavedUpdatesExtra, savedUpdatesProject)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     val (title, text) = message(words)
     val notification = NotificationCompat.Builder(context, channel)

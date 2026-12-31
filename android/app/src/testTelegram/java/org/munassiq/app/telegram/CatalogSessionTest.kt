@@ -292,6 +292,60 @@ class CatalogSessionTest {
         assertEquals(listOf(tagged.copy(categoryIds = setOf(kept.id))), fixture.remote.listings)
     }
 
+    @Test
+    fun verifiedUpdatesNotifyOnlyForSavedEventSchedulesAndRemovals() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val start = fixture.time.plusSeconds(7200)
+        val saved = Listing("saved", ListingKind.EVENT, title = "Saved workshop", start = start, end = start.plusSeconds(3600))
+        val other = saved.copy(id = "other", title = "Unsaved workshop")
+        val service = fixture.listing
+        for (listing in listOf(saved, other, service)) session.edit(listing.id, listing)
+        session.publishDraft()
+        session.bookmark(saved.id)
+        session.bookmark(service.id)
+
+        val moved = saved.copy(end = start.plusSeconds(5400))
+        session.edit(saved.id, moved)
+        assertTrue(session.state.savedEventUpdates.isEmpty())
+        fixture.transport.compete(listOf(moved, other.copy(start = start.minusSeconds(1800))), id = "moved")
+        session.refresh()
+        val update = session.state.savedEventUpdates.values.single()
+        assertEquals(saved.end, update.oldEnd)
+        assertEquals(moved.end, update.newEnd)
+        assertEquals(saved.id, update.listingId)
+
+        fixture.transport.compete(emptyList(), id = "removed")
+        session.refresh()
+        session.dismissSavedEventUpdate(saved.id, update.revision)
+        val removed = session.state.savedEventUpdates.values.single()
+        assertTrue(removed.removed)
+        assertEquals(moved.end, removed.oldEnd)
+
+        val reopened = CatalogSession(fixture.store, fixture.transport) { fixture.time }
+        reopened.refresh()
+        assertEquals(removed, reopened.state.savedEventUpdates[saved.id])
+        reopened.dismissSavedEventUpdate(saved.id, removed.revision)
+        reopened.refresh()
+        assertTrue(reopened.state.savedEventUpdates.isEmpty())
+    }
+
+    @Test
+    fun restoringAnEventClearsItsRemovalAndTitleEditsDoNotCreateScheduleUpdates() = runBlocking {
+        val fixture = Fixture()
+        val session = fixture.session
+        val event = Listing("saved", ListingKind.EVENT, title = "Workshop", start = fixture.time.plusSeconds(7200))
+        session.edit(event.id, event)
+        session.publishDraft()
+        session.bookmark(event.id)
+        fixture.transport.compete(emptyList(), id = "removed")
+        session.refresh()
+        assertTrue(session.state.savedEventUpdates.getValue(event.id).removed)
+        fixture.transport.compete(listOf(event.copy(title = "Renamed workshop")), id = "restored")
+        session.refresh()
+        assertTrue(session.state.savedEventUpdates.isEmpty())
+    }
+
     private class Fixture {
         var time = ZonedDateTime.of(2026, 1, 5, 8, 0, 0, 0, catalogZone).toInstant()
         val turnEnd = time.plusSeconds(3600)
@@ -321,9 +375,9 @@ class CatalogSessionTest {
             var downloads = 0
             var pointerReads = 0
             var replacementFile: String? = null
-            fun compete(listings: List<Listing> = remote.listings) {
+            fun compete(listings: List<Listing> = remote.listings, id: String = "other") {
                 previous = remote
-                remote = remote.copy(id = "other", parent = remote.id, sequence = remote.sequence + 1, listings = listings)
+                remote = remote.copy(id = id, parent = remote.id, sequence = remote.sequence + 1, listings = listings)
             }
             override suspend fun pointer(connection: Connection): Pointer {
                 pointerReads++

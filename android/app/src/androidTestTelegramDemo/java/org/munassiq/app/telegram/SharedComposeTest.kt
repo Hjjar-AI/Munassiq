@@ -25,6 +25,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -326,6 +327,30 @@ class SharedComposeTest {
             assertEquals(Intent.ACTION_INSERT, launched[1].first.action)
             assertEquals(start.toEpochMilli(), launched[1].first.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, 0))
         }
+    }
+
+    @Test
+    fun savedEventUpdatesOpenMovedListingsAndAllowRemovedListingsToBeDismissed() {
+        val now = Instant.parse("2026-12-31T12:00:00Z")
+        val moved = SavedEventUpdate("moved", "version-2", "Moved workshop", now, now.plusSeconds(3600), null,
+            now.plusSeconds(7200), null)
+        val removed = SavedEventUpdate("removed", "version-2", "Removed workshop", now, now.plusSeconds(3600), null, null, null)
+        var updates by mutableStateOf(listOf(moved, removed))
+        var opened: String? = null
+        render {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                TelegramSavedEventUpdates(updates, idle = true, onOpen = { opened = it },
+                    onDismiss = { update -> updates = updates - update })
+            }
+        }
+
+        app.onNodeWithText(string(R.string.tg_saved_event_moved)).assertExists()
+        app.onNodeWithText(string(R.string.tg_saved_event_removed)).assertExists()
+        app.onNodeWithText(string(R.string.open_details)).performScrollTo().performClick()
+        app.runOnIdle { assertEquals(moved.listingId, opened) }
+        app.onAllNodesWithText(string(R.string.tg_dismiss_saved_update))[1].performScrollTo().performClick()
+        app.onNodeWithText("Removed workshop").assertDoesNotExist()
+        app.onNodeWithText("Moved workshop").assertExists()
     }
 
     @Test

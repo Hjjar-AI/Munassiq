@@ -338,4 +338,11 @@
     <string name="tg_rename_category">Rename category</string>
     <string name="tg_exports">Catalog exports</string>
     <string name="tg_recovery">Recovery and repair</string>
+  <string name="tg_saved_updates_title">Saved events changed</string>
+  <string name="tg_saved_updates_hint">Open Saved to see which events moved or were removed.</string>
+  <string name="tg_saved_event_removed">Removed from the catalog</string>
+  <string name="tg_saved_event_moved">Schedule changed</string>
+  <string name="tg_saved_event_old_time">Previous time: %1$s</string>
+  <string name="tg_saved_event_new_time">New time: %1$s</string>
+  <string name="tg_dismiss_saved_update">Dismiss update</string>
 </resources>

@@ -634,3 +634,13 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   can contain multiple events and services. Review and selection happen before
   drafts are saved. Exact and similar names trigger a warning within a batch
   and against existing listings of the same type.
+
+## Telegram saved-event updates
+
+- Verified publications now record schedule changes and removals for saved
+  Telegram events. Saved shows the previous and current schedule or the
+  removal notice. Live can also post an Android notification when an existing
+  refresh detects the change. Draft edits never create these notices.
+- The Django backend continues to send lifecycle notices to active
+  registrants and waitlisted users. A reminder by itself does not subscribe
+  a backend user to those registration notices.

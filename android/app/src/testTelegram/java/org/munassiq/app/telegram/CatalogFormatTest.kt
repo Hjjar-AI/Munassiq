@@ -51,6 +51,19 @@ class CatalogFormatTest {
     }
 
     @Test
+    fun savedEventUpdatesPersistLocallyAndAnOlderWorkspaceNeedsNoMigration() {
+        val update = SavedEventUpdate("workshop", base.id, "Workshop", base.published, base.published.plusSeconds(3600),
+            oldEnd = null, newStart = null, newEnd = null)
+        val state = Workspace(published = base, bookmarks = setOf(update.listingId),
+            savedEventUpdates = mapOf(update.listingId to update))
+
+        assertEquals(state, workspace(JSONObject(state.encode().toString())))
+        val legacy = state.encode().apply { remove("saved_event_updates") }
+        assertTrue(workspace(legacy).savedEventUpdates.isEmpty())
+        assertFalse(base.encode().has("saved_event_updates"))
+    }
+
+    @Test
     fun rotaRecoveryPreservesHalfHoursOverridesAndEmptyDays() {
         val editor = Editor("second-admin", "مدير المناوبة")
         val firstDay = LocalDate.of(2026, 12, 21)

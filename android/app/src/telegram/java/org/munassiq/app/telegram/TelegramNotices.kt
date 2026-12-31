@@ -36,7 +36,7 @@ internal fun Problem.labelId() = when (this) {
 @Composable
 internal fun telegramNotices(
     view: TelegramView, page: TelegramPage, needsBackup: Boolean, refreshTurn: Boolean, onRefresh: () -> Unit, onVerify: () -> Unit,
-    onBackup: () -> Unit, onDismissError: () -> Unit, open: (String) -> Unit
+    onBackup: () -> Unit, onDismissError: () -> Unit, open: (String) -> Unit, onSavedUpdates: () -> Unit = {}
 ): List<Notice> {
     val context = LocalContext.current
     val workspace = view.workspace
@@ -59,6 +59,9 @@ internal fun telegramNotices(
         if (!refreshTurn) null else Notice(stringResource(R.string.tg_turn_unknown), Tone.Warning,
             stringResource(R.string.tg_refresh).takeUnless { view.busy }, onAction = onRefresh),
         if (!needsBackup || page != TelegramPage.CATALOG) null
-            else Notice(stringResource(R.string.tg_backup_reminder), Tone.Warning, stringResource(R.string.tg_verify_backup), onAction = onBackup)
+            else Notice(stringResource(R.string.tg_backup_reminder), Tone.Warning, stringResource(R.string.tg_verify_backup), onAction = onBackup),
+        if (workspace.savedEventUpdates.isEmpty() || page !in listOf(TelegramPage.CATALOG, TelegramPage.YOU)) null
+            else Notice(stringResource(R.string.tg_saved_updates_title), Tone.Info, stringResource(R.string.tg_saved),
+                onAction = onSavedUpdates)
     )
 }

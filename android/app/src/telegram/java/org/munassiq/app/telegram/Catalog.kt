@@ -212,7 +212,8 @@ internal data class Workspace(
     val move: CatalogMove? = null,
     val importedRota: Rota? = null,
     val bookmarks: Set<String> = emptySet(),
-    val inviteExported: Boolean = false
+    val inviteExported: Boolean = false,
+    val savedEventUpdates: Map<String, SavedEventUpdate> = emptyMap()
 )
 
 internal interface CatalogTransport {

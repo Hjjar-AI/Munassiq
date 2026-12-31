@@ -84,7 +84,14 @@ class TelegramActivity : ComponentActivity() {
     }
 
     private fun receive(intent: Intent) {
-        intent.getStringExtra(telegramListingExtra)?.let { model.requestedListing = it }
+        intent.getStringExtra(telegramListingExtra)?.let {
+            model.requestedSavedUpdates = null
+            model.requestedListing = it
+        }
+        intent.getStringExtra(telegramSavedUpdatesExtra)?.let {
+            model.requestedListing = null
+            model.requestedSavedUpdates = it
+        }
         if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "content") {
             model.invitePassword = ""
             model.inviteUri = intent.data
@@ -118,6 +125,7 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     internal var inviteUri by mutableStateOf<Uri?>(null)
     /** The listing that an opened notification is about, until the screen has shown it. */
     internal var requestedListing by mutableStateOf<String?>(null)
+    internal var requestedSavedUpdates by mutableStateOf<String?>(null)
     internal var detectedGroups by mutableStateOf<List<Long>>(emptyList())
     internal var rotaDraft by mutableStateOf(restoreRotaDraft(savedState.get<Bundle>("rota_draft")?.getByteArray("draft")))
     internal fun clearExportPassword() { exportPassword = ""; exportConfirmation = "" }
@@ -181,7 +189,11 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     internal suspend fun mapPreview(pin: MapPin) = mode.mapPreview(pin)
 
     internal fun refreshOnResume() {
-        if (::mode.isInitialized && !mode.demo) refresh(automatic = true)
+        if (::mode.isInitialized && !mode.demo) {
+            val before = view.value
+            if (before.ready && !before.busy) view.value = before.copy(workspace = mode.session.state)
+            refresh(automatic = true)
+        }
     }
 
     internal fun refresh(automatic: Boolean = false) {
@@ -236,6 +248,10 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                 TelegramPreferences(getApplication<Application>()).applyFavoriteReminder(project, listing, session.now())
             }
         }
+    }
+
+    internal fun dismissSavedEventUpdate(update: SavedEventUpdate) = execute {
+        session.dismissSavedEventUpdate(update.listingId, update.revision)
     }
 
     internal fun preferencesChanged() {

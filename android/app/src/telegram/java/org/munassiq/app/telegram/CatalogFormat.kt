@@ -179,7 +179,12 @@ internal fun Workspace.encode(): JSONObject {
         "verified_pointer" to verifiedPointer?.encode(), "imported_rota" to importedRota?.encode(),
         "move" to move?.let { json("connection" to it.destination.encode(), "candidate" to it.candidate.encode(),
             "proposed_rota" to it.proposedRota.encode()) },
-        "bookmarks" to JSONArray(bookmarks.sorted()), "invite_exported" to inviteExported)
+        "bookmarks" to JSONArray(bookmarks.sorted()), "invite_exported" to inviteExported,
+        "saved_event_updates" to JSONArray(savedEventUpdates.values.map {
+            json("id" to it.listingId, "revision" to it.revision, "title" to it.title, "observed" to it.observedAt.toString(),
+                "old_start" to it.oldStart.toString(), "old_end" to it.oldEnd?.toString(),
+                "new_start" to it.newStart?.toString(), "new_end" to it.newEnd?.toString())
+        }))
 }
 
 internal fun workspace(value: JSONObject): Workspace {
@@ -209,7 +214,13 @@ internal fun workspace(value: JSONObject): Workspace {
         },
         value.optJSONObject("imported_rota")?.let(::rota),
         value.optJSONArray("bookmarks")?.strings()?.toSet().orEmpty(),
-        value.optBoolean("invite_exported")
+        value.optBoolean("invite_exported"),
+        value.optJSONArray("saved_event_updates")?.values {
+            SavedEventUpdate(it.getString("id"), it.getString("revision"), it.getString("title"),
+                Instant.parse(it.getString("observed")), Instant.parse(it.getString("old_start")),
+                it.optional("old_end")?.let(Instant::parse), it.optional("new_start")?.let(Instant::parse),
+                it.optional("new_end")?.let(Instant::parse))
+        }?.associateBy(SavedEventUpdate::listingId).orEmpty()
     )
 }
 

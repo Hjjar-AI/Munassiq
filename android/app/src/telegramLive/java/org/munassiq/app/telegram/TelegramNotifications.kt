@@ -54,6 +54,7 @@ internal fun syncTelegramNotifications(
         context.getSystemService(NotificationManager::class.java).cancelAll()
         persisted.edit().clear().putString("project", project).apply()
     }
+    syncSavedEventUpdateNotifications(context, project, workspace.savedEventUpdates.values)
 
     val hours = settings.alertHours(project)
     val categories = settings.alertCategories(project)
@@ -109,6 +110,33 @@ internal fun syncTelegramNotifications(
         changes.remove("delivered:$id")
     }
     changes.putStringSet("reminder-ids", active).apply()
+}
+
+private fun syncSavedEventUpdateNotifications(context: Context, project: String, updates: Collection<SavedEventUpdate>) {
+    val persisted = workerState(context)
+    val notified = persisted.getStringSet("saved-updates-notified", emptySet()).orEmpty()
+    if (updates.isEmpty()) {
+        if (notified.isNotEmpty()) {
+            context.getSystemService(NotificationManager::class.java).cancel(telegramSavedUpdatesNotificationId)
+            persisted.edit().remove("saved-updates-notified").apply()
+        }
+        return
+    }
+    fun key(update: SavedEventUpdate) = "${update.revision.length}:${update.revision}${update.listingId}"
+    val keys = updates.map(::key).toSet()
+    val pending = updates.filter { key(it) !in notified }
+    val manager = context.getSystemService(NotificationManager::class.java)
+    if (pending.isEmpty()) {
+        if (keys != notified) {
+            manager.cancel(telegramSavedUpdatesNotificationId)
+            persisted.edit().putStringSet("saved-updates-notified", keys).apply()
+        }
+        return
+    }
+    pending.forEach { manager.cancel(it.listingId.hashCode()) }
+    if (postTelegramSavedUpdates(context, project, pending)) {
+        persisted.edit().putStringSet("saved-updates-notified", keys).apply()
+    }
 }
 
 private fun reminderIntent(context: Context, id: String) = Intent(context, TelegramReminderReceiver::class.java)

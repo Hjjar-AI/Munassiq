@@ -38,6 +38,8 @@ Editors can use **You → Settings → Admin tools → Import listings** to prev
 
 Live schedules event reminders with an idle-capable Android alarm and restores pending reminders after reboot. Delivery remains best-effort. The app checks Telegram before showing a reminder. A removed event or superseded start time suppresses the old reminder. If the check fails, the reminder warns that its saved details may be outdated. Events shown in the foreground Events catalog are counted as seen for later new-event alerts.
 
+When a verified refresh finds that a saved event moved or was removed, **You → Saved** shows an update until you dismiss it. A move shows both schedules. Telegram Live can also post an Android notification when it detects the change. Background delivery depends on an existing catalog check or reminder refresh and Android notification settings.
+
 ## Recover or move a catalog
 
 - **Delete local data** removes the device workspace and drafts. Restore reader or admin access with an invite, or restore owner access using the owner backup and its password. Owner backup preserves access to the existing Telegram catalog. Keep a separate catalog export to recover listings if the group or bot becomes unavailable.
