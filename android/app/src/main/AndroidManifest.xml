@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="@string/app_launcher_name" android:icon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme" android:supportsRtl="true" android:allowBackup="false"
         android:usesCleartextTraffic="false" />

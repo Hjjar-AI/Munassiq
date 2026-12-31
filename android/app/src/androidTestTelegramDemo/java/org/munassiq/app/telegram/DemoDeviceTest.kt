@@ -80,7 +80,11 @@ class DemoDeviceTest {
                         check(display.commit())
                         TelegramPreferences(context).archiveVisible = false
                         if (description.methodName != "offlineCatalogAndHandoff") {
-                            val seeded = createTelegramMode(context).session.state
+                            val session = createTelegramMode(context).session
+                            if (description.methodName == "cancellingDiscardKeepsEditsAndConfirmingReturnsToCatalog") {
+                                session.demoActor(ownerId)
+                            }
+                            val seeded = session.state
                             check(seeded.published != null && seeded.connection != null)
                         }
                     }
@@ -104,6 +108,7 @@ class DemoDeviceTest {
         assertEquals(View.LAYOUT_DIRECTION_RTL, configuration.layoutDirection)
         val title = string(R.string.demo_workshop_title)
         waitForCatalog()
+        app.onNode(hasTestTag(telegramNewListingTag)).assertDoesNotExist()
         val window = app.activity.window
         app.runOnIdle {
             assertFalse(WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars)

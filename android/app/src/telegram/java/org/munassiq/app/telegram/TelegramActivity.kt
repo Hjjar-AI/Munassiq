@@ -145,7 +145,10 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
             try {
                 mode = withContext(Dispatchers.IO) {
                     telegramOperationLock.withLock {
-                        if (reset) resetTelegramLocalData(getApplication())
+                        if (reset) {
+                            resetTelegramLocalData(getApplication())
+                            runCatching { CatalogWidgets.clear(getApplication()) }
+                        }
                         createTelegramMode(getApplication())
                     }
                 }
@@ -278,6 +281,9 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                 withContext(Dispatchers.IO) {
                     telegramOperationLock.withLock {
                         mode.action()
+                        if (before.workspace.connection?.project != mode.session.state.connection?.project) {
+                            runCatching { CatalogWidgets.clear(getApplication()) }
+                        }
                         mode.updateNotifications()
                     }
                 }
@@ -392,6 +398,7 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
     internal fun simulate(action: DemoAction) = execute(after = { view.value = view.value.copy(simulated = action) }) {
         demoAction(action)
+        if (action == DemoAction.RESET) runCatching { CatalogWidgets.clear(getApplication()) }
     }
 }
 

@@ -16,6 +16,7 @@ class DemoWorkflowTest {
     @Test
     fun persistsReviewHandoffRestoreAndReset() = withDemo { context ->
         var mode = createTelegramMode(context)
+        assertNull(requireNotNull(mode.session.state.connection).actor)
         val seeded = mode.session.state.published!!.listings
         val pin = MapPin(33.5138, 36.2765)
         val ownerListing = Listing("owner-service", ListingKind.SERVICE, title = "An owner listing", mapPin = pin)
@@ -41,6 +42,13 @@ class DemoWorkflowTest {
         val prefs = TelegramPreferences(context)
         val now = mode.session.now()
         val future = lectures.first()
+        mode.session.demoActor(original.editors.single().id)
+        mode.session.bookmark(future.id)
+        assertEquals(setOf(future.id), mode.session.state.bookmarks)
+        mode.session.demoActor(ownerId)
+        assertEquals(setOf(future.id), mode.session.state.bookmarks)
+        mode.session.bookmark(future.id)
+        assertTrue(mode.session.state.bookmarks.isEmpty())
         assertEquals(60, prefs.favoriteReminder(original.project))
         prefs.applyFavoriteReminder(original.project, services.first(), now)
         prefs.applyFavoriteReminder(original.project, future.copy(start = now.plusSeconds(3600)), now)
@@ -93,6 +101,7 @@ class DemoWorkflowTest {
         expect(Problem.CONFLICT) { mode.importInvite(backup, "") }
         mode.demoAction(DemoAction.RESET)
         assertEquals(seeded, mode.session.state.published!!.listings)
+        assertNull(requireNotNull(mode.session.state.connection).actor)
         assertEquals(60, prefs.favoriteReminder(original.project))
         assertTrue(prefs.reminders(original.project).isEmpty())
         mode.demoEnrollment()
@@ -110,6 +119,7 @@ class DemoWorkflowTest {
     @Test
     fun competingPublicationKeepsLocalDraftForExplicitReviewAfterRestart() = withDemo { context ->
         var mode = createTelegramMode(context)
+        mode.session.demoActor(ownerId)
         val original = requireNotNull(mode.session.state.published)
         val prior = original.listings.first()
         val edit = prior.copy(title = "Revised clinical lecture")
@@ -136,6 +146,7 @@ class DemoWorkflowTest {
     @Test
     fun invalidBackupLeavesEnrollmentIntactAndAValidBackupCanStillBeOpened() = withDemo { context ->
         val mode = createTelegramMode(context)
+        mode.session.demoActor(ownerId)
         mode.demoAction(DemoAction.ADVANCE)
         val clock = mode.session.now()
         val catalog = requireNotNull(mode.session.state.published).listings

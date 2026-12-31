@@ -381,4 +381,11 @@
   <string name="tg_switch_backup_first">Verify the super-admin backup before switching catalogs.</string>
   <string name="tg_switch_finish_drafts">Finish or discard pending drafts before switching catalogs.</string>
   <string name="tg_catalog_switched">Switched to the new catalog</string>
+  <string name="tg_widget_saved">Next saved event</string>
+  <string name="tg_widget_upcoming">Upcoming events</string>
+  <string name="tg_widget_no_saved">No upcoming saved events</string>
+  <string name="tg_widget_no_upcoming">No upcoming events</string>
+  <string name="tg_widget_load_catalog">Open Munassiq to load the catalog</string>
+  <string name="tg_widget_wait_for_update">Catalog updates at the next refresh</string>
+  <string name="tg_widget_reminder_time">Reminder · %1$s</string>
 </resources>

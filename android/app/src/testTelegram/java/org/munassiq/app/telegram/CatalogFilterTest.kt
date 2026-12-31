@@ -11,6 +11,7 @@ import org.munassiq.app.ui.openReminders
 import org.munassiq.app.ui.reminderAhead
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.ZoneId
 
 class CatalogFilterTest {
     private val now = Instant.parse("2026-12-21T08:00:00Z")
@@ -22,6 +23,28 @@ class CatalogFilterTest {
 
     private fun ids(filter: CatalogFilter, archive: Boolean = false, bookmarks: Set<String> = emptySet()) =
         matchingListings(events, filter, bookmarks, now, archive).map(Listing::id)
+
+    @Test
+    fun widgetsRefreshAtTheNextMorningOrEveningInDeviceTime() {
+        val zone = ZoneId.of("America/New_York")
+        assertEquals(Instant.parse("2026-03-07T13:00:00Z"),
+            nextWidgetRefresh(Instant.parse("2026-03-07T12:59:00Z"), zone))
+        assertEquals(Instant.parse("2026-03-07T23:00:00Z"),
+            nextWidgetRefresh(Instant.parse("2026-03-07T13:00:00Z"), zone))
+        assertEquals(Instant.parse("2026-03-08T12:00:00Z"),
+            nextWidgetRefresh(Instant.parse("2026-03-07T23:00:00Z"), zone))
+    }
+
+    @Test
+    fun widgetsUseOnlyFuturePublishedEventsAndFilterSavedByBookmark() {
+        val workspace = Workspace(
+            published = Snapshot("widget", published = now,
+                listings = listOf(later, past, soon, soon.copy(id = "clinic", kind = ListingKind.SERVICE)),
+                rota = ownerRota()),
+            bookmarks = setOf(later.id, past.id, "clinic"))
+        assertEquals(listOf(soon, later), widgetEvents(workspace, saved = false, now = now))
+        assertEquals(listOf(later), widgetEvents(workspace, saved = true, now = now))
+    }
 
     @Test
     fun eventsComeInDateOrderAndTheArchiveStartsWithTheLatest() {

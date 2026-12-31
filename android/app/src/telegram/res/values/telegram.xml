@@ -417,4 +417,11 @@
   <string name="tg_switch_backup_first">تحقق من نسخة المدير العام الاحتياطية قبل تبديل الدليل.</string>
   <string name="tg_switch_finish_drafts">أكمل المسودات المعلّقة أو تجاهلها قبل تبديل الدليل.</string>
   <string name="tg_catalog_switched">تم التبديل إلى الدليل الجديد</string>
+  <string name="tg_widget_saved">الفعالية المحفوظة التالية</string>
+  <string name="tg_widget_upcoming">الفعاليات القادمة</string>
+  <string name="tg_widget_no_saved">لا توجد فعاليات محفوظة قادمة</string>
+  <string name="tg_widget_no_upcoming">لا توجد فعاليات قادمة</string>
+  <string name="tg_widget_load_catalog">افتح مُنسّق لعرض الدليل</string>
+  <string name="tg_widget_wait_for_update">سيظهر الدليل في التحديث التالي</string>
+  <string name="tg_widget_reminder_time">التذكير · %1$s</string>
 </resources>

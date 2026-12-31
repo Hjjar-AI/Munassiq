@@ -90,7 +90,9 @@ private fun postTelegramNotification(
     if (Build.VERSION.SDK_INT >= 26) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(channel, words.getString(channelTitle), NotificationManager.IMPORTANCE_DEFAULT))
+            NotificationChannel(channel, words.getString(channelTitle), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                enableVibration(true)
+            })
         if (manager.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
     }
     val open = Intent(context, TelegramActivity::class.java).putExtra(telegramListingExtra, listing)
@@ -99,6 +101,7 @@ private fun postTelegramNotification(
     val (title, text) = message(words)
     val notification = NotificationCompat.Builder(context, channel)
         .setSmallIcon(R.drawable.ic_notification).setColor(0xFF216B56.toInt())
+        .setDefaults(android.app.Notification.DEFAULT_VIBRATE)
         .setContentTitle(title).setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setContentIntent(PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()

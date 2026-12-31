@@ -44,7 +44,8 @@ class PushService : FirebaseMessagingService() {
         val words = withDisplayLanguage(westernDigits = true)
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
-            manager.createNotificationChannel(NotificationChannel("munassiq_default", words.getString(R.string.notifications), NotificationManager.IMPORTANCE_DEFAULT))
+            manager.createNotificationChannel(NotificationChannel("munassiq_default", words.getString(R.string.notifications),
+                NotificationManager.IMPORTANCE_DEFAULT).apply { enableVibration(true) })
             manager.createNotificationChannel(NotificationChannel("munassiq_silent", words.getString(R.string.quiet_hours), NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
         }
         val intent = Intent(this, MainActivity::class.java).setData(Uri.parse(destination(data))).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -53,6 +54,7 @@ class PushService : FirebaseMessagingService() {
         val body = data["body"] ?: message.notification?.body ?: words.getString(R.string.open_details)
         val notification = NotificationCompat.Builder(this, if (quiet) "munassiq_silent" else "munassiq_default")
             .setSmallIcon(R.drawable.ic_notification).setColor(0xFF216B56.toInt())
+            .setDefaults(if (quiet) 0 else android.app.Notification.DEFAULT_VIBRATE)
             .setContentTitle(data["title"] ?: message.notification?.title ?: words.getString(R.string.app_name))
             .setContentText(body).setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true).setContentIntent(pending).setSilent(quiet).build()

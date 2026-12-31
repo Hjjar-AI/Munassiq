@@ -30,6 +30,9 @@ private const val localKeyAlias = "munassiq.telegram.workspace.v1"
 private const val inviteFormat = "munassiq-telegram-invite-1"
 private const val ownerBackupFormat = "munassiq-telegram-owner-backup-1"
 
+internal fun readWidgetWorkspace(context: Context): Pair<Workspace, Instant> =
+    sealedWorkspace(context.filesDir.resolve(workspaceName), localKeyAlias).read() to Instant.now()
+
 // Confirm workspace removal before deleting the key needed to read it.
 internal suspend fun resetTelegramLocalData(context: Context) {
     cancelTelegramNotifications(context)

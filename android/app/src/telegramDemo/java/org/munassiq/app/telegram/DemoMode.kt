@@ -22,7 +22,13 @@ internal suspend fun resetTelegramLocalData(context: Context) {
 private val sampleTime = Instant.parse("2026-01-05T05:00:00Z")
 private const val editorId = "demo-editor"
 private const val demoBackupFormat = "munassiq-demo-catalog-backup-1"
-private val sampleConnection = Connection("munassiq-demo", "", -1, "", ownerId)
+private val sampleConnection = Connection("munassiq-demo", "", -1, "")
+
+internal fun readWidgetWorkspace(context: Context): Pair<Workspace, Instant> {
+    val controls = context.getSharedPreferences("demo-controls", Context.MODE_PRIVATE)
+    val now = Instant.ofEpochSecond(controls.getLong("clock", sampleTime.epochSecond))
+    return WorkspaceFile(context.filesDir.resolve("demo-workspace")).read() to now
+}
 
 private class DemoMode(private val context: Context) : TelegramMode {
     override val demo = true
@@ -62,7 +68,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
         val saved = remote.read()
         remote.reset()
         try {
-            session.bootstrap(sampleConnection)
+            session.bootstrap(sampleConnection.copy(actor = ownerId))
         } catch (error: Exception) {
             if (remote.read().published == null && session.state.connection == null) remote.write(saved)
             throw error
@@ -81,7 +87,7 @@ private class DemoMode(private val context: Context) : TelegramMode {
                 requireCatalog(preferences.edit().putLong("clock", savedTime.epochSecond).commit(), Problem.STORAGE_WRITE)
                 remote.write(Workspace(published = restored))
                 try {
-                    workspace.write(Workspace(sampleConnection, restored, savedTime))
+                    workspace.write(Workspace(sampleConnection.copy(actor = ownerId), restored, savedTime))
                 } catch (failure: CatalogFailure) {
                     remote.write(previousRemote)
                     throw failure

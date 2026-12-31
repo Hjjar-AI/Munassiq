@@ -86,6 +86,7 @@ private fun SettingsIndex(scope: SettingsScope, onSection: (AccessSection) -> Un
 
 @Composable
 private fun AppearanceSettings(scope: SettingsScope, theme: String, onLanguage: (String) -> Unit, onTheme: (String) -> Unit) {
+    val context = LocalContext.current
     val preferences = scope.preferences
     val language = LocalConfiguration.current.locales[0].language
     val appearance = remember(scope.version) { preferences.dynamicColor to preferences.hijri }
@@ -100,6 +101,7 @@ private fun AppearanceSettings(scope: SettingsScope, theme: String, onLanguage: 
         RowDivider()
         if (Build.VERSION.SDK_INT >= 31) ToggleRow(stringResource(R.string.tg_dynamic_color), appearance.first) {
             preferences.dynamicColor = it
+            CatalogWidgets.updateTheme(context)
             scope.onPreference()
         }
         CatalogClockSetting()

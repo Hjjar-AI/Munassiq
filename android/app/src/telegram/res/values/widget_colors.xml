@@ -1,0 +1,9 @@
+<resources>
+    <color name="telegram_widget_background">#F3F4EC</color>
+    <color name="telegram_widget_text">#1B2821</color>
+    <color name="telegram_widget_accent">#216B56</color>
+    <color name="telegram_widget_background_dark">#273129</color>
+    <color name="telegram_widget_background_black">#101511</color>
+    <color name="telegram_widget_text_dark">#E0E7E1</color>
+    <color name="telegram_widget_accent_dark">#9BD5C5</color>
+</resources>
