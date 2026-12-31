@@ -24,6 +24,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -45,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -249,6 +251,36 @@ class SharedComposeTest {
         app.onNodeWithText(string(R.string.tg_category_filter_removed)).assertExists()
         app.onNodeWithText(resultCount(2)).assertExists()
         app.onNodeWithText(string(R.string.tg_filters)).assertExists()
+    }
+
+    @Test
+    fun serviceFiltersCombineAndUpdateWhenPublishedHoursEnd() {
+        var now by mutableStateOf(Instant.parse("2026-12-21T08:00:00Z"))
+        val hours = ServiceHours("Asia/Damascus", mapOf(DayOfWeek.MONDAY to listOf(HoursWindow(660, 720))))
+        val first = Listing("clinic", ListingKind.SERVICE, title = "Clinic", location = "Damascus", hours = hours)
+        val snapshot = Snapshot("hours-fixture", published = now,
+            listings = listOf(first, first.copy(id = "other", location = "Aleppo"), first.copy(id = "unknown", hours = null)),
+            rota = ownerRota())
+        fun resultCount(count: Int) = app.activity.resources.getQuantityString(R.plurals.tg_listing_count, count, count)
+        render {
+            TelegramCatalogList(TelegramView(workspace = Workspace(published = snapshot), busy = false, ready = true),
+                ListingKind.SERVICE, turn = null, now = now, trusted = true, draft = null, archiveDelay = 0,
+                archiveVisible = false, preferenceVersion = 0, onArchive = {}, onRefresh = {}, onDetails = {},
+                onBookmark = {}, onReview = {}, onAbandon = {}, onNewListing = null, canCreateDraft = false)
+        }
+
+        app.onNodeWithText(string(R.string.tg_filters)).performClick()
+        val city = app.onNode(hasSetTextAction() and hasText(string(R.string.tg_filter_city)))
+        city.performScrollTo().performTextInput("Damascus")
+        city.performImeAction()
+        app.onNode(isOff() and hasText(string(R.string.tg_open_now))).performScrollTo().performClick()
+        app.onNodeWithText(string(R.string.close)).performScrollTo().performClick()
+        app.onNodeWithText(resultCount(1)).assertExists()
+
+        app.runOnIdle { now = now.plusSeconds(3600) }
+        app.onNodeWithText(resultCount(0)).assertExists()
+        app.onAllNodesWithText(string(R.string.tg_clear_filters))[0].performClick()
+        app.onNodeWithText(resultCount(3)).assertExists()
     }
 
     @Test

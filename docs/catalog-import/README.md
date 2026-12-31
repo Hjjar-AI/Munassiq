@@ -36,7 +36,7 @@ In Markdown, the `## Event` or `## Service` heading supplies `kind`. Enter both 
 ## Instructions for contributors
 
 - In Excel, fill one row per listing. Keep the first worksheet and its column names. Use `event` or `service` in the `kind` column. In Markdown, start each entry with `## Event` or `## Service` and keep the field names from the template.
-- Enter the title under `title`. Use `description` for what the organization offers or what the event covers. Put the city, venue, or public address under `location`. Use `source_url` for an HTTPS page where the catalog manager can verify the information.
+- Enter the title under `title`. Use `description` for what the organization offers or what the event covers. Put the venue or public address under `location` and include the city if known so the Telegram City filter can find the listing. Use `source_url` for an HTTPS page where the catalog manager can verify the information.
 - For events, enter `starts_at`. Use `YYYY-MM-DD HH:MM` in Damascus time, or include an explicit offset such as `2027-01-20T14:00:00+03:00`. If you know the end time, put it under `ends_at`. Speaker, topic, meeting link, and registration link are optional. Keep dates and phone numbers as text in Excel.
 - For services, you can enter `clinic`, `center`, `contact_office`, or `service_at_place` in `service_type`. Leave event fields blank.
 - Include coordinates only if you can verify both latitude and longitude. Get permission before listing someone's contact details. Leave uncertain fields blank and keep patient information out of the file.
@@ -44,7 +44,7 @@ In Markdown, the `## Event` or `## Service` heading supplies `kind`. Enter both 
 ## تعليمات للمساهمين
 
 - في Excel، خصص صفًا لكل إدراج وأبقِ الورقة الأولى وأسماء الأعمدة كما هي. اكتب `event` للفعالية أو `service` للخدمة في عمود `kind`. في Markdown، ابدأ كل إدراج بسطر `## Event` أو `## Service` وأبقِ أسماء الحقول كما هي.
-- ضع الاسم في `title` والوصف في `description` والمدينة أو العنوان العام في `location`. استخدم `source_url` لإضافة رابط HTTPS عام يمكن لمسؤول الدليل الرجوع إليه للتحقق.
+- ضع الاسم في `title` والوصف في `description` والمكان أو العنوان العام في `location`. أضف اسم المدينة إن كان معروفًا ليظهر الإدراج عند التصفية حسب المدينة في إصدار تيليغرام. استخدم `source_url` لإضافة رابط HTTPS عام يمكن لمسؤول الدليل الرجوع إليه للتحقق.
 - أدخل بداية الفعالية في `starts_at` بصيغة `YYYY-MM-DD HH:MM` بتوقيت دمشق، ونهايتها في `ends_at` إذا كانت معروفة. أدخل التواريخ وأرقام الهاتف كنص في Excel.
 - للخدمات، استخدم أحد الخيارات الموجودة في القالب في حقل `service_type` واترك حقول الفعاليات فارغة.
 - أدخل الإحداثيات إذا تأكدت من خط العرض وخط الطول. استأذن صاحب بيانات الاتصال قبل إضافتها، واترك البيانات غير المؤكدة فارغة. لا تُدرج بيانات المرضى.

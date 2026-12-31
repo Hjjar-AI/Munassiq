@@ -88,6 +88,8 @@
     <string name="tg_alert_categories">Alert categories. Select none to receive all new events.</string>
     <string name="tg_alert_frequency">Check frequency</string>
     <string name="tg_all_categories">All categories</string>
+    <string name="tg_filter_city">City</string>
+    <string name="tg_filter_city_hint">Enter the city as it appears in the listing location.</string>
     <string name="tg_appearance">Appearance</string>
     <string name="tg_archive_immediate">When the event ends</string>
     <string name="tg_archive_midnight">At midnight in Damascus</string>

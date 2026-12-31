@@ -6,11 +6,16 @@ import java.util.Locale
 
 /** What the reader is looking for. These rules know nothing about the screen, so they can be tested on their own. */
 internal data class CatalogFilter(
-    val query: String = "", val period: String = "all", val category: String = "", val hasMap: Boolean = false, val savedOnly: Boolean = false
+    val query: String = "", val period: String = "all", val category: String = "",
+    val hasMap: Boolean = false, val savedOnly: Boolean = false, val city: String = "", val openNow: Boolean = false
 ) {
+    val cityKey = locationWords(city)
     /** How many controls inside the filter sheet are in use. */
-    val count: Int get() = listOf(period != "all", category.isNotBlank(), hasMap, savedOnly).count { it }
+    val count: Int get() = listOf(period != "all", category.isNotBlank(), hasMap, savedOnly, cityKey.isNotEmpty(), openNow).count { it }
 }
+
+private val locationSeparators = Regex("[^\\p{L}\\p{N}]+")
+private fun locationWords(value: String): String = catalogSearchKey(value).replace(locationSeparators, " ").trim()
 
 private val byTitle: Comparator<Listing>
     get() {
@@ -33,6 +38,8 @@ internal fun matchingListings(listings: List<Listing>, filter: CatalogFilter, bo
         val date = entry.start?.atZone(catalogZone)?.toLocalDate()
         (!filter.hasMap || entry.mapPin != null) && (!filter.savedOnly || entry.id in bookmarks) &&
             (filter.category.isBlank() || filter.category in entry.categoryIds) &&
+            (filter.cityKey.isEmpty() || " ${locationWords(entry.location)} ".contains(" ${filter.cityKey} ")) &&
+            (!filter.openNow || entry.kind == ListingKind.SERVICE && entry.hours?.isOpen(now) == true) &&
             (filter.period == "all" || date != null && if (filter.period == "today") date == today else sameCatalogWeek(date, today)) &&
             (key.isEmpty() || listOf(entry.title, entry.description, entry.location, entry.speaker, entry.topic).any { catalogSearchKey(it).contains(key) })
     }.sortedWith(when {

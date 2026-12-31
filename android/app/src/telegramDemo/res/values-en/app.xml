@@ -7,8 +7,8 @@
     <string name="demo_psychiatry_speaker">Dr. Lina Nassar · Psychiatrist</string>
     <string name="demo_psychology_speaker">Maya Khalil · Clinical psychologist</string>
     <string name="demo_training_speaker">Dr. Sami Hamdan · Clinical educator</string>
-    <string name="demo_education_centre">Demo Mental Health Education Centre · Lecture Hall</string>
-    <string name="demo_clinic">Demo Mental Health Centre · Outpatient Clinic</string>
+    <string name="demo_education_centre">Demo Mental Health Education Centre · Lecture Hall · Damascus</string>
+    <string name="demo_clinic">Demo Mental Health Centre · Outpatient Clinic · Damascus</string>
     <string name="demo_online">Online · Demo catalog</string>
     <string name="demo_workshop_title">Recognising Depression in Clinical Interviews</string>
     <string name="demo_workshop_description">An introductory lecture for psychiatry residents and psychology trainees. The first hour covers the structure of an assessment interview. The second uses a fictional case and leaves time for questions. A handout and registration link are included as examples.</string>

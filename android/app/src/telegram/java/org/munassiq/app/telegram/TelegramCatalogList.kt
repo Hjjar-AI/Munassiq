@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
@@ -27,6 +29,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
+import java.time.temporal.ChronoUnit
 
 internal const val telegramCatalogListTag = "telegram-catalog-list"
 
@@ -44,6 +47,8 @@ internal fun TelegramCatalogList(
     var categoryRemoved by rememberSaveable(kind) { mutableStateOf(false) }
     var hasMap by rememberSaveable(kind) { mutableStateOf(false) }
     var savedOnly by rememberSaveable(kind) { mutableStateOf(false) }
+    var city by rememberSaveable(kind) { mutableStateOf("") }
+    var openNow by rememberSaveable(kind) { mutableStateOf(false) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val workspace = view.workspace
     val current = workspace.published
@@ -55,17 +60,22 @@ internal fun TelegramCatalogList(
             categoryRemoved = true
         }
     }
-    val filter = CatalogFilter(query, period, validCategory, hasMap, savedOnly)
+    val filter = remember(query, period, validCategory, hasMap, savedOnly, city, openNow) {
+        CatalogFilter(query, period, validCategory, hasMap, savedOnly, city, openNow)
+    }
     val event = kind == ListingKind.EVENT
     val today = now.atZone(catalogZone).toLocalDate()
     val shown = remember(current, draft, kind) { currentListings(current, draft, kind) }
-    val matches = remember(shown, filter, workspace.bookmarks, today, archiveVisible, preferenceVersion) {
+    val hoursMinute = now.truncatedTo(ChronoUnit.MINUTES).takeIf { openNow }
+    val matches = remember(shown, filter, workspace.bookmarks, today, archiveVisible, preferenceVersion, hoursMinute) {
         matchingListings(shown, filter, workspace.bookmarks, now, archiveVisible)
     }
     val visible = if (event) matches.filter { isArchived(it, archiveDelay, now) == archiveVisible } else matches
     val filterCount = filter.count + if (event && archiveVisible) 1 else 0
     fun clearFilters() {
         period = "all"; category = ""; hasMap = false; savedOnly = false; categoryRemoved = false
+        city = ""
+        openNow = false
         if (event && archiveVisible) onArchive(false)
     }
     val refreshLabel = stringResource(R.string.tg_kb_refresh)
@@ -130,6 +140,8 @@ internal fun TelegramCatalogList(
         onArchive = { onArchive(it); period = "all" }, onClear = ::clearFilters) {
         if (category != it.category) categoryRemoved = false
         period = it.period; category = it.category; hasMap = it.hasMap; savedOnly = it.savedOnly
+        city = it.city
+        openNow = it.openNow
     }
 }
 
@@ -200,6 +212,18 @@ private fun FilterSheet(
                 ToggleRow(stringResource(R.string.archive), archive, onChange = onArchive)
                 if (!archive) ChoiceChips(listOf("all" to stringResource(R.string.all), "today" to stringResource(R.string.tg_today),
                     "week" to stringResource(R.string.tg_this_week)), filter.period) { onChange(filter.copy(period = it)) }
+            }
+            OutlinedTextField(
+                value = filter.city,
+                onValueChange = { onChange(filter.copy(city = it)) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.tg_filter_city)) },
+                supportingText = { Text(stringResource(R.string.tg_filter_city_hint)) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                singleLine = true
+            )
+            if (archive == null) ToggleRow(stringResource(R.string.tg_open_now), filter.openNow) {
+                onChange(filter.copy(openNow = it))
             }
             ToggleRow(stringResource(R.string.tg_has_map), filter.hasMap) { onChange(filter.copy(hasMap = it)) }
             ToggleRow(stringResource(R.string.tg_saved), filter.savedOnly) { onChange(filter.copy(savedOnly = it)) }

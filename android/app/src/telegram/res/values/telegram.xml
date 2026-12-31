@@ -88,6 +88,8 @@
     <string name="tg_alert_categories">فئات التنبيه. اتركها بلا تحديد لتلقي جميع الفعاليات الجديدة.</string>
     <string name="tg_alert_frequency">وتيرة التحقق</string>
     <string name="tg_all_categories">كل الفئات</string>
+    <string name="tg_filter_city">المدينة</string>
+    <string name="tg_filter_city_hint">أدخل اسم المدينة كما يظهر في موقع الإدراج.</string>
     <string name="tg_appearance">المظهر</string>
     <string name="tg_archive_immediate">عند انتهاء الفعالية</string>
     <string name="tg_archive_midnight">منتصف الليل بتوقيت دمشق</string>

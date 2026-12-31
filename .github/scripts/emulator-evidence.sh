@@ -70,6 +70,7 @@ cases=(
   org.munassiq.app.telegram.SharedComposeTest#draftReviewShowsChangedFieldsAndRevealsUnchangedFieldsOnRequest
   org.munassiq.app.telegram.SharedComposeTest#staleDraftOffersReapplyAndRequiresReviewBeforePublishIsAvailable
   org.munassiq.app.telegram.SharedComposeTest#removingTheSelectedCategoryRestoresTheUnfilteredResults
+  org.munassiq.app.telegram.SharedComposeTest#serviceFiltersCombineAndUpdateWhenPublishedHoursEnd
   org.munassiq.app.telegram.SharedComposeTest#refreshTurnNoticeInvokesRefreshAndHidesTheActionWhileBusy
   org.munassiq.app.telegram.SharedComposeTest#removedDraftCategoryCanBeClearedBeforeReapplying
   org.munassiq.app.telegram.SharedComposeTest#listingActionsOpenDirectionsShareAndCalendar

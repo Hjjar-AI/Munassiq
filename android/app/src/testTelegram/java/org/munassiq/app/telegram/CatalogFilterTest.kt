@@ -9,6 +9,7 @@ import org.munassiq.app.ui.DayHours
 import org.munassiq.app.ui.nextHours
 import org.munassiq.app.ui.openReminders
 import org.munassiq.app.ui.reminderAhead
+import java.time.DayOfWeek
 import java.time.Instant
 
 class CatalogFilterTest {
@@ -38,6 +39,30 @@ class CatalogFilterTest {
         assertEquals(listOf("past"), ids(CatalogFilter(savedOnly = true), bookmarks = setOf("past")))
         // The search box is always visible, so only the controls inside the sheet are counted.
         assertEquals(2, CatalogFilter(query = "x", period = "week", hasMap = true).count)
+    }
+
+    @Test
+    fun cityMatchesLocationWordsWithArabicNormalization() {
+        val listings = listOf(
+            soon.copy(location = "المركز، اللَّاذِقِيَّة"),
+            later.copy(location = "ريف اللاذقية الجديدة"),
+            past.copy(location = "Online", description = "اللاذقية")
+        )
+        val filter = CatalogFilter(city = "  اللاذقية ")
+        assertEquals(listOf("soon", "later"), matchingListings(listings, filter, emptySet(), now, false).map(Listing::id))
+        assertEquals(emptyList<Listing>(), matchingListings(listings, filter.copy(city = "لاذق"), emptySet(), now, false))
+    }
+
+    @Test
+    fun openNowUsesPublishedHoursAndCombinesWithCity() {
+        val hours = ServiceHours("Asia/Damascus", mapOf(DayOfWeek.MONDAY to listOf(HoursWindow(660, 720))))
+        val clinic = Listing("clinic", ListingKind.SERVICE, title = "Clinic", location = "Centre · Damascus", hours = hours)
+        val listings = listOf(clinic, clinic.copy(id = "unknown", hours = null), clinic.copy(id = "other", location = "Aleppo"))
+        val filter = CatalogFilter(city = "damascus", openNow = true)
+        assertEquals(2, filter.count)
+        assertEquals(listOf(clinic), matchingListings(listings, filter, emptySet(), now, false))
+        assertTrue(matchingListings(listings, filter, emptySet(), now.minusSeconds(1), false).isEmpty())
+        assertTrue(matchingListings(listings, filter, emptySet(), now.plusSeconds(3600), false).isEmpty())
     }
 
     @Test
