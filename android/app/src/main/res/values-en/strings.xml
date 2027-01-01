@@ -219,11 +219,9 @@
   <string name="server_error">The server could not complete the request. Try again later.</string>
   <string name="invalid_email">Enter a valid email address.</string>
   <string name="incorrect_password">Incorrect password.</string>
-  <string name="incorrect_credentials">Incorrect email or password.</string>
   <string name="verify_before_register">Verify your email before registering.</string>
   <string name="registration_closed">Registration is closed for this event.</string>
   <string name="cancellation_closed">The cancellation cutoff has passed.</string>
-  <string name="reconfirmation_closed">The reconfirmation deadline has passed.</string>
   <string name="photo_position">Photo %1$d of %2$d</string>
   <string name="previous">Previous</string>
   <string name="load_more">Load more</string>

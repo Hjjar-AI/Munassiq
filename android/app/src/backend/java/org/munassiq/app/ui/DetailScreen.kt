@@ -25,8 +25,13 @@ import java.time.ZoneId
     model: AppViewModel, state: UiState, edit: (FormSpec) -> Unit, requestPermission: (() -> Unit) -> Unit,
     ask: (Confirmation) -> Unit, withAccount: (Boolean, () -> Unit) -> Unit
 ) {
-    val item = state.data as? JSONObject ?: return
-    val payload = item.optJSONObject("payload") ?: return
+    val item = state.data as? JSONObject
+    val payload = item?.optJSONObject("payload")
+    // A response in an unexpected shape would otherwise leave a silent blank screen.
+    if (item == null || payload == null) {
+        EmptyState(Glyph.ALERT, stringResource(R.string.load_failed), actionLabel = stringResource(R.string.retry), onAction = { model.refresh() })
+        return
+    }
     val names = item.optJSONObject("names")
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

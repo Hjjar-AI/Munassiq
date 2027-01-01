@@ -118,6 +118,17 @@ class CatalogueTests(FixtureMixin, TestCase):
         self.client.credentials()
         self.assertEqual(self.client.get('/api/v1/events/').data['results'], [])
 
+    def test_catalog_listing_prefetches_occurrences_for_the_whole_page(self):
+        # Occurrences arrive in one query for the whole page; a per-event query would grow with the catalog.
+        for number in range(3):
+            self.approved('event', title=f'Event {number}')
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as context:
+            self.client.get('/api/v1/events/')
+        occurrence_queries = [query['sql'] for query in context.captured_queries if 'FROM "catalog_occurrence"' in query['sql']]
+        self.assertLessEqual(len(occurrence_queries), 2)
+
     def test_event_list_date_range_filters_by_event_local_day(self):
         from zoneinfo import ZoneInfo
         created = []

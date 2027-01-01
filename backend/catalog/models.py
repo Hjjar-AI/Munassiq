@@ -97,6 +97,9 @@ class Occurrence(models.Model):
     archived_at = models.DateTimeField(null=True)
 
     class Meta:
+        # Every reader of occurrences expects the chronological order; this also
+        # lets item_data read a prefetched cache through .all() without losing it.
+        ordering = ['starts_at', 'pk']
         constraints = [models.CheckConstraint(condition=models.Q(ends_at__gt=models.F('starts_at')), name='occurrence_positive_duration')]
 
 

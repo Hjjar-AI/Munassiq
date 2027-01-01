@@ -58,7 +58,7 @@ def item_data(item, user=None, private=False, include_archive=False, archived_on
             rejection_reason=item.rejection_reason, duplicate_flag=item.duplicate_flag,
             proposed_revision_id=item.proposed_revision_id)
     if item.kind == 'event':
-        occurrences = list(item.occurrences.order_by('starts_at', 'pk'))
+        occurrences = list(item.occurrences.all())
         if occurrence_ids is not None:
             occurrences = [row for row in occurrences if row.pk in occurrence_ids]
         if not private:

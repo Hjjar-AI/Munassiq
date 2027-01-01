@@ -100,9 +100,7 @@ fun localizedError(context: Context, error: Exception): String {
         "Incorrect password." to R.string.incorrect_password,
         "A verified email is required to register." to R.string.verify_before_register,
         "Registration is closed." to R.string.registration_closed,
-        "Cancellation cutoff has passed." to R.string.cancellation_closed,
-        "Reconfirmation deadline has passed." to R.string.reconfirmation_closed,
-        "Invalid credentials." to R.string.incorrect_credentials
+        "Cancellation cutoff has passed." to R.string.cancellation_closed
     )
     fun message(value: String): String {
         known[value]?.let { return context.getString(it) }

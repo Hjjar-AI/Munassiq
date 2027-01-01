@@ -79,12 +79,66 @@ def check_files():
     return issues
 
 
+def backend_error_sentences():
+    """The English sentences in backend/core/messages.py that carry an Arabic wording."""
+    lines = (ROOT / 'backend/core/messages.py').read_text(encoding='utf-8').splitlines()
+    sentences, pending, inside = set(), None, False
+    for line in lines:
+        if line.startswith('ARABIC = {'):
+            inside = True
+            continue
+        if inside and line.startswith('}'):
+            break
+        if not inside:
+            continue
+        match = re.match(r"^\s+'(.+?)':(?: '(.*)')?,?$", line)
+        if match:
+            if match.group(2) is not None:
+                sentences.add(match.group(1))
+            else:
+                pending = match.group(1)
+        elif pending and line.strip().startswith("'"):
+            sentences.add(pending)
+            pending = None
+    return sentences
+
+
+def android_error_sentences():
+    """The English sentences the Android app maps to its own strings."""
+    source = (ROOT / 'android/app/src/backend/java/org/munassiq/app/ui/InputSupport.kt').read_text(encoding='utf-8')
+    start = source.index('val known = mapOf(')
+    end = source.index('\n    )', start)
+    return set(re.findall(r'"([^"]+)" to R\.string\.', source[start:end]))
+
+
+# Built-in Django/REST framework sentences: the server translates them itself
+# through its own catalogues, so they need no entry in the project's table.
+CLIENT_ONLY_ERRORS = {
+    'This field is required.', 'This field may not be blank.',
+    'This field may not be null.', 'Enter a valid email address.',
+}
+
+
+def check_error_messages():
+    """The two error tables share one protocol: the English sentence. This keeps both places in step."""
+    drift = sorted(android_error_sentences() - backend_error_sentences() - CLIENT_ONLY_ERRORS)
+    if drift:
+        raise ValueError(
+            'Android error wording missing from backend/core/messages.py (change both places together): '
+            + '; '.join(drift))
+
+
 def main():
     check_wrapper()
     if sys.argv[1:] != ['--wrapper-only']:
         issues = check_files()
         if issues:
             print('\n'.join(issues), file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            check_error_messages()
+        except ValueError as error:
+            print(error, file=sys.stderr)
             raise SystemExit(1)
         subprocess.run(['git', 'diff', '--check'], cwd=ROOT, check=True)
         subprocess.run(['git', 'diff', '--cached', '--check'], cwd=ROOT, check=True)

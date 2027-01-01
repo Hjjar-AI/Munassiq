@@ -720,3 +720,27 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   pending with the user's Gradle runs. Deferred for later batches: sealed UiState.data, the
   backend machine-readable error codes, catalog query push-down, pagination unification, and
   the Components.kt file split.
+
+## 2027-01-01 — second batch: component split, backend query count, error contract
+- Components.kt (466 lines) split by responsibility into Tone.kt, Banners.kt, States.kt, Rows.kt,
+  Inputs.kt, Buttons.kt and Dialogs.kt in the same package; signatures are unchanged, so callers
+  and device tests needed no edits. Components.kt is gone.
+- Detail and occurrence screens no longer return a blank page when a response has an unexpected
+  shape; they show the load-failed empty state with Retry.
+- Backend catalog listings prefetch occurrences with their revisions and events (one extra query
+  per page instead of one per item). item_data now reads occurrences through .all(), which the
+  prefetch cache serves; Occurrence gained Meta.ordering = ['starts_at', 'pk'] so the un-prefetched
+  single-item reads keep the chronological order (migration 0004, options only). A new regression
+  test pins the occurrence query count for a multi-event page.
+- Error wording is now a checked contract: check-repository.py compares the sentences the Android
+  app maps (InputSupport.kt) against the backend's Arabic table (core/messages.py), so the two
+  places can no longer drift apart silently. Two dead Android mappings were removed along with
+  their now-unused strings (reconfirmation_closed, incorrect_credentials). Django/DRF built-ins
+  stay on a small client-only allowlist, since the server translates those itself.
+- Deliberately not done: unifying the cities X-Next-Page header with the body-based next_page.
+  The header is consumed by the dashboard (locations and city search) and pinned by tests, and
+  the Android adaptation is a single documented function; migrating the protocol would touch a
+  tested contract for no user-visible gain.
+- Verification: all 202 backend tests pass locally (including the new query-count test); the
+  repository, Android source, CI policy and script checks pass. Kotlin compilation, lint and
+  emulator suites remain with the user's Gradle runs.
