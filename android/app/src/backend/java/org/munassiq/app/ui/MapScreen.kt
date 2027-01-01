@@ -32,8 +32,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.munassiq.app.BuildConfig
 import org.munassiq.app.R
@@ -43,6 +44,8 @@ import javax.net.ssl.HttpsURLConnection
 import kotlin.math.*
 
 private const val tileSize = 256.0
+private const val tileParallelism = 6
+private val tileDispatcher = Dispatchers.IO.limitedParallelism(tileParallelism)
 
 /** Web Mercator, in units of one dp: a tile is 256 dp wide on every screen, so labels keep the size they were drawn for. */
 private class Projection(zoom: Int) {
@@ -98,6 +101,14 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
         return projection.point(payload.optDouble("latitude"), payload.optDouble("longitude"))
     }
     fun open(row: JSONObject) = model.open(itemScreen("service", row.optLong("id")))
+    // Positions and clusters depend on the marker set and the zoom, not on where the map is centred, so they survive pans.
+    val clusters = remember(markers, zoom) {
+        val projection = Projection(zoom)
+        markers.orEmpty().map { position(it, projection) }
+            .groupBy { floor(it.first / 32).toInt() to floor(it.second / 32).toInt() }.values
+    }
+    // Read at gesture time, so refreshed markers never restart tap detection.
+    val markersNow by rememberUpdatedState(markers)
 
     LaunchedEffect(reload) {
         if (picker) return@LaunchedEffect
@@ -111,8 +122,13 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
                 page = value.optInt("next_page", 0).takeIf { it > 0 }
             }
             markers = found
-        } catch (error: Exception) { placesError = localizedError(context, error) }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            placesError = localizedError(context, error)
+        }
     }
+
     LaunchedEffect(latitude, longitude, zoom, reload, area) {
         if (BuildConfig.MAP_TILES.isBlank() || area == IntSize.Zero) return@LaunchedEffect
         delay(120) // debounce while the map is being dragged
@@ -121,14 +137,28 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
         fun reach(pixels: Int) = ceil(pixels / density / 2 / tileSize).toInt()
         val across = floor(center.first / tileSize).toInt()
         val down = floor(center.second / tileSize).toInt()
+        val missing = mutableListOf<Triple<String, Int, Int>>() // key, wrapped tile column, tile row
         for (x in across - reach(area.width)..across + reach(area.width)) for (y in down - reach(area.height)..down + reach(area.height)) {
             val key = "$zoom:$x:$y"
             if (y !in 0 until count || tiles.containsKey(key)) continue
-            try {
-                withContext(Dispatchers.IO) { loadTile(zoom, Math.floorMod(x, count), y) }?.let { tiles[key] = it }
-            } catch (error: Exception) {
-                if (error is CancellationException) throw error
-                tilesFailed = true
+            missing += Triple(key, Math.floorMod(x, count), y)
+        }
+        // A few tiles at a time, so the map fills in quickly without opening many connections at once.
+        missing.chunked(tileParallelism).forEach { batch ->
+            val drawn = batch.map { (key, column, row) ->
+                async(tileDispatcher) {
+                    val tile = try {
+                        loadTile(zoom, column, row)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
+                    }
+                    key to tile
+                }
+            }.awaitAll()
+            drawn.forEach { (key, tile) ->
+                if (tile != null) tiles[key] = tile else tilesFailed = true
             }
         }
         if (tiles.size > 150) tiles.keys.filter { !it.startsWith("$zoom:") }.forEach { tiles.remove(it) }
@@ -140,7 +170,7 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
         val zoomIn = label("zoom_in")
         val zoomOut = label("zoom_out")
         if (tilesFailed) InlineBanner(label("map_unavailable"), Tone.Warning, actionLabel = label("retry"), onAction = { tilesFailed = false; reload++ })
-        Box(Modifier.fillMaxWidth().height(if (picker) 280.dp else 380.dp).clip(RoundedCornerShape(24.dp))) {
+        Box(Modifier.fillMaxWidth().height(if (picker) 280.dp else 380.dp).clip(MaterialTheme.shapes.large)) {
             Canvas(Modifier.fillMaxSize().onSizeChanged { area = it }.semantics { contentDescription = mapDescription }
                 .pointerInput(density) {
                     detectDragGestures { change, drag ->
@@ -152,7 +182,7 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
                         longitude = moved.second
                     }
                 }
-                .pointerInput(density, markers) {
+                .pointerInput(density) {
                     detectTapGestures { tap ->
                         val projection = Projection(zoom)
                         val center = projection.point(latitude, longitude)
@@ -163,7 +193,7 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
                             selection = chosen
                             onPick?.invoke(chosen.first, chosen.second)
                         } else {
-                            val near = markers.orEmpty().filter { row -> position(row, projection).let { hypot(it.first - x, it.second - y) < 24 } }
+                            val near = markersNow.orEmpty().filter { row -> position(row, projection).let { hypot(it.first - x, it.second - y) < 24 } }
                             cluster = emptyList()
                             when {
                                 near.size == 1 -> open(near.single())
@@ -197,7 +227,7 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
                     drawCircle(haloColor, radius + 3.dp.toPx(), at)
                     drawCircle(color, radius, at)
                 }
-                markers.orEmpty().map { position(it, projection) }.groupBy { floor(it.first / 32).toInt() to floor(it.second / 32).toInt() }.values.forEach { group ->
+                clusters.forEach { group ->
                     pin(group.first(), (if (group.size > 1) 12.dp else 8.dp).toPx(), markerColor)
                 }
                 selection?.let { pin(projection.point(it.first, it.second), 10.dp.toPx(), selectedColor) }
@@ -217,7 +247,7 @@ private fun loadTile(zoom: Int, x: Int, y: Int): ImageBitmap? {
             Spacer(Modifier.width(8.dp))
             Text(label("map_tools"))
         }
-        if (tools) Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        if (tools) Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 var latitudeText by remember(latitude) { mutableStateOf(latitude.toString()) }
                 var longitudeText by remember(longitude) { mutableStateOf(longitude.toString()) }

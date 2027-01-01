@@ -8,8 +8,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import quote
 from django.conf import settings
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
 from django.test import TestCase, TransactionTestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from PIL import Image
 from pypdf import PdfReader, PdfWriter
@@ -117,6 +118,20 @@ class CatalogueTests(FixtureMixin, TestCase):
         self.assertEqual(response.data['status'], 'pending')
         self.client.credentials()
         self.assertEqual(self.client.get('/api/v1/events/').data['results'], [])
+
+    def test_catalog_listing_prefetches_occurrences_for_all_events(self):
+        for number in range(3):
+            self.approved('event', title=f'Event {number}')
+        with CaptureQueriesContext(connection) as context:
+            response = self.client.get('/api/v1/events/')
+        self.assertEqual(response.status_code, 200)
+        results = response.data['results']
+        self.assertEqual(len(results), 3)
+        self.assertTrue(all(len(item['occurrences']) == 1 for item in results))
+        occurrence_queries = [
+            query['sql'] for query in context.captured_queries if 'FROM "catalog_occurrence"' in query['sql']
+        ]
+        self.assertEqual(len(occurrence_queries), 1)
 
     def test_event_list_date_range_filters_by_event_local_day(self):
         from zoneinfo import ZoneInfo

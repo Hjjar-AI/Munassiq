@@ -82,7 +82,7 @@ private fun Attachment(model: AppViewModel, session: FormSession, field: Field, 
         else -> if (session.values[field.key].isNullOrBlank()) 0 else 1
     }
     val limit = if (session.spec.path.startsWith("events/")) 3 else 5
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(caption, style = MaterialTheme.typography.labelLarge)
             Text("$count · " + label("attachments"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

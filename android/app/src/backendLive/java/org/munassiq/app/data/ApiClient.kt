@@ -95,12 +95,23 @@ class ApiClient(private val vault: SessionVault, private val language: () -> Str
         } finally { connection.disconnect() }
     }
     suspend fun download(path: String): ByteArray = withContext(Dispatchers.IO) {
-        if (vault.read() != null) request("me/")
-        val connection = connection(path, "GET", vault.read()?.optString("access_token"))
+        val access = vault.read()?.optString("access_token")
+        try { rawDownload(path, access) }
+        catch (error: ApiFailure) {
+            // A download is read-only, so it may be retried once with a refreshed session,
+            // unlike an upload, which must be refreshed before any bytes are streamed.
+            if (error.status != 401 || access == null) throw error
+            refresh(access)
+            rawDownload(path, vault.read()?.optString("access_token"))
+        }
+    }
+
+    private fun rawDownload(path: String, token: String?): ByteArray {
+        val connection = connection(path, "GET", token)
         try {
             val status = connection.responseCode
             if (status !in 200..299) throw ApiFailure(status, connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty().take(8000))
-            connection.inputStream.use { stream ->
+            return connection.inputStream.use { stream ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 while (true) { val count = stream.read(buffer); if (count < 0) break; output.write(buffer, 0, count); if (output.size() > 20 * 1024 * 1024) throw IOException("Download limit") }

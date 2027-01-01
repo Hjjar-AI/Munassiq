@@ -40,8 +40,12 @@ internal fun LazyListScope.registrationStatus(
     model: AppViewModel, state: UiState, edit: (FormSpec) -> Unit, confirm: (String, () -> Unit) -> Unit, requestPermission: (() -> Unit) -> Unit,
     ask: (Confirmation) -> Unit = { confirm(it.title, it.run) }, withAccount: (Boolean, () -> Unit) -> Unit = { _, action -> action() }
 ) {
-    val row = state.data as? JSONObject ?: return
-    if (!row.has("starts_at")) return
+    val row = state.data as? JSONObject
+    // A response in an unexpected shape would otherwise leave a silent blank screen.
+    if (row == null || !row.has("starts_at")) {
+        EmptyState(Glyph.ALERT, stringResource(R.string.load_failed), actionLabel = stringResource(R.string.retry), onAction = { model.refresh() })
+        return
+    }
     val payload = row.optJSONObject("payload") ?: JSONObject()
     val context = LocalContext.current
     val arabic = isArabic()

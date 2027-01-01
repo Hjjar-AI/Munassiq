@@ -100,7 +100,8 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
         }
     }
 
-    val theme = CatalogThemeMode.fromPreference(prefs.getString("theme", null))
+    var themePreference by remember { mutableStateOf(prefs.getString("theme", null)) }
+    val theme = CatalogThemeMode.fromPreference(themePreference)
     val arabic = isArabic()
     MunassiqTheme(theme.isDark(isSystemInDarkTheme()), font = if (arabic) CatalogArabicFont() else FontFamily.SansSerif,
         compactEnglish = !arabic, arabic = arabic, black = theme == CatalogThemeMode.BLACK) {
@@ -161,7 +162,10 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
                         else CatalogContent(Modifier.fillMaxSize().browseSwipe(screen.browseKind(), LocalLayoutDirection.current, model::switchBrowse)) {
                             when (screen.kind) {
                                 "login" -> LoginScreen(model, state.working)
-                                "settings" -> SettingsScreen(model, state) { question = it }
+                                "settings" -> SettingsScreen(model, state, themePreference, { selected ->
+                                    themePreference = selected
+                                    prefs.edit().putString("theme", selected).apply()
+                                }) { question = it }
                                 "imported_drafts", "import_catalog" -> ImportedCatalogScreen(model, state) { question = it }
                                 "follows" -> FollowsScreen(model, state) { question = it }
                                 "list" -> ListScreen(model, state, { question = it }, ::withAccount)

@@ -133,7 +133,7 @@ dependencies {
     }
     add("backendLiveImplementation", "androidx.work:work-runtime-ktx:2.10.1")
     add("telegramLiveImplementation", "androidx.work:work-runtime-ktx:2.10.1")
-    add("telegramImplementation", "androidx.compose.animation:animation")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.core:core-splashscreen:1.0.1")
     add("backendLiveImplementation", platform("com.google.firebase:firebase-bom:33.13.0"))
     add("backendLiveImplementation", "com.google.firebase:firebase-messaging")

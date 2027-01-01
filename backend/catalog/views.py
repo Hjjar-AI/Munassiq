@@ -2,7 +2,7 @@ import secrets
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -39,6 +39,14 @@ def paged(values, page):
     return {'results': values[offset:offset+30], 'next_page': page+1 if len(values) > offset+30 else None}
 
 
+def occurrence_prefetch():
+    return Prefetch(
+        'occurrences',
+        queryset=Occurrence.objects.select_related('revision').order_by('starts_at', 'pk'),
+        to_attr='ordered_occurrences',
+    )
+
+
 def query_input(request):
     serializer = QuerySerializer(data=request.query_params)
     serializer.is_valid(raise_exception=True)
@@ -66,14 +74,16 @@ def matches(payload, options):
 def catalog_values(request, options, kind=None):
     values = []
     sort = options.get('sort') or ('date' if kind == 'event' else 'name')
-    items = svc.public_items(kind).select_related('published_revision').order_by('pk')
+    items = svc.public_items(kind).select_related('published_revision').prefetch_related(
+        occurrence_prefetch()
+    ).order_by('pk')
     if options['ids']:
         items = items.filter(pk__in=options['ids'])
     for item in items:
         selected = None
         if item.kind == 'event':
             selected = []
-            for occurrence in item.occurrences.select_related('revision').order_by('starts_at', 'pk'):
+            for occurrence in item.ordered_occurrences:
                 old = svc.archived(occurrence)
                 if (options['archived_only'] and not old) or (not options['archive'] and not options['archived_only'] and old):
                     continue
@@ -264,7 +274,10 @@ class MyItemsView(InputView):
     @extend_schema(responses=ItemPageSerializer)
     def get(self, request):
         options = query_input(request)
-        values = [item_data(row, request.user, private=True) for row in Item.objects.filter(owner=request.user).select_related('published_revision', 'proposed_revision', 'reviewer').order_by('-pk')]
+        rows = Item.objects.filter(owner=request.user).select_related(
+            'published_revision', 'proposed_revision', 'reviewer'
+        ).prefetch_related(occurrence_prefetch()).order_by('-pk')
+        values = [item_data(row, request.user, private=True) for row in rows]
         return Response(paged(add_warnings(request.user, values), options['page']))
 
 
@@ -276,7 +289,10 @@ class ReviewQueueView(InputView):
     def get(self, request):
         audit(request.user, 'item.review_queue_read')
         options = query_input(request)
-        values = [item_data(row, request.user, private=True) for row in Item.objects.filter(status__in=['pending', 'pending_changes']).select_related('published_revision', 'proposed_revision', 'reviewer').order_by('pk')]
+        rows = Item.objects.filter(status__in=['pending', 'pending_changes']).select_related(
+            'published_revision', 'proposed_revision', 'reviewer'
+        ).prefetch_related(occurrence_prefetch()).order_by('pk')
+        values = [item_data(row, request.user, private=True) for row in rows]
         return Response(paged(values, options['page']))
 
 

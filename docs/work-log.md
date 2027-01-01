@@ -674,3 +674,24 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   softer title treatment across the backend and Telegram editions.
 - Source checks passed. Android JVM and emulator execution and Live acceptance
   of these changes remain pending.
+
+## 2027-01-01 — Review of arena/71073f06-munassiq
+
+- Integrated selected changes from `83ebece` and `cf841fb`. The shared Android
+  components were split by purpose. The backend edition applies theme changes
+  immediately and offers Retry for malformed listing details. Map tile requests
+  run in small batches, and the photo gallery caches up to four decoded images.
+- Catalog lists prefetch chronological occurrences and their revisions. The
+  same prefetched rows supply the organizer editing payload. The ordering is
+  scoped to those reads and requires no migration. A regression test checks
+  that a three-event list uses one occurrence query.
+- Profile PATCH writes the validated fields. An empty PATCH issues no update.
+  The source checker verifies that Android's mapped project error messages
+  have server translations.
+- Left out the proposed navigation snapshots, form persistence, Keystore key
+  caching, and map marker cap. The form draft included password fields, and
+  the cap silently omitted services past the first ten pages.
+- Verified 202 Django tests against a temporary SQLite database using the
+  Linux/Python 3.14 dependency snapshot. Django detected no missing migrations.
+  Repository checks, Android source checks, CI policy and 17 script tests
+  passed. Android compile, lint and device verification remain pending.

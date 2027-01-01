@@ -146,3 +146,15 @@ filters on Back, asks guests to sign in where an account is needed, and explains
 unverified email before registration fails. The launch animation plays once.
 The rota gives each admin a colour that differs from its neighbour in brightness as
 well as hue, so it also works for colour-blind readers.
+
+## Shared Compose components
+
+`DesignSystem.kt` keeps the static color schemes, semantic success and warning
+colors, and shared shapes. The splash and Compose theme read from the same
+light and dark palettes. Material shape roles cover recurring card and input
+corners. Banners and pills have their own shapes.
+
+Shared components are grouped in `Banners.kt`, `Buttons.kt`, `Dialogs.kt`,
+`Inputs.kt`, `Rows.kt`, `States.kt`, and `Tone.kt`. In the Django-backed app,
+theme changes apply immediately. Language changes recreate the activity to
+apply the new locale.

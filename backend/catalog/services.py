@@ -52,9 +52,15 @@ def instant(value):
     return datetime.fromisoformat(value.replace('Z', '+00:00'))
 
 
+def ordered_occurrences(item):
+    if hasattr(item, 'ordered_occurrences'):
+        return item.ordered_occurrences
+    return list(item.occurrences.order_by('starts_at', 'pk'))
+
+
 def next_date(item):
     """The date an organizer means when editing a published event: the next one still open."""
-    rows = list(item.occurrences.order_by('starts_at', 'pk'))
+    rows = ordered_occurrences(item)
     return next((row for row in rows if not row.cancelled_at and not archived(row)), rows[-1] if rows else None)
 
 

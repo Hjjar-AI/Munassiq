@@ -220,11 +220,9 @@
   <string name="server_error">تعذر إكمال الطلب في الخادم. أعد المحاولة لاحقاً.</string>
   <string name="invalid_email">أدخل عنوان بريد إلكتروني صالحاً.</string>
   <string name="incorrect_password">كلمة المرور غير صحيحة.</string>
-  <string name="incorrect_credentials">البريد الإلكتروني أو كلمة المرور غير صحيحة.</string>
   <string name="verify_before_register">تحقق من بريدك الإلكتروني قبل التسجيل.</string>
   <string name="registration_closed">التسجيل مغلق لهذه الفعالية.</string>
   <string name="cancellation_closed">انتهت مهلة إلغاء التسجيل.</string>
-  <string name="reconfirmation_closed">انتهت مهلة إعادة التأكيد.</string>
   <string name="photo_position">الصورة %1$d من %2$d</string>
   <string name="previous">السابق</string>
   <string name="load_more">تحميل المزيد</string>

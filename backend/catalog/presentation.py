@@ -2,7 +2,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from rest_framework.exceptions import ValidationError
 from .models import Category, City, Country, Currency, Notice, Registration, RegistrationTransition
 from .registration import registration_open
-from .services import PUBLIC_STATUSES, archived, editing_payload, is_open
+from .services import PUBLIC_STATUSES, archived, editing_payload, is_open, ordered_occurrences
 
 PROTECTED_FIELDS = ['phone', 'contact_person', 'registration_contact', 'registration_url']
 
@@ -58,7 +58,7 @@ def item_data(item, user=None, private=False, include_archive=False, archived_on
             rejection_reason=item.rejection_reason, duplicate_flag=item.duplicate_flag,
             proposed_revision_id=item.proposed_revision_id)
     if item.kind == 'event':
-        occurrences = list(item.occurrences.order_by('starts_at', 'pk'))
+        occurrences = ordered_occurrences(item)
         if occurrence_ids is not None:
             occurrences = [row for row in occurrences if row.pk in occurrence_ids]
         if not private:
