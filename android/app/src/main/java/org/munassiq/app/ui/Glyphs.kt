@@ -1,9 +1,10 @@
 package org.munassiq.app.ui
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -34,16 +35,21 @@ enum class Glyph(val directional: Boolean = false) {
 /** Decorative icon; the text beside it provides the accessible label. */
 @Composable fun AppGlyph(glyph: Glyph, modifier: Modifier = Modifier, color: Color = LocalContentColor.current) {
     val mirrored = glyph.directional && LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(modifier) {
-        if (mirrored) withTransform({ scale(scaleX = -1f, scaleY = 1f) }) { drawGlyph(glyph, color) }
-        else drawGlyph(glyph, color)
-    }
+    Spacer(modifier.drawWithCache {
+        // The stroke and the filled shapes depend only on the size, so build them once per cached draw.
+        val unit = size.minDimension / 24f
+        val stroke = Stroke(width = 1.8f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val heart = if (glyph == Glyph.HEART || glyph == Glyph.HEART_FILLED) heartPath(unit) else null
+        val star = if (glyph == Glyph.STAR) starPath(unit) else null
+        onDrawBehind {
+            if (mirrored) withTransform({ scale(scaleX = -1f, scaleY = 1f) }) { drawGlyph(glyph, color, unit, stroke, heart, star) }
+            else drawGlyph(glyph, color, unit, stroke, heart, star)
+        }
+    })
 }
 
-private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
-    val unit = size.minDimension / 24f
-    val width = 1.8f * unit
-    val stroke = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+private fun DrawScope.drawGlyph(glyph: Glyph, color: Color, unit: Float, stroke: Stroke, heart: Path?, star: Path?) {
+    val width = stroke.width
     fun point(x: Float, y: Float) = Offset(x * unit, y * unit)
     fun line(x: Float, y: Float, x2: Float, y2: Float) = drawLine(color, point(x, y), point(x2, y2), width, StrokeCap.Round)
     fun box(x: Float, y: Float, w: Float, h: Float, r: Float) =
@@ -157,28 +163,29 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
             dot(12f, 16f, 1.4f)
         }
         Glyph.PHONE -> { box(7f, 2f, 10f, 20f, 2.5f); line(10.5f, 18.5f, 13.5f, 18.5f) }
-        Glyph.HEART, Glyph.HEART_FILLED -> {
-            val path = Path().apply {
-                moveTo(12f * unit, 21f * unit)
-                cubicTo(10f * unit, 19f * unit, 3f * unit, 14f * unit, 3f * unit, 8.5f * unit)
-                cubicTo(3f * unit, 4f * unit, 8.5f * unit, 3f * unit, 12f * unit, 7f * unit)
-                cubicTo(15.5f * unit, 3f * unit, 21f * unit, 4f * unit, 21f * unit, 8.5f * unit)
-                cubicTo(21f * unit, 14f * unit, 14f * unit, 19f * unit, 12f * unit, 21f * unit)
-                close()
-            }
-            if (glyph == Glyph.HEART_FILLED) drawPath(path, color) else drawPath(path, color, style = stroke)
+        Glyph.HEART, Glyph.HEART_FILLED -> heart?.let {
+            if (glyph == Glyph.HEART_FILLED) drawPath(it, color) else drawPath(it, color, style = stroke)
         }
-        Glyph.STAR -> {
-            val path = Path()
-            for (i in 0 until 10) {
-                val radius = if (i % 2 == 0) 9f else 4f
-                val angle = -PI / 2 + i * PI / 5
-                val x = (12f + (radius * cos(angle)).toFloat()) * unit
-                val y = (12.5f + (radius * sin(angle)).toFloat()) * unit
-                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            path.close()
-            drawPath(path, color, style = stroke)
-        }
+        Glyph.STAR -> star?.let { drawPath(it, color, style = stroke) }
     }
+}
+
+private fun heartPath(unit: Float): Path = Path().apply {
+    moveTo(12f * unit, 21f * unit)
+    cubicTo(10f * unit, 19f * unit, 3f * unit, 14f * unit, 3f * unit, 8.5f * unit)
+    cubicTo(3f * unit, 4f * unit, 8.5f * unit, 3f * unit, 12f * unit, 7f * unit)
+    cubicTo(15.5f * unit, 3f * unit, 21f * unit, 4f * unit, 21f * unit, 8.5f * unit)
+    cubicTo(21f * unit, 14f * unit, 14f * unit, 19f * unit, 12f * unit, 21f * unit)
+    close()
+}
+
+private fun starPath(unit: Float): Path = Path().apply {
+    for (i in 0 until 10) {
+        val radius = if (i % 2 == 0) 9f else 4f
+        val angle = -PI / 2 + i * PI / 5
+        val x = (12f + (radius * cos(angle)).toFloat()) * unit
+        val y = (12.5f + (radius * sin(angle)).toFloat()) * unit
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
 }

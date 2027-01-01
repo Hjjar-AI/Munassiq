@@ -3,10 +3,13 @@ package org.munassiq.app.ui
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.os.Bundle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,7 +67,7 @@ internal fun itemScreen(kind: String, id: Long) = Screen("${kind}s/$id/?$deviceZ
 private fun nextPage(value: Any): Int? = (value as? JSONObject)?.optInt("next_page", 0)?.takeIf { it > 0 }
 private fun paged(path: String, page: Int) = path + (if ('?' in path) "&" else "?") + "page=$page"
 
-class AppViewModel(application: Application) : AndroidViewModel(application) {
+class AppViewModel(application: Application, private val savedState: SavedStateHandle) : AndroidViewModel(application) {
     val repository: Repository = (application as MunassiqApplication).repository
     internal val importedDrafts = ImportedCatalogDrafts(application)
     private val mutable = MutableStateFlow(UiState(user = repository.user()))
@@ -73,6 +76,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val history = mutableListOf<UiState>()
     private data class BrowseVisit(val state: UiState, val history: List<UiState>)
     private val browseVisits = mutableMapOf<String, BrowseVisit>()
+    /** How far Back reaches. Beyond this, an entry's saveable slot is released through [evictedEntries]. */
+    private val historyLimit = 15
+    /** Saveable slots that can no longer be reached; [AppScreen] releases them when it sees them. */
+    internal val evictedEntries = mutableStateListOf<Int>()
+    /** Screens left behind moments ago, kept so a switch transition can draw them once more. */
+    private val leaving = LinkedHashMap<Int, UiState>()
     private var pending: Job? = null
     private var ticket = 0
     private var entries = 0
@@ -96,12 +105,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val words: Context get() = getApplication<Application>().withDisplayLanguage(westernDigits = true)
 
     init {
+        restoreNavigation()
+        // Serialized when Android saves the process state, not on every keystroke.
+        savedState.setSavedStateProvider("form_draft") {
+            Bundle().apply {
+                val session = form?.takeIf { !it.finished } ?: return@apply
+                putString("title", session.spec.title)
+                putString("values", JSONObject().apply { session.values.forEach { (key, value) -> put(key, value) } }.toString())
+            }
+        }
         refresh()
         loadPublicInfo()
     }
 
+    /** Returns to the screens visited before Android ended the process, without their data; refreshes refill them. */
+    private fun restoreNavigation() {
+        val saved = savedState.get<String>("navigation") ?: return
+        runCatching {
+            val restored = JSONObject(saved)
+            val restoredHistory = mutableListOf<UiState>()
+            val rows = restored.optJSONArray("history")
+            if (rows != null) for (index in 0 until rows.length()) {
+                val screen = decodeScreen(rows.optJSONObject(index)) ?: continue
+                restoredHistory += UiState(screen = screen, user = repository.user(), depth = index, entry = ++entries)
+            }
+            val screen = decodeScreen(restored.optJSONObject("current")) ?: return
+            mutable.value = UiState(screen = screen, user = repository.user(), depth = restoredHistory.size, entry = ++entries)
+            history.clear()
+            history.addAll(restoredHistory)
+        }
+    }
+
+    private fun decodeScreen(row: JSONObject?): Screen? {
+        if (row == null) return null
+        val extra = row.optString("extra")
+        return Screen(row.optString("path"), row.optString("title"), row.optString("kind", "list").ifBlank { "list" },
+            if (extra.isBlank()) JSONObject() else runCatching { JSONObject(extra) }.getOrDefault(JSONObject()))
+    }
+
+    private fun persistNavigation() {
+        fun encode(screen: Screen) = JSONObject().put("path", screen.path).put("title", screen.title)
+            .put("kind", screen.kind).put("extra", screen.extra.toString())
+        val saved = JSONObject().put("current", encode(mutable.value.screen))
+            .put("history", JSONArray().apply { history.forEach { put(encode(it.screen)) } })
+        savedState["navigation"] = saved.toString()
+    }
+
     fun open(screen: Screen) {
         history.add(mutable.value.copy(busy = false, loadingMore = false, error = null, message = null))
+        while (history.size > historyLimit) evictedEntries.add(history.removeAt(0).entry)
         show(screen)
     }
 
@@ -111,7 +163,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Opens a top-level destination: earlier screens are dropped, so Back leaves the app from here. */
     fun openTop(screen: Screen) {
         rememberBrowseVisit()
-        history.clear()
+        clearHistory()
         show(screen)
     }
 
@@ -119,12 +171,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val now = mutable.value
         if (now.screen.browseKind() == kind) return
         rememberBrowseVisit()
-        history.clear()
+        clearHistory()
         val visit = browseVisits[kind]?.takeIf { it.state.user?.optLong("id") == now.user?.optLong("id") }
         if (visit == null) show(destination(kind))
         else {
             history.addAll(visit.history)
             mutable.value = visit.state.copy(user = now.user, working = now.working)
+            persistNavigation()
             refresh(quiet = visit.state.loaded)
         }
     }
@@ -135,15 +188,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         browseVisits[kind] = BrowseVisit(now.copy(busy = false, loadingMore = false, error = null, message = null), history.toList())
     }
 
+    /** Drops the visited trail, keeping the saveable slots of screens a browse switch may still return to. */
+    private fun clearHistory() {
+        val kept = browseVisits.values.flatMap { visit -> visit.history.map(UiState::entry) }.toSet()
+        history.forEach { if (it.entry !in kept) evictedEntries.add(it.entry) }
+        history.clear()
+    }
+
     private fun show(screen: Screen) {
         val now = mutable.value
+        leaveCurrent()
         mutable.value = UiState(screen = screen, user = now.user, working = now.working, depth = history.size, entry = ++entries)
+        persistNavigation()
         refresh()
+    }
+
+    /** Remembers the outgoing screen briefly, so the switch animation can draw it once more. */
+    private fun leaveCurrent() {
+        val now = mutable.value
+        if (now.entry != 0) leaving[now.entry] = now
+        while (leaving.size > 4) {
+            val eldest = leaving.keys.first()
+            evictedEntries.add(eldest)
+            leaving.remove(eldest)
+        }
+    }
+
+    /** The state to draw for [entry]: the current screen, one kept for Back, or one just left for the switch animation. */
+    internal fun render(entry: Int): UiState? {
+        val now = mutable.value
+        if (now.entry == entry) return now
+        return history.firstOrNull { it.entry == entry } ?: leaving[entry]
     }
 
     fun back() {
         val previous = history.removeLastOrNull() ?: return
+        leaveCurrent()
         mutable.value = previous.copy(user = mutable.value.user, working = mutable.value.working, depth = history.size)
+        persistNavigation()
         refresh(quiet = previous.loaded)
     }
 
@@ -258,7 +340,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         runCatching { repository.mutate("me/notification-preferences/", "PATCH", JSONObject().put("language", language).put("time_zone", ZoneId.systemDefault().id)) }
         DeviceSync.enqueue(getApplication())
         val target = if (mutable.value.screen.kind != "login") mutable.value else history.removeLastOrNull() ?: UiState(entry = ++entries)
+        leaveCurrent()
         mutable.value = target.copy(user = repository.user(), depth = history.size, message = message, error = null)
+        persistNavigation()
         refresh(quiet = target.loaded)
         loadPublicInfo()
     }
@@ -266,12 +350,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** A clean start without an account. */
     private fun signedOut(message: String, signIn: Boolean = false) {
         browseVisits.clear()
+        history.forEach { evictedEntries.add(it.entry) }
         history.clear()
+        leaveCurrent()
         mutable.value = UiState(entry = ++entries, message = message)
         if (signIn) {
             history.add(mutable.value.copy(message = null))
             mutable.value = UiState(Screen("", "login", "login"), depth = 1, entry = ++entries, message = message)
         }
+        persistNavigation()
         refresh()
         loadPublicInfo()
     }
@@ -352,7 +439,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun reference(name: String): List<JSONObject> =
         references[name] ?: rows(repository.load("$name/").value).also { references[name] = it }
 
-    fun edit(spec: FormSpec) { form = FormSession(spec, getApplication<Application>().displayLanguage()) }
+    fun edit(spec: FormSpec) {
+        form = FormSession(spec, getApplication<Application>().displayLanguage())
+        // Android ended the process while a form was open: what was typed comes back.
+        // A field the spec fills in itself (an import draft, an edit) keeps its prefilled value.
+        savedState.get<Bundle>("form_draft")?.let { draft ->
+            val values = draft.getString("values")
+            if (draft.getString("title") == spec.title && !values.isNullOrBlank())
+                runCatching { form?.restoreDraft(JSONObject(values)) }
+        }
+    }
     fun closeForm() { form = null }
 
     internal suspend fun checkImportedNames(rows: List<CatalogImportRow>): Set<Int> {

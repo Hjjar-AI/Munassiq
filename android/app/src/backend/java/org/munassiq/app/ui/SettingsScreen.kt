@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +36,9 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
     }
 }
 
-@Composable internal fun SettingsScreen(model: AppViewModel, state: UiState, ask: (Confirmation) -> Unit) {
+@Composable internal fun SettingsScreen(
+    model: AppViewModel, state: UiState, theme: String?, onTheme: (String) -> Unit, ask: (Confirmation) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val user = state.user
@@ -127,9 +128,10 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
                         AppGlyph(Glyph.THEME, Modifier.size(20.dp))
                         Text(label("theme"), style = MaterialTheme.typography.labelLarge)
                     }
-                    CatalogThemeChoices(prefs.getString("theme", null)) { value ->
+                    // The choice reaches the theme through the view model's state, so it applies at once.
+                    CatalogThemeChoices(theme) { value ->
                         prefs.edit().putString("theme", value).apply()
-                        (context as? Activity)?.recreate()
+                        onTheme(value)
                     }
                 }
                 RowDivider()
@@ -166,7 +168,7 @@ private class SettingsEntry(val glyph: Glyph, val title: String, val subtitle: S
 @OptIn(ExperimentalLayoutApi::class)
 @Composable private fun AccountHeader(user: JSONObject?, onLogin: () -> Unit) {
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.primaryContainer) {
         Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(user?.text("name").orEmpty())
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

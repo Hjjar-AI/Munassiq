@@ -51,6 +51,14 @@ class FormSession(val spec: FormSpec, language: String) {
     /** The zone that this form's dates are written in, also when the form leaves the zone out. */
     val zone: String get() = values["time_zone"] ?: spec.initial.text("time_zone").ifBlank { ZoneId.systemDefault().id }
 
+    /** Typed values from before Android ended the process. A field the spec fills in keeps its prefilled value. */
+    internal fun restoreDraft(saved: JSONObject) {
+        for (field in spec.fields) {
+            if (!spec.initial.isNull(field.key)) continue
+            if (saved.has(field.key)) values[field.key] = saved.optString(field.key)
+        }
+    }
+
     fun ids(key: String): List<Long> = runCatching {
         JSONArray(values[key].orEmpty()).let { array -> (0 until array.length()).map { array.getLong(it) } }
     }.getOrDefault(emptyList())

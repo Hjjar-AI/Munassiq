@@ -8,6 +8,13 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -68,6 +75,12 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
     // Tied to this model: after Android ends the app, a new model numbers its screens from zero again, and they must not
     // take over the scroll positions of other pages.
     val visited = key(model) { rememberSaveableStateHolder() }
+    // Slots the model has dropped stay out of the saved-state pool, so a long session cannot grow it without bound.
+    LaunchedEffect(model.evictedEntries.size) {
+        val released = model.evictedEntries.toList()
+        model.evictedEntries.clear()
+        for (entry in released) if (entry != state.entry) visited.removeState(entry)
+    }
     val snackbar = remember { SnackbarHostState() }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         DeviceSync.enqueue(context)
@@ -100,8 +113,11 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
         }
     }
 
-    val theme = CatalogThemeMode.fromPreference(prefs.getString("theme", null))
+    // Held as state, so a theme choice applies at once instead of restarting the whole activity.
+    var themePreference by remember { mutableStateOf(prefs.getString("theme", null)) }
+    val theme = CatalogThemeMode.fromPreference(themePreference)
     val arabic = isArabic()
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     MunassiqTheme(theme.isDark(isSystemInDarkTheme()), font = if (arabic) CatalogArabicFont() else FontFamily.SansSerif,
         compactEnglish = !arabic, arabic = arabic, black = theme == CatalogThemeMode.BLACK) {
         val form = model.form
@@ -156,20 +172,38 @@ private val chips = listOf("categories" to Glyph.TAG, "mine" to Glyph.EDIT)
                 }, Modifier.padding(horizontal = CatalogGutter, vertical = 4.dp))
                 BusyBar(state.working || state.busy && state.loaded && screen.kind != "list", Modifier.weight(1f).fillMaxWidth()) {
                     if (form != null) CatalogContent(Modifier.fillMaxSize()) { FormsScreen(model, form.spec) { model.closeForm() } }
-                    else visited.SaveableStateProvider(state.entry) {
-                        if (screen.kind == "map") MapScreen(model)
-                        else CatalogContent(Modifier.fillMaxSize().browseSwipe(screen.browseKind(), LocalLayoutDirection.current, model::switchBrowse)) {
-                            when (screen.kind) {
-                                "login" -> LoginScreen(model, state.working)
-                                "settings" -> SettingsScreen(model, state) { question = it }
-                                "imported_drafts", "import_catalog" -> ImportedCatalogScreen(model, state) { question = it }
-                                "follows" -> FollowsScreen(model, state) { question = it }
-                                "list" -> ListScreen(model, state, { question = it }, ::withAccount)
-                                else -> LoadState(state.waiting, state.loadError, { model.refresh() }) {
-                                    when (screen.kind) {
-                                        "detail" -> DetailScreen(model, state, model::edit, ::withNotificationPermission, { question = it }, ::withAccount)
-                                        "occurrence" -> OccurrenceScreen(model, state, model::edit, ::confirm, ::withNotificationPermission, { question = it }, ::withAccount)
-                                        else -> PoliciesScreen(state.data as? JSONObject)
+                    else AnimatedContent(state.entry, label = "screen", transitionSpec = {
+                        // Push slides the new page in over the old one; a pop slides the old page away on top.
+                        // The map stays still: composing it twice during a transition is too heavy.
+                        val outgoing = model.render(initialState)
+                        val incoming = model.render(targetState)
+                        when {
+                            outgoing?.screen?.kind == "map" || incoming?.screen?.kind == "map" -> EnterTransition.None togetherWith ExitTransition.None
+                            (incoming?.depth ?: 0) > (outgoing?.depth ?: 0) -> slideInHorizontally(tween(190)) { it * direction } togetherWith ExitTransition.None
+                            (incoming?.depth ?: 0) < (outgoing?.depth ?: 0) -> (EnterTransition.None togetherWith slideOutHorizontally(tween(190)) { it * direction })
+                                .apply { targetContentZIndex = -1f }
+                            else -> EnterTransition.None togetherWith ExitTransition.None
+                        }
+                    }) { entry ->
+                        val rendered = model.render(entry) ?: state
+                        visited.SaveableStateProvider(entry) {
+                            if (rendered.screen.kind == "map") MapScreen(model)
+                            else CatalogContent(Modifier.fillMaxSize().browseSwipe(rendered.screen.browseKind(), LocalLayoutDirection.current, model::switchBrowse)) {
+                                when (rendered.screen.kind) {
+                                    "login" -> LoginScreen(model, rendered.working)
+                                    "settings" -> SettingsScreen(model, rendered, themePreference, { selected ->
+                                        themePreference = selected
+                                        prefs.edit().putString("theme", selected).apply()
+                                    }) { question = it }
+                                    "imported_drafts", "import_catalog" -> ImportedCatalogScreen(model, rendered) { question = it }
+                                    "follows" -> FollowsScreen(model, rendered) { question = it }
+                                    "list" -> ListScreen(model, rendered, { question = it }, ::withAccount)
+                                    else -> LoadState(rendered.waiting, rendered.loadError, { model.refresh() }) {
+                                        when (rendered.screen.kind) {
+                                            "detail" -> DetailScreen(model, rendered, model::edit, ::withNotificationPermission, { question = it }, ::withAccount)
+                                            "occurrence" -> OccurrenceScreen(model, rendered, model::edit, ::confirm, ::withNotificationPermission, { question = it }, ::withAccount)
+                                            else -> PoliciesScreen(rendered.data as? JSONObject)
+                                        }
                                     }
                                 }
                             }

@@ -146,3 +146,44 @@ filters on Back, asks guests to sign in where an account is needed, and explains
 unverified email before registration fails. The launch animation plays once.
 The rota gives each admin a colour that differs from its neighbour in brightness as
 well as hue, so it also works for colour-blind readers.
+
+# Design-system consolidation — 2027-01-01
+
+## Palette and tones
+
+`DesignSystem.kt` holds the palette as three pure functions — `catalogLightColors()`,
+`catalogDarkColors()` and `catalogBlackColors(base)` — instead of inline literals inside
+`MunassiqTheme`. The splash (`CatalogThemeMode.background()`) and any test read the same
+functions, so the app and its first frame cannot disagree.
+
+Colors that Material has no role for travel through `LocalCatalogTones` (class `CatalogTones`),
+provided by `MunassiqTheme`. Success and Warning keep fixed pairs on purpose: they must keep
+meaning "go" and "careful" even when a dynamic wallpaper palette replaces the accent roles.
+Components ask for a tone with `toneContainer(tone)` / `toneContent(tone)` and never hardcode
+a dark-mode hex check. `LocalCatalogDark` stays only where darkness itself is the fact needed
+(the map tile tint).
+
+## Shapes
+
+`Shapes` roles carry the recurring radiants: extraLarge 28, large 24, medium 20, small/extraSmall
+12. Two tokens exist for the in-between values: `CatalogBannerShape` (18, banners) and
+`CatalogPillShape` (50, pills and badges). Genuinely one-off radiants (14, 16, 22 and the
+skeleton's inner boxes) stay as literals until a second use appears.
+
+## Screen switches (backend edition)
+
+AppScreen switches pages inside `AnimatedContent` keyed by the screen entry, mirroring the
+Telegram edition: a push slides the new page in from the reading direction, a pop slides the old
+page away on top, 190 ms, and everything touching the map skips animation. The view model keeps
+the last few left-behind states (`render(entry)`), so the outgoing frame draws the page that left.
+Tab/root switches and same-depth replacements do not animate.
+
+## State conventions
+
+- The screen trail (current + history paths) and the open form's typed values survive process
+  death through the view model's `SavedStateHandle`. Nothing else about a screen persists; data
+  refetches. Form fields that the form spec prefills keep the prefill over the draft.
+- Back history is capped at 15. Unreachable entries' saveable slots are released through
+  `evictedEntries`; screens kept alive for a possible browse-switch return are not evicted.
+- Theme choice applies immediately from state; language change still recreates the activity
+  because the locale lives in the activity's base context.

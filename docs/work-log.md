@@ -674,3 +674,49 @@ The separately authorized retained-data consolidation verified 4,977 dependency 
   softer title treatment across the backend and Telegram editions.
 - Source checks passed. Android JVM and emulator execution and Live acceptance
   of these changes remain pending.
+
+## 2027-01-01 — design-system consolidation and state hardening (backend edition)
+- A three-part UI review of both editions produced a prioritized list; this entry covers the
+  first implementation batch. Android Gradle verification stays with the user's machine and the
+  manual workflows; local source checks were run here.
+- DesignSystem.kt: the light/dark/black palettes moved into pure `catalogLightColors()`,
+  `catalogDarkColors()` and `catalogBlackColors()` functions; `CatalogThemeMode.background()`
+  reads the same factories, so the splash can no longer drift from the app. Success and Warning
+  tone colors moved from hex checks on `LocalCatalogDark` into a provided `LocalCatalogTones`
+  (`CatalogTones`); the pairs stay fixed on purpose so the tones keep their meaning under a
+  dynamic wallpaper palette. Recurring radius literals now use the theme `Shapes` roles and two
+  new tokens (`CatalogPillShape`, `CatalogBannerShape`); no visual values changed.
+- AppScreen: the backend edition now animates screen switches the way the Telegram edition
+  already did — `AnimatedContent` on the screen entry, a 190 ms direction-aware slide for push
+  and pop, and no transition involving the map, which is too heavy to compose twice. The
+  outgoing screen is drawn from a short `render(entry)` snapshot kept by the view model
+  (`leaving`), so the animation shows the page that left.
+- The compose animation dependency moved from the telegram flavor to the common dependencies.
+- AppViewModel: the visited screen trail and the current screen persist through process death
+  in a `SavedStateHandle` (screen paths only; data refetches on return), matching the Telegram
+  edition's existing pattern. The open form's typed values persist the same way through a
+  saved-state provider, restored when the same form opens again; a field the form spec fills in
+  itself (import drafts, edits) keeps its prefilled value. Back history is capped at 15, and
+  unreachable entries' saveable slots are released by AppScreen through `evictedEntries`.
+- Choosing a theme no longer restarts the activity: the preference is held as state in
+  AppScreen and passed to SettingsScreen as `theme`/`onTheme`, so it applies at once. Language
+  changes still restart, because the locale lives in the activity base context.
+- MapScreen: marker clustering moved out of the draw phase into a `remember(markers, zoom)`
+  cluster list; tiles download six at a time instead of sequentially; tap detection no longer
+  restarts when markers refresh; the marker fetch stops after ten pages.
+- PhotoGallery: one download and decode per picture per gallery with quiet prefetch of the
+  neighbouring picture; the fullscreen dialog uses half the screen height instead of a fixed
+  440 dp that clipped on small and landscape phones. `CatalogDetailTitle` marks its title as a
+  screen-reader heading. AppGlyph draws from a cached stroke and cached heart/star paths
+  (`drawWithCache`) instead of rebuilding them every draw.
+- Data layer: `SessionVault` caches its Keystore key instead of looking it up per request;
+  `ApiClient.download` no longer pays an extra "me/" roundtrip per file — it retries once with
+  a refreshed session on 401, which is safe for read-only transfers. Uploads keep their
+  preflight refresh, since a consumed upload must not be retried blindly.
+- Backend: `MeView.patch` derives `save(update_fields=...)` from the validated keys instead of
+  the hardcoded `['name', 'language']`, so new profile fields cannot be silently dropped.
+- Local source checks passed: repository check, Android source check, CI policy check and the
+  script unit tests. Kotlin compilation, lint, device tests and emulator acceptance remain
+  pending with the user's Gradle runs. Deferred for later batches: sealed UiState.data, the
+  backend machine-readable error codes, catalog query push-down, pagination unification, and
+  the Components.kt file split.

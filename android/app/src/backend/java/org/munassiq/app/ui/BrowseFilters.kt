@@ -3,7 +3,6 @@ package org.munassiq.app.ui
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,7 +65,7 @@ internal fun FilterBar(
             }
         }
         AnimatedVisibility(expanded) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
                     CatalogDropdown(label("country_id"), filters.country, listOf("" to all) + choices("countries")) { onChange(filters.copy(country = it, city = "")) }
                     ReferencePicker(model, label("city_id"), filters.city, "cities/" + (if (filters.country.isBlank()) "" else "?country=${filters.country}"), true) { onChange(filters.copy(city = it)) }

@@ -150,9 +150,11 @@ class MeView(InputView):
 
     @extend_schema(responses=UserSerializer)
     def patch(self, request):
-        for key, value in self.input(request).items():
+        data = self.input(request)
+        # The saved columns follow the validated keys, so a new profile field cannot be silently dropped.
+        for key, value in data.items():
             setattr(request.user, key, value)
-        request.user.save(update_fields=['name', 'language'])
+        request.user.save(update_fields=list(data) or None)
         return Response(svc.user_data(request.user))
 
     @extend_schema(request=DeleteSerializer, responses={204: None})

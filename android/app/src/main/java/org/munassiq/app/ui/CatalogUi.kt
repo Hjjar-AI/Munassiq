@@ -15,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import org.munassiq.app.R
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Card
@@ -39,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.input.ImeAction
@@ -111,13 +111,13 @@ fun CatalogDetailTitle(
     glyph: Glyph, title: String, titleAction: (@Composable () -> Unit)? = null,
     extra: @Composable () -> Unit = {}
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = MaterialTheme.shapes.extraLarge) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
                     AppGlyph(glyph, Modifier.padding(7.dp).size(20.dp), MaterialTheme.colorScheme.primary)
                 }
-                Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer)
                 titleAction?.invoke()
             }
@@ -143,7 +143,7 @@ fun CatalogSearch(query: String, modifier: Modifier = Modifier, onSearch: (() ->
         }
     }) else null
     OutlinedTextField(query, onChange, placeholder = { Text(search) }, modifier = modifier.fillMaxWidth().semantics { contentDescription = search },
-        shape = RoundedCornerShape(28.dp), singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge, singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); onSearch?.invoke() }),
         leadingIcon = { AppGlyph(Glyph.SEARCH, Modifier.size(20.dp), MaterialTheme.colorScheme.onSurfaceVariant) },

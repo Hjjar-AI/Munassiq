@@ -48,16 +48,16 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 @Composable fun toneContainer(tone: Tone): Color = when (tone) {
     Tone.Neutral -> MaterialTheme.colorScheme.surfaceContainerHigh
     Tone.Info -> MaterialTheme.colorScheme.secondaryContainer
-    Tone.Success -> if (LocalCatalogDark.current) Color(0xFF174E35) else Color(0xFFD8F4E0)
-    Tone.Warning -> if (LocalCatalogDark.current) Color(0xFF503300) else Color(0xFFFFE9C0)
+    Tone.Success -> LocalCatalogTones.current.successContainer
+    Tone.Warning -> LocalCatalogTones.current.warningContainer
     Tone.Error -> MaterialTheme.colorScheme.errorContainer
 }
 
 @Composable fun toneContent(tone: Tone): Color = when (tone) {
     Tone.Neutral -> MaterialTheme.colorScheme.onSurface
     Tone.Info -> MaterialTheme.colorScheme.onSecondaryContainer
-    Tone.Success -> if (LocalCatalogDark.current) Color(0xFFB7F1CC) else Color(0xFF0C462C)
-    Tone.Warning -> if (LocalCatalogDark.current) Color(0xFFFFDDB0) else Color(0xFF4A2D00)
+    Tone.Success -> LocalCatalogTones.current.successContent
+    Tone.Warning -> LocalCatalogTones.current.warningContent
     Tone.Error -> MaterialTheme.colorScheme.onErrorContainer
 }
 
@@ -70,7 +70,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
 /** Small rounded status/metadata label. */
 @Composable fun StatusPill(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Neutral, glyph: Glyph? = null) {
     val content = toneContent(tone)
-    Surface(modifier, shape = RoundedCornerShape(50), color = toneContainer(tone), contentColor = content) {
+    Surface(modifier, shape = CatalogPillShape, color = toneContainer(tone), contentColor = content) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (glyph != null) AppGlyph(glyph, Modifier.size(14.dp), content)
@@ -92,7 +92,7 @@ enum class Tone { Neutral, Info, Success, Warning, Error }
         TextButton(onClick = onAction, modifier = position) { Text(actionLabel, color = content) }
     })
     val stacked = action != null && text.length + actionLabel.orEmpty().length > 48
-    Surface(modifier.fillMaxWidth().then(announce), shape = RoundedCornerShape(18.dp), color = toneContainer(tone), contentColor = content) {
+    Surface(modifier.fillMaxWidth().then(announce), shape = CatalogBannerShape, color = toneContainer(tone), contentColor = content) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 AppGlyph(glyph ?: when (tone) {
@@ -212,7 +212,7 @@ internal fun LazyListScope.loadState(loading: Boolean, error: String?, onRetry: 
     val tap = if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
     Row(modifier.fillMaxWidth().then(tap).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
             AppGlyph(glyph, Modifier.padding(8.dp).size(20.dp), MaterialTheme.colorScheme.onPrimaryContainer)
         }
         Column(Modifier.weight(1f)) {
@@ -265,7 +265,7 @@ internal fun CatalogSecondaryAction(glyph: Glyph, label: String, onClick: () -> 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (title != null) Text(title, Modifier.padding(horizontal = 8.dp).semantics { heading() },
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Column(content = content)
         }
@@ -435,7 +435,7 @@ internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable fun StatTile(value: String, caption: String, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(value, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
             Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
@@ -454,7 +454,7 @@ internal fun PasswordVisibility(visible: Boolean, onToggle: () -> Unit) {
 /** Loading placeholder shaped like a list card. */
 @Composable fun SkeletonCard(modifier: Modifier = Modifier) {
     val brush = shimmerBrush()
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.width(96.dp).height(22.dp).clip(RoundedCornerShape(11.dp)).background(brush))
