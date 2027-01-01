@@ -1,0 +1,3 @@
+kind,title,description,location,starts_at,ends_at,speaker,topic,phone,online_url,registration_url,latitude,longitude,service_type,source_url
+event,Example workshop,Replace with a published description,Damascus,2027-01-20 14:00,2027-01-20 15:00,Example speaker,Example topic,,,,,,,
+service,Example clinic,Replace with a published description,Damascus,,,,,,,,,,clinic,

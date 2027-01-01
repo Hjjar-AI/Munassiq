@@ -57,9 +57,16 @@ internal class CatalogSession(
         val imported = state.importedRota?.takeUnless { applied && attempt?.actor == null &&
             prior?.rota != remote.rota && attempt?.repair == null }
         val observed = now()
+        val listingChanges = if (prior == null || prior.id == remote.id) state.listingChanges else {
+            val previous = prior.listings.associateBy(Listing::id)
+            remote.listings.mapNotNull { listing ->
+                val date = if (previous[listing.id] != listing) remote.published else state.listingChanges[listing.id]
+                date?.let { listing.id to it }
+            }.toMap()
+        }
         val cached = state.copy(published = remote, publishedFile = published.pointer.current.file,
             verifiedPointer = published.pointer, drafts = drafts, attempt = if (applied) null else attempt, importedRota = imported,
-            savedEventUpdates = state.withSavedEventUpdates(remote, observed))
+            savedEventUpdates = state.withSavedEventUpdates(remote, observed), listingChanges = listingChanges)
         if (cached == state) state = cached.copy(refreshed = observed) else save(cached.copy(refreshed = observed))
     }
 

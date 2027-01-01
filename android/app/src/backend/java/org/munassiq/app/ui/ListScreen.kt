@@ -82,7 +82,7 @@ internal fun ListScreen(model: AppViewModel, state: UiState, ask: (Confirmation)
                 }
                 if (showPast) items(past, key = { it.optLong("id") }) { row -> RegistrationRow(model, row, now, ask) }
             } else items(entries, key = { it.optLong("id") }) { row ->
-                CatalogRow(model, state, row, now, references["currencies"].orEmpty(), row.optLong("id") in followedCategories, withAccount) { followed ->
+                CatalogRow(model, state, row, now, references, row.optLong("id") in followedCategories, withAccount) { followed ->
                     followedCategories = if (followed) followedCategories + row.optLong("id") else followedCategories - row.optLong("id")
                 }
             }
@@ -151,7 +151,7 @@ private fun RegistrationRow(model: AppViewModel, row: JSONObject, now: Instant, 
 
 @Composable
 private fun CatalogRow(
-    model: AppViewModel, state: UiState, row: JSONObject, now: Instant, currencies: List<JSONObject>, followed: Boolean,
+    model: AppViewModel, state: UiState, row: JSONObject, now: Instant, references: Map<String, List<JSONObject>>, followed: Boolean,
     withAccount: (Boolean, () -> Unit) -> Unit, onFollowed: (Boolean) -> Unit
 ) {
     val arabic = isArabic()
@@ -165,10 +165,17 @@ private fun CatalogRow(
             val dates = eventDates(row)
             val editable = owned && row.text("status") !in listOf("hidden", "soft_deleted") && !row.optBoolean("locked") &&
                 (dates.isEmpty() || dates.any { !it.archived })
-            val currency = localName(currencies.firstOrNull { it.optLong("id") == payload.optLong("currency_id") }, arabic)
+            val currency = localName(references["currencies"].orEmpty().firstOrNull {
+                it.optLong("id") == payload.optLong("currency_id")
+            }, arabic)
+            val ids = payload.optJSONArray("category_ids")?.let { values ->
+                (0 until values.length()).map(values::optLong).toSet()
+            }.orEmpty()
+            val categoryLabels = references["categories"].orEmpty().filter { it.optLong("id") in ids }
+                .map { localName(it, arabic) }.filter(String::isNotBlank)
             ListingCard(row, payload, payload.text("title").ifBlank { payload.text("name") }, onOpen = { model.open(itemScreen(kind, id)) },
                 onEdit = if (editable) ({ model.edit(NativeForms.content(kind, id, payload, mainDate(dates, now)?.id)) }) else null,
-                owned = owned, currency = currency, now = now)
+                owned = owned, currency = currency, now = now, categoryLabels = categoryLabels)
         }
         title == "categories" -> CategoryCard(localName(row, arabic), followed,
             onEvents = { model.open(Screen("events/?sort=date&category=$id", "events")) },

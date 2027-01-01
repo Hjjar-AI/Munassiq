@@ -23,7 +23,6 @@ import org.munassiq.app.data.Repository
 import org.munassiq.app.data.ImportedCatalogDraft
 import org.munassiq.app.data.ImportedCatalogDrafts
 import org.munassiq.app.imports.CatalogImportRow
-import org.munassiq.app.imports.normalizedImportPhone
 import org.munassiq.app.displayLanguage
 import org.munassiq.app.notifications.DeviceSync
 import org.munassiq.app.withDisplayLanguage
@@ -377,7 +376,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val event = row.kind == "event"
         val initial = JSONObject().put(if (event) "title" else "name", row.title)
             .put("description", row.description).put("address", row["location"])
-            .put("phone", normalizedImportPhone(row["phone"])).put("time_zone", "Asia/Damascus")
+            .put("phone", normalizeCatalogPhone(row["phone"])).put("time_zone", "Asia/Damascus")
         if (row["latitude"].isNotBlank()) {
             initial.put("latitude", row["latitude"]).put("longitude", row["longitude"])
         }

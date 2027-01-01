@@ -35,8 +35,10 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
         if (granted) sendTest() else testResult = R.string.tg_test_notification_blocked
     }
     // Reminders and new events can be turned off one by one in Android, so only what is in use here counts.
+    val actor = scope.workspace.connection?.actor.takeIf { !scope.view.demo && (scope.owner || scope.editor) }
+    val turns = actor != null && prefs.turnAlerts(snapshot.project, actor)
     val channels = reminderNotificationChannels(prefs).takeIf { favoriteReminder != null || ringing }.orEmpty() +
-        listOfNotNull(alertsChannel.takeIf { hours > 0 })
+        listOfNotNull(alertsChannel.takeIf { hours > 0 }, turnAlertsChannel.takeIf { turns })
     if (channels.isNotEmpty()) BlockedNotifications(channels, scope.version)
     GroupCard(title = stringResource(R.string.tg_reminders_section)) {
         GroupCardBody {
@@ -84,6 +86,14 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
                     scope.onPreference()
                 }
             }
+        }
+    }
+    if (actor != null) GroupCard(title = stringResource(R.string.tg_turn_alerts)) {
+        ToggleRow(stringResource(R.string.tg_turn_alerts), turns,
+            subtitle = stringResource(R.string.tg_turn_alerts_hint)) { enabled ->
+            prefs.setTurnAlerts(snapshot.project, actor, enabled)
+            scope.onPreference()
+            if (enabled && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
     GroupCard {

@@ -16,7 +16,7 @@ import java.time.ZoneId
 
 /** Text fields that the API expects as "" rather than null when they are left empty. */
 private val emptyText = setOf("phone", "contact_person", "bio", "description", "registration_contact", "registration_url", "address", "online_url")
-private val phoneDigits = setOf("phone", "quiet_start", "quiet_end")
+private val clockDigits = setOf("quiet_start", "quiet_end")
 
 /** Everything typed into one open form. The view model keeps it, so turning the phone loses nothing and does not stop a submission. */
 class FormSession(val spec: FormSpec, language: String) {
@@ -65,7 +65,11 @@ class FormSession(val spec: FormSpec, language: String) {
         for (field in spec.fields) {
             if (field.type == "credential") continue
             val raw = values[field.key].orEmpty()
-            val value = if (field.type in listOf("number", "date") || field.key in phoneDigits) normalizedInput(raw) else raw
+            val value = when {
+                field.key == "phone" -> normalizeCatalogPhone(raw)
+                field.type in listOf("number", "date") || field.key in clockDigits -> normalizedInput(raw)
+                else -> raw
+            }
             if (value.isBlank()) {
                 if (!field.optional && field.type !in listOf("images", "image", "pdf", "boolean"))
                     throw InputProblem(context.getString(R.string.fill_in, caption(field)))

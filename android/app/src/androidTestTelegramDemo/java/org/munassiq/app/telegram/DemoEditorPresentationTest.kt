@@ -248,7 +248,7 @@ class DemoEditorPresentationTest {
             activity.setContent {
                 MunassiqTheme(dark = false) {
                     TelegramListingEditor(original, original.kind, duplicate = false, sourceId = original.id, categories = emptyList(),
-                        busy = false, canSave = true, places = places, map = { null }, demo = true,
+                        busy = false, canSave = true, places = places, map = { _, _ -> null }, demo = true,
                         onDirty = {}, onSave = save)
                 }
             }

@@ -27,7 +27,7 @@ Use the catalog for professional directory information only. Keep patient and cl
 
 Swipe or tap the **Events** and **Services** tabs. Search and filters appear above the list. Tab counts stay steady while you type and show additions and edits seen during the session. Open **You** for Saved, Reminders, and Settings. Times default to AM/PM. Choose **You → Settings → Appearance → Use 24-hour time** to switch.
 
-Editors can use **You → Settings → Admin tools → Import listings** to preview Excel or Markdown entries and save selected entries as drafts. Share the [listing templates and contributor instructions](catalog-import/README.md) with people collecting events and services.
+Editors can use **You → Settings → Admin tools → Import listings** to preview Excel, Markdown, or CSV entries and save selected entries as drafts. Share the [listing templates and contributor instructions](catalog-import/README.md) with people collecting events and services.
 
 - Readers can browse their last verified copy offline. Refresh from the toolbar, pull to refresh, or return to the app. Rapid repeated refresh attempts are limited. The app shows verified status and explains when its trusted turn clock needs another refresh. Events move to Archive at midnight in Damascus by default. Change the timing, delay, or remembered Archive view in Settings. Search supports normalized Arabic text. **Today** and **This week** include events that overlap the selected period in Damascus time.
 - In **Filters**, enter a city to match its name in the listing's Location field. Include the city in Location when creating or importing an in-person listing. In Services, turn on **Open now** to show services whose published hours include the current time. A service needs published hours to appear with this filter on.
@@ -66,6 +66,25 @@ previews the current choice.
 - Owners and editors can export the last verified catalog to readable JSON or export listing rows to CSV. These files contain professional data and exclude credentials, recovery secrets, and unpublished drafts. To move, use the JSON file with **Create a replacement catalog** in a new private supergroup and choose new bot credentials. A verified destination replaces the source connection locally. The imported schedule remains a draft until the owner verifies a new backup and publishes the schedule. Give participants fresh invites. To link the replacement to the same catalog, create it while still connected as owner and use a fresh JSON export of that catalog.
 - In Live, use **You → Settings → Switch catalog** to join a replacement with an ordinary reader or admin invite. Munassiq verifies the invite and destination before replacing the active workspace. Resolve pending drafts and publications first. Owners also need a verified backup. A verified replacement carries over saved listings that still match by ID and type. Reminders use the destination event times. An unrelated invite starts with a separate Saved list.
 - **Repair missing pin** first tries the known verified index. If the index is gone, it can republish the verified local catalog and retain its prior snapshot. An owner may explicitly replace a demonstrably older pin from the same catalog after reviewing the warning. Resolve foreign pins in Telegram. Before cleaning up old uploads manually, pause publication, verify the current index, and retain every file referenced by its current and previous entries. Munassiq keeps older uploads by default.
+
+## Editor and reader tools
+
+- The map picker supports drag, pinch, zoom buttons, and directional buttons.
+  Paste coordinates, `geo:`, OpenStreetMap, or a full Google Maps URL with
+  coordinates. Copy coordinates from a shortened link before pasting.
+- The editor labels dates as Damascus time and keeps a copied event's duration
+  when its start moves. It asks for confirmation before saving a new listing
+  with a similar name. Catalog search includes category names and phone numbers,
+  and Services can be filtered by service type.
+- Details show the last listing change this device saw in a verified publication.
+  Share starts with the title, date, and location. Add published contacts or event
+  links explicitly. **Report incorrect information** prepares a text report for
+  the reader to share with their chosen recipient.
+- Admin settings show today's effective rota and later dated overrides. Live
+  admins can opt into best-effort turn alerts. Encrypted workspace files and their
+  temporary copies are excluded by the app's Android backup and transfer rules.
+- Live updates are distributed through the existing GitHub Releases link.
+  [Arabic quick-start guide](telegram-quickstart-ar.md)
 
 ## Pilot acceptance
 

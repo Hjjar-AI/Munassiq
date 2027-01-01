@@ -14,6 +14,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import org.munassiq.app.R
+import org.munassiq.app.imports.CatalogImportName
+import org.munassiq.app.imports.similarCatalogImportNames
 import org.munassiq.app.ui.*
 import java.time.LocalDateTime
 import java.util.UUID
@@ -22,7 +24,8 @@ import java.util.UUID
 internal fun TelegramListingEditor(
     listing: Listing?, newKind: ListingKind, duplicate: Boolean, sourceId: String?, categories: List<Category>, busy: Boolean,
     canSave: Boolean, places: List<String>,
-    map: suspend (MapPin) -> ImageBitmap?, demo: Boolean, onDirty: (Boolean) -> Unit, onSave: (Listing) -> Unit
+    map: suspend (MapPin, Int) -> ImageBitmap?, demo: Boolean, onDirty: (Boolean) -> Unit, onSave: (Listing) -> Unit,
+    duplicateNames: List<String> = emptyList()
 ) {
     val source = remember { listing }
     val form = rememberSaveable(saver = ListingForm.Saver) {
@@ -31,7 +34,7 @@ internal fun TelegramListingEditor(
             duplicate -> source.copy(id = UUID.randomUUID().toString())
             else -> source
         }
-        ListingForm(original)
+        ListingForm(original, preserveDuration = duplicate)
     }
     val kind = form.original.kind
     if (sourceId != null && form.original.title.isBlank()) {
@@ -42,13 +45,30 @@ internal fun TelegramListingEditor(
     var showErrors by rememberSaveable { mutableStateOf(false) }
     var choosePlace by rememberSaveable { mutableStateOf(false) }
     val error = stringResource(R.string.tg_form_invalid)
+    var confirmDuplicate by rememberSaveable { mutableStateOf(false) }
+    val matchingName = remember(form.title, form.original.kind, duplicateNames) {
+        val name = CatalogImportName(form.original.kind.name.lowercase(java.util.Locale.ROOT), form.title)
+        if (source != null && !duplicate || form.title.isBlank()) null
+        else duplicateNames.firstOrNull { similarCatalogImportNames(name, name.copy(title = it)) }
+    }
+    if (confirmDuplicate && matchingName != null) CatalogConfirmation(
+        title = stringResource(R.string.tg_similar_manual, matchingName),
+        message = stringResource(R.string.tg_similar_manual_note),
+        action = stringResource(R.string.tg_save_draft),
+        onDismiss = { confirmDuplicate = false }
+    ) {
+        confirmDuplicate = false
+        if (form.valid) onSave(form.candidate)
+    }
     val dirty = form.dirty
     LaunchedEffect(dirty) { onDirty(dirty) }
     TelegramPane(bottom = {
         if (showErrors) Text(error, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
         ProgressButton(stringResource(R.string.tg_save_draft), onClick = {
             showErrors = !form.valid
-            if (form.valid) onSave(form.candidate)
+            if (form.valid) {
+                if (matchingName != null) confirmDuplicate = true else onSave(form.candidate)
+            }
         }, Modifier.fillMaxWidth(), canSave, busy)
     }) {
         SectionHeader(stringResource(R.string.tg_basics))
@@ -62,6 +82,7 @@ internal fun TelegramListingEditor(
         SectionHeader(stringResource(R.string.tg_when))
         if (kind == ListingKind.SERVICE) ToggleRow(stringResource(R.string.tg_optional_dates), form.dated) { form.dated = it }
         if (form.dated) {
+            Text(stringResource(R.string.tg_damascus), style = MaterialTheme.typography.bodySmall)
             ListingDateField(stringResource(R.string.tg_date_start), form.start, error.takeIf { showErrors && form.startInvalid }) { form.begin(it) }
             ListingDateField(stringResource(R.string.tg_date_end), form.end, error.takeIf { showErrors && form.endInvalid }) { form.end = it }
         }
@@ -72,6 +93,7 @@ internal fun TelegramListingEditor(
         }
         CatalogField(stringResource(R.string.tg_pin_input), form.pin, { form.pin = it }, ltr = true,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+            supporting = stringResource(R.string.tg_map_link_formats),
             error = stringResource(R.string.tg_map_coordinates_invalid).takeIf { showErrors && form.mapPin.isFailure })
         OutlinedButton(onClick = { showMap = !showMap }) {
             Text(stringResource(if (showMap) R.string.close else R.string.tg_pick_map))

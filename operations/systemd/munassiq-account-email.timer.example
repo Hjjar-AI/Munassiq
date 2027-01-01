@@ -1,3 +1,4 @@
+# Enable once EMAIL_HOST and EMAIL_FROM are configured in .env.
 [Unit]
 Description=Process the Munassiq account email queue each minute
 

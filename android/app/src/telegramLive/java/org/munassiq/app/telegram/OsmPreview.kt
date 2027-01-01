@@ -20,15 +20,13 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 private const val tileSize = 256
-private const val zoom = mapZoom
-private const val tilesPerSide = 1 shl zoom
 private const val previewWidth = mapPreviewWidth
 private const val previewHeight = mapPreviewHeight
 private const val maxTileBytes = 512 * 1024
 private const val cacheLimit = 32L * 1024 * 1024
 private const val defaultLifetime = 7L * 24 * 60 * 60 * 1000
 
-private data class Tile(val x: Int, val y: Int) {
+private data class Tile(val zoom: Int, val x: Int, val y: Int) {
     val name get() = "$zoom-$x-$y.tile"
     val url get() = "https://tile.openstreetmap.org/$zoom/$x/$y.png"
 }
@@ -56,17 +54,18 @@ internal class OsmPreview(
 
     private var retryAt = 0L
 
-    suspend fun render(pin: MapPin): ImageBitmap = withContext(Dispatchers.IO) {
+    suspend fun render(pin: MapPin, zoom: Int = mapZoom): ImageBitmap = withContext(Dispatchers.IO) {
         cacheLock.withLock {
             if (!cache.isDirectory && !cache.mkdirs()) throw IOException("Map tile cache unavailable")
-            val (left, top) = MapViewport.around(pin)
+            val (left, top) = MapViewport.around(pin, zoom)
+            val tilesPerSide = 1 shl zoom
             val bitmap = Bitmap.createBitmap(previewWidth, previewHeight, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             try {
                 for (column in Math.floorDiv(left, tileSize)..Math.floorDiv(left + previewWidth - 1, tileSize)) {
                     for (row in top / tileSize..(top + previewHeight - 1) / tileSize) {
                         ensureActive()
-                        val tile = load(Tile(Math.floorMod(column, tilesPerSide), row))
+                        val tile = load(Tile(zoom, Math.floorMod(column, tilesPerSide), row))
                         try {
                             canvas.drawBitmap(tile, (column * tileSize - left).toFloat(),
                                 (row * tileSize - top).toFloat(), null)

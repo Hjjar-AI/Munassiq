@@ -26,6 +26,7 @@ import java.time.Instant
 internal const val reminderChannel = "telegram-event-reminders"
 private const val dismissReminderExtra = "org.munassiq.app.telegram.DISMISS_REMINDER"
 private val reminderRingVibration = longArrayOf(0, 240, 170, 240)
+internal const val turnAlertsChannel = "telegram-admin-turns"
 internal const val alertsChannel = "telegram-new-events"
 internal const val savedUpdatesChannel = "telegram-saved-event-updates"
 internal const val telegramSavedUpdatesNotificationId = 0x4D4F
@@ -73,6 +74,13 @@ internal fun postTelegramReminder(context: Context, listing: Listing, cached: Bo
         val warning = words.getString(R.string.tg_reminder_cached).takeIf { cached }
         words.getString(if (ringing) R.string.tg_reminder_call_title else R.string.tg_reminder_title, listing.title) to
             listOfNotNull(details.ifBlank { listing.title }, warning).joinToString("\n")
+    }
+}
+
+internal fun postTelegramTurnAlert(context: Context, turn: Turn) {
+    postTelegramNotification(context, turnAlertsChannel, R.string.tg_turn_alerts, turnAlertsChannel.hashCode()) { words ->
+        val time = catalogEventTime(words, turn.from, turn.until, catalogZone, dayOnOwnLine = false)
+        words.getString(R.string.tg_turn_alert_title) to words.getString(R.string.tg_turn_alert_body, time)
     }
 }
 

@@ -49,6 +49,7 @@ internal fun TelegramCatalogList(
     var hasMap by rememberSaveable(kind) { mutableStateOf(false) }
     var savedOnly by rememberSaveable(kind) { mutableStateOf(false) }
     var city by rememberSaveable(kind) { mutableStateOf("") }
+    var serviceType by rememberSaveable(kind) { mutableStateOf<ServiceType?>(null) }
     var openNow by rememberSaveable(kind) { mutableStateOf(false) }
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val workspace = view.workspace
@@ -61,19 +62,19 @@ internal fun TelegramCatalogList(
             categoryRemoved = true
         }
     }
-    val filter = remember(query, period, validCategory, hasMap, savedOnly, city, openNow) {
-        CatalogFilter(query, period, validCategory, hasMap, savedOnly, city, openNow)
+    val filter = remember(query, period, validCategory, hasMap, savedOnly, city, openNow, serviceType) {
+        CatalogFilter(query, period, validCategory, hasMap, savedOnly, city, openNow, serviceType)
     }
     val event = kind == ListingKind.EVENT
     val today = now.atZone(catalogZone).toLocalDate()
     val shown = remember(current, draft, kind) { currentListings(current, draft, kind) }
     val hoursMinute = now.truncatedTo(ChronoUnit.MINUTES).takeIf { openNow }
-    val matches = remember(shown, filter, workspace.bookmarks, today, archiveVisible, preferenceVersion, hoursMinute) {
-        matchingListings(shown, filter, workspace.bookmarks, now, archiveVisible)
+    val matches = remember(shown, filter, workspace.bookmarks, today, archiveVisible, preferenceVersion, hoursMinute, categories) {
+        matchingListings(shown, filter, workspace.bookmarks, now, archiveVisible, categories.orEmpty())
     }
     val visible = if (event) matches.filter { isArchived(it, archiveDelay, now) == archiveVisible } else matches
     val count = if (query.isBlank()) visible.size else {
-        matchingListings(shown, filter.copy(query = ""), workspace.bookmarks, now, archiveVisible)
+        matchingListings(shown, filter.copy(query = ""), workspace.bookmarks, now, archiveVisible, categories.orEmpty())
             .count { !event || isArchived(it, archiveDelay, now) == archiveVisible }
     }
     val updated = shown.count { it.id in updates && (!event || isArchived(it, archiveDelay, now) == archiveVisible) }
@@ -82,6 +83,7 @@ internal fun TelegramCatalogList(
         period = "all"; category = ""; hasMap = false; savedOnly = false; categoryRemoved = false
         city = ""
         openNow = false
+        serviceType = null
         if (event && archiveVisible) onArchive(false)
     }
     val refreshLabel = stringResource(R.string.tg_kb_refresh)
@@ -157,6 +159,7 @@ internal fun TelegramCatalogList(
                         val unpublished = draft?.changes?.containsKey(listing.id) == true
                         ListingCard(listing, listing.isOngoing(now), listing.hours?.isOpen(now) == true,
                             listing.id in workspace.bookmarks, unpublished, groupedDay = date != null, bookmarkEnabled = !view.busy,
+                            categoryLabels = categories.orEmpty().filter { it.id in listing.categoryIds }.map(Category::name),
                             onBookmark = if (unpublished) null else ({ onBookmark(listing) })) { onDetails(listing.id) }
                     }
                 }
@@ -171,6 +174,7 @@ internal fun TelegramCatalogList(
         period = it.period; category = it.category; hasMap = it.hasMap; savedOnly = it.savedOnly
         city = it.city
         openNow = it.openNow
+        serviceType = it.serviceType
     }
 }
 
@@ -244,8 +248,13 @@ private fun FilterSheet(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 singleLine = true
             )
-            if (archive == null) ToggleRow(stringResource(R.string.tg_open_now), filter.openNow) {
-                onChange(filter.copy(openNow = it))
+            if (archive == null) {
+                ToggleRow(stringResource(R.string.tg_open_now), filter.openNow) { onChange(filter.copy(openNow = it)) }
+                TelegramChoice(stringResource(R.string.tg_service_type),
+                    listOf("" to stringResource(R.string.all)) + ServiceType.entries.map { it.name to stringResource(it.labelId()) },
+                    filter.serviceType?.name.orEmpty()) { selected ->
+                    onChange(filter.copy(serviceType = ServiceType.entries.firstOrNull { it.name == selected }))
+                }
             }
             ToggleRow(stringResource(R.string.tg_has_map), filter.hasMap) { onChange(filter.copy(hasMap = it)) }
             ToggleRow(stringResource(R.string.tg_saved), filter.savedOnly) { onChange(filter.copy(savedOnly = it)) }

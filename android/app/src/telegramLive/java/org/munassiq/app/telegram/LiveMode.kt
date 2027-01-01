@@ -96,7 +96,7 @@ private class LiveMode(private val context: Context) : TelegramMode {
         transport.estimatedTime() ?: Instant.now()
     }
 
-    override suspend fun mapPreview(pin: MapPin) = maps.render(pin)
+    override suspend fun mapPreviewAtZoom(pin: MapPin, zoom: Int) = maps.render(pin, zoom)
 
     override fun trustedTime() = transport.estimatedTime()
 

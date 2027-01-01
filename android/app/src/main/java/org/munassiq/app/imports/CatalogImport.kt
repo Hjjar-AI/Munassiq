@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.util.Xml
 import org.json.JSONObject
+import org.munassiq.app.ui.normalizeCatalogPhone
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -61,7 +62,7 @@ internal data class CatalogImportRow(val number: Int, val fields: Map<String, St
                     value.length <= 500 && uri.scheme == "https" && uri.host != null && uri.userInfo == null
                 }.getOrDefault(false)) add(field)
         }
-        val phone = normalizedImportPhone(this@CatalogImportRow["phone"])
+        val phone = normalizeCatalogPhone(this@CatalogImportRow["phone"])
         if (phone.isNotEmpty() && !phone.matches(Regex("[+]?[0-9][0-9 -]{2,30}"))) add("phone")
         val type = this@CatalogImportRow["service_type"]
         if (type.isNotBlank() && (kind != "service" || type !in setOf("clinic", "center", "contact_office", "service_at_place"))) add("service_type")
@@ -82,9 +83,6 @@ internal data class CatalogImportRow(val number: Int, val fields: Map<String, St
     }
 }
 
-internal fun normalizedImportPhone(value: String) = value.map { character ->
-    Character.digit(character, 10).takeIf { it >= 0 }?.digitToChar() ?: character
-}.joinToString("").replace("(", "").replace(")", "").trim()
 
 private fun importInstant(text: String): Instant? {
     if (text.isBlank()) return null
@@ -98,7 +96,67 @@ internal fun readCatalogImport(context: Context, uri: Uri): List<CatalogImportRo
     val bytes = requireNotNull(context.contentResolver.openInputStream(uri)).use { it.readImportBytes(fileLimit) }
     return if (bytes.size >= 2 && bytes[0] == 80.toByte() && bytes[1] == 75.toByte()) {
         readCatalogWorkbook(bytes)
-    } else readCatalogMarkdown(bytes.decodeToString(throwOnInvalidSequence = true))
+    } else {
+        val text = bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF")
+        if (text.trimStart().startsWith("#")) readCatalogMarkdown(text) else readCatalogCsv(text)
+    }
+}
+
+/** Reads comma-separated contributor templates, including quoted commas, quotes and line breaks. */
+internal fun readCatalogCsv(text: String): List<CatalogImportRow> {
+    val records = mutableListOf<Pair<Int, List<String>>>()
+    val fields = mutableListOf<String>()
+    val field = StringBuilder()
+    var quoted = false
+    var closed = false
+    var line = 1
+    var recordLine = 1
+
+    fun finishField() {
+        require(fields.size < catalogImportFields.size)
+        fields += field.toString()
+        field.clear()
+        closed = false
+    }
+
+    fun finishRecord() {
+        finishField()
+        if (fields.any(String::isNotBlank)) {
+            require(records.size <= catalogImportMaxRows)
+            records += recordLine to fields.toList()
+        }
+        fields.clear()
+    }
+
+    for (character in text.removePrefix("\uFEFF").replace("\r\n", "\n").replace('\r', '\n')) {
+        when {
+            quoted && character == '"' -> { quoted = false; closed = true }
+            quoted -> field.append(character)
+            closed && character == '"' -> { field.append('"'); quoted = true; closed = false }
+            character == ',' -> finishField()
+            character == '\n' -> finishRecord()
+            character == '"' && field.isEmpty() -> quoted = true
+            else -> {
+                require(!closed && character != '"')
+                field.append(character)
+            }
+        }
+        require(field.length <= valueLimit)
+        if (character == '\n') {
+            line++
+            if (!quoted) recordLine = line
+        }
+    }
+    require(!quoted)
+    if (fields.isNotEmpty() || field.isNotEmpty() || closed) finishRecord()
+    require(records.size >= 2)
+    val headers = records.first().second.map { it.trim().lowercase(Locale.ROOT) }
+    require(headers.containsAll(listOf("kind", "title")) &&
+        headers.all { it in catalogImportFields } && headers.distinct().size == headers.size)
+    return records.drop(1).map { (number, values) ->
+        require(values.size == headers.size)
+        CatalogImportRow(number, headers.zip(values.map(String::trim)).toMap())
+    }
 }
 
 internal fun readCatalogMarkdown(text: String): List<CatalogImportRow> {

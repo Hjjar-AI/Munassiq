@@ -1,7 +1,12 @@
-# Copy to deployment.properties and configure before any future Gradle sync.
-# Origin only, HTTPS required; no trailing path. Example format: https://<your-IP>
+# Django-backed Android edition. Copy to ignored deployment.properties for a connecting build.
+# Use the validation build when the server is absent (see docs/android.md).
+# Choose the HTTPS origin only, e.g. https://203.0.113.10, https://[2001:db8::10]
+# or https://munassiq.example.org:8443. Omit the trailing slash and API path.
 server.origin=
-# Public PEM certificate or issuing CA, never a private key. Empty for public CA.
+# For a publicly trusted endpoint, leave blank. For self-signed HTTPS or a
+# private issuing CA, provide the PUBLIC PEM path, absolute or relative to this
+# properties file. Keep the private key on the server.
 server.certificate=
-# HTTPS template for OpenStreetMap tiles; the provider's attribution is mandatory.
+# HTTPS XYZ template for the Django edition. Preserve provider attribution.
+# Telegram Live uses its own Telegram connection and OpenStreetMap tile settings.
 maps.tiles=https://tile.openstreetmap.org/{z}/{x}/{y}.png

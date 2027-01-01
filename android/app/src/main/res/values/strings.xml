@@ -455,9 +455,9 @@
         <item quantity="other">قبل %1$d دقيقة</item>
     </plurals>
   <string name="import_catalog">استيراد الإدراجات</string>
-  <string name="import_choose_file">اختيار ملف Excel أو Markdown</string>
+  <string name="import_choose_file">اختيار ملف Excel أو Markdown أو CSV</string>
   <string name="import_help">راجع الإدراجات واختر ما تريد حفظه كمسودة.</string>
-  <string name="import_file_error">تعذّرت قراءة الملف. استخدم قالب مُنسِّق بصيغة Excel أو Markdown وبحد أقصى 100 إدراج.</string>
+  <string name="import_file_error">تعذّرت قراءة الملف. استخدم قالب مُنسِّق بصيغة Excel أو Markdown أو CSV وبحد أقصى 100 إدراج.</string>
   <string name="import_save_error">تعذّر حفظ المسودات. تحقّق من صلاحياتك وحاول مجددًا.</string>
   <string name="import_row">الإدراج %1$d</string>
   <string name="import_kind">نوع الإدراج</string>

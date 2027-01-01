@@ -40,6 +40,11 @@ internal class TelegramPreferences(context: Context) {
         get() = values.getBoolean("favorite-reminder-permission-requested", false)
         set(value) { values.edit().putBoolean("favorite-reminder-permission-requested", value).apply() }
 
+    fun turnAlerts(project: String, actor: String) = values.getBoolean("turn-alerts:$project:$actor", false)
+    fun setTurnAlerts(project: String, actor: String, enabled: Boolean) {
+        values.edit().putBoolean("turn-alerts:$project:$actor", enabled).apply()
+    }
+
     fun alertHours(project: String) = values.getInt("alerts:$project", 0)
     fun alertCategories(project: String) = values.getStringSet("alert-categories:$project", emptySet()).orEmpty().toSet()
     fun setAlerts(project: String, hours: Int, categories: Set<String>) {
@@ -88,7 +93,7 @@ internal class TelegramPreferences(context: Context) {
 
     fun clearCatalogPreferences() {
         val edit = values.edit()
-        values.all.keys.filter { it.startsWith("alerts:") || it.startsWith("alert-categories:") ||
+        values.all.keys.filter { it.startsWith("turn-alerts:") || it.startsWith("alerts:") || it.startsWith("alert-categories:") ||
             it.startsWith("reminders:") || it.startsWith("reminders-imported:") || it.startsWith("favorite-reminder:") }.forEach(edit::remove)
         edit.apply()
     }

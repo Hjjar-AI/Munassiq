@@ -46,3 +46,32 @@ the output file. Replace `YYYY-MM-DD` with your download date. This converts
 location data and writes source hashes/counts in `locations-source.json`;
 it does not access the network or change the database. Review the changed seed
 before loading it. Existing records are not silently renamed or relocated.
+
+## Prepare a list for Arabic name corrections
+
+The bundled snapshot has 756 candidates whose displayed Arabic and English
+names are identical. Export them for review by governorate with this offline
+command from the repository root. Add the proposed Arabic name and its source
+to the CSV, then apply confirmed changes using the admin controls. Keep the
+GeoNames ID and avoid editing the database from the review sheet.
+
+```bash
+python3 -B - <<'PYTHON'
+import csv
+import json
+from pathlib import Path
+
+seed = json.loads(Path("backend/catalog/data/locations.json").read_text(encoding="utf-8"))
+places = [place for country in seed for place in country["cities"] if place["name_ar"] == place["name_en"]]
+columns = ["geonames_id", "region_en", "district_en", "name_en", "latitude", "longitude"]
+with Path("runtime/location-name-review.csv").open("x", encoding="utf-8-sig", newline="") as output:
+    writer = csv.writer(output)
+    writer.writerow([*columns, "proposed_name_ar", "source"])
+    for place in sorted(places, key=lambda row: (row["region_en"], row["district_en"], row["name_en"])):
+        writer.writerow([*(place.get(key, "") for key in columns), "", ""])
+PYTHON
+```
+
+Create the ignored `runtime/` directory before running this command if you have
+not yet prepared the backend. Choose a fresh output filename if a review sheet
+already exists. [Launch content](launch-content.md)

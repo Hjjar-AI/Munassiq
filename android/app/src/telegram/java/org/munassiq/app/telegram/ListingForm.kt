@@ -7,7 +7,9 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import org.munassiq.app.ui.DayHours
 import org.munassiq.app.ui.clockMinutes
+import org.munassiq.app.ui.normalizeCatalogPhone
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -30,7 +32,7 @@ internal fun parseClock(value: String): Int {
 }
 
 /** What the editor's fields hold, exactly as typed, and the listing they describe. [original] is what it started from. */
-internal class ListingForm(val original: Listing) {
+internal class ListingForm(val original: Listing, private val preserveDuration: Boolean = false) {
     var title by mutableStateOf(original.title)
     var description by mutableStateOf(original.description)
     var location by mutableStateOf(original.location)
@@ -55,6 +57,7 @@ internal class ListingForm(val original: Listing) {
     var zone by mutableStateOf(original.hours?.zone ?: "Asia/Damascus")
     var hours by mutableStateOf(original.hours?.byDay().orEmpty())
 
+    private var lastValidStart = original.start
     private val event get() = original.kind == ListingKind.EVENT
     private val first get() = runCatching { formInstant(start) }
     private val last get() = runCatching { formInstant(end) }
@@ -63,12 +66,25 @@ internal class ListingForm(val original: Listing) {
         if (!hasHours) null else ServiceHours(zone.trim(), splitWeeklyHours(hours)).also(ServiceHours::validate)
     }
     private val contactList get() = contacts.lineSequence().map(String::trim).filter(String::isNotBlank).map { value ->
-        when { ':' in value -> value; '@' in value -> "mailto:$value"; else -> "tel:$value" }
+        when {
+            value.startsWith("tel:", ignoreCase = true) -> "tel:${normalizeCatalogPhone(value.substringAfter(':'))}"
+            ':' in value -> value
+            '@' in value -> "mailto:$value"
+            else -> "tel:${normalizeCatalogPhone(value)}"
+        }
     }.distinct().toList()
 
     /** A new event without an end gets one hour, which is easier to correct than an empty field. */
     fun begin(value: String) {
+        val previousStart = lastValidStart
+        val previousEnd = last.getOrNull()
         start = value
+        val newStart = first.getOrNull()
+        if (preserveDuration && event && previousStart != null && previousEnd != null &&
+            previousEnd > previousStart && newStart != null) {
+            end = newStart.plus(Duration.between(previousStart, previousEnd)).localText()
+        }
+        if (newStart != null) lastValidStart = newStart
         if (event && end.isBlank()) end = runCatching { formInstant(value)?.plusSeconds(3600)?.localText().orEmpty() }.getOrDefault("")
     }
     fun choose(category: String, checked: Boolean) {
@@ -104,13 +120,14 @@ internal class ListingForm(val original: Listing) {
                     ArrayList(form.categories), form.serviceType, form.serviceNote, form.price, form.currency, form.speaker, form.topic,
                     form.online, form.registration, form.pdf, form.hasHours, form.zone,
                     ArrayList(form.hours.flatMap { (day, ranges) -> ranges.map { "${day.name} ${clockMinutes(it.start)} ${clockMinutes(it.end)}" } }),
-                    form.original.encode().toString())
+                    form.original.encode().toString(), form.preserveDuration, form.lastValidStart?.toString())
             },
             restore = { saved ->
                 fun text(index: Int) = saved[index] as String
                 fun words(index: Int) = (saved[index] as List<*>).filterIsInstance<String>()
                 val original = saved.getOrNull(21) as? String ?: return@listSaver null
-                ListingForm(listing(org.json.JSONObject(original))).apply {
+                ListingForm(listing(org.json.JSONObject(original)), saved.getOrNull(22) == true).apply {
+                    lastValidStart = (saved.getOrNull(23) as? String)?.let(Instant::parse) ?: lastValidStart
                     title = text(0); description = text(1); location = text(2); start = text(3); end = text(4)
                     dated = saved[5] as Boolean
                     pin = text(6); contacts = text(7); categories = words(8).toSet()

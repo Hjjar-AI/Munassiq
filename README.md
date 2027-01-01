@@ -2,20 +2,12 @@
 
 A professional directory and event app. Never submit patient or clinical data.
 
-[Telegram edition and offline demo](docs/telegram.md) cover the invite-only
-Android pilot. [GitHub workflows](docs/git.md) cover manual CI and signed delivery.
+Choose the [Django-backed Android app and web dashboard](docs/android.md)
+or the [Telegram Android edition and offline Demo](docs/telegram.md).
+The Telegram pilot has an [Arabic quick-start guide](docs/telegram-quickstart-ar.md).
 
-## What is available now
-
-| Area | Guide |
-| --- | --- |
-| Django accounts, permissions, and bilingual web dashboard | [Accounts](docs/accounts.md), [Dashboard](docs/dashboard.md) |
-| Events, service points, reviews, registration, and exports | [Catalog](docs/catalog.md) |
-| Native Android builds and device checks | [Android](docs/android.md), [Telegram and Demo](docs/telegram.md) |
-| Push notifications, reminders, and preferences | [Notifications](docs/notifications.md) |
-| HTTPS, scheduled jobs, backups, and releases | [Deployment](docs/deployment.md), [Backup and restore](docs/backup-restore.md), [Release](docs/release.md) |
-
-See [the handoff](docs/handoff.md) for verified results and pending acceptance.
+See the [documentation index](docs/README.md) for setup, operations, contribution,
+and project records.
 
 ## Local setup (Linux, Python 3.10+)
 
@@ -181,25 +173,14 @@ Notification delivery uses the separate `send_notifications` command after Fireb
 configuration; see [notification setup and policies](docs/notifications.md).
 The content-job timer examples are not activated automatically.
 
-## Deployment and recovery
+## Deploy or continue the project
 
-- Configure Gunicorn behind Nginx with HTTPS. The deployment guide covers the
-  service account, proxy headers, systemd, cron, SMTP, and Firebase.
-  [Deployment](docs/deployment.md)
-- Keep the runtime and private credentials out of Git. Restore to a new offline
-  runtime using the current deletion journal. The backup guide covers retention,
-  credential exclusions, and restore drills. [Backup and restore](docs/backup-restore.md)
-- Keep the original Android signing key for updates. The release guide covers
-  APK verification, publication, and domain App Links. [Android releases](docs/release.md)
-
-## Work records and Git
-
-- [Current status, evidence, and confirmed decisions](docs/handoff.md)
+- [Production configuration and activation](docs/deployment.md)
+- [Backup and restore](docs/backup-restore.md)
+- [APK signing and release](docs/release.md)
+- [Project status and confirmed decisions](docs/handoff.md)
 - [Remaining work](docs/plan.md)
-- [Dated work log](docs/work-log.md)
-- [Project requirements](original.propmpt.md)
-- [Branch, recovery, and workflow instructions](docs/git.md)
-- [Agent instructions](AGENTS.md)
+- [Git and manual workflows](docs/git.md)
 
 ## Shared references on this workstation
 

@@ -59,6 +59,7 @@ internal fun syncTelegramNotifications(
         persisted.edit().clear().putString("project", project).apply()
     }
     syncSavedEventUpdateNotifications(context, project, workspace.savedEventUpdates.values)
+    syncTurnAlert(context, workspace, now)
 
     val hours = settings.alertHours(project)
     val categories = settings.alertCategories(project)
@@ -143,6 +144,33 @@ private fun syncSavedEventUpdateNotifications(context: Context, project: String,
     }
 }
 
+private fun syncTurnAlert(context: Context, workspace: Workspace, now: Instant, finishing: Boolean = false) {
+    val connection = workspace.connection ?: return
+    val snapshot = workspace.published ?: return
+    val actor = connection.actor
+    val persisted = workerState(context)
+    val work = WorkManager.getInstance(context)
+    val current = persisted.getString("turn-work", null)
+    fun key(turn: Turn) = "telegram-turn:${connection.project}:${turn.editor}:${turn.from}:${turn.until}"
+    val next = actor?.takeIf { TelegramPreferences(context).turnAlerts(connection.project, it) }?.let {
+        val active = snapshot.rota.active(now)
+        active?.takeIf { turn -> !finishing && turn.editor == it && key(turn) == current }
+            ?: snapshot.rota.next(now, it)
+    }
+    val name = next?.let(::key)
+    if (current != name) {
+        if (!finishing) current?.let(work::cancelUniqueWork)
+        persisted.edit().putString("turn-work", name).apply()
+    }
+    if (next != null && name != null) {
+        val delayMillis = (next.from.toEpochMilli() - now.toEpochMilli()).coerceAtLeast(0)
+        val request = OneTimeWorkRequestBuilder<TelegramWorker>().addTag(workTag)
+            .setInputData(workDataOf("project" to connection.project, "turn-actor" to actor, "turn-start" to next.from.toString()))
+            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS).build()
+        work.enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
+    }
+}
+
 private fun reminderIntent(context: Context, id: String) = Intent(context, TelegramReminderReceiver::class.java)
     .setAction(reminderAction).setData(Uri.Builder().scheme("munassiq-reminder").appendPath(id).build())
 
@@ -208,6 +236,26 @@ class TelegramWorker(context: Context, parameters: WorkerParameters) : Coroutine
             val project = inputData.getString("project") ?: return@withLock Result.success()
             if (mode.session.state.connection?.project != project) return@withLock Result.success()
             val preference = TelegramPreferences(context)
+            val actor = inputData.getString("turn-actor")
+            if (actor != null) {
+                val scheduled = inputData.getString("turn-start")
+                if (mode.session.state.connection?.actor != actor || !preference.turnAlerts(project, actor))
+                    return@withLock Result.success()
+                try {
+                    mode.session.refresh()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // A cached schedule can still be used while this turn is current.
+                }
+                val now = Instant.now()
+                val workspace = mode.session.state
+                val active = workspace.published?.rota?.active(now)
+                if (active != null && active.editor == actor && active.from.toString() == scheduled &&
+                    preference.turnAlerts(project, actor)) postTelegramTurnAlert(context, active)
+                syncTurnAlert(context, workspace, now, finishing = true)
+                return@withLock Result.success()
+            }
             val id = inputData.getString("listing")
             if (id != null) {
                 val start = inputData.getString("start") ?: return@withLock Result.success()

@@ -18,6 +18,8 @@ internal data class MapPin(val latitude: Double, val longitude: Double) {
     private fun decimalText(value: Double) = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
 
     companion object {
+        private val googleHost = Regex("""(?:www\.|maps\.)?google\.(?:com|[a-z]{2}|(?:com|co)\.[a-z]{2})""")
+
         fun fromInput(latitude: String, longitude: String): MapPin? {
             if (latitude.isBlank() && longitude.isBlank()) return null
             return MapPin(coordinate(latitude), coordinate(longitude))
@@ -35,6 +37,19 @@ internal data class MapPin(val latitude: Double, val longitude: Double) {
                 if (query["mlat"] != null && query["mlon"] != null) return fromInput(query.getValue("mlat"), query.getValue("mlon"))
                 val map = uri.fragment.orEmpty().removePrefix("map=").split('/')
                 if (map.size == 3) return fromInput(map[1], map[2])
+            }
+            val host = uri?.host.orEmpty().lowercase(java.util.Locale.ROOT)
+            val path = uri?.path.orEmpty()
+            if (uri?.scheme == "https" && uri.userInfo == null && googleHost.matches(host) &&
+                (path == "/maps" || path.startsWith("/maps/") || host.startsWith("maps."))) {
+                val decimal = "[+-]?[0-9]+(?:[.][0-9]+)?"
+                val marker = Regex("!3d($decimal)!4d($decimal)").find(path)
+                    ?: Regex("@($decimal),($decimal)(?:,|/|$)").find(path)
+                if (marker != null) return fromInput(marker.groupValues[1], marker.groupValues[2])
+                val coordinates = uri.query.orEmpty().split('&').firstOrNull {
+                    it.substringBefore('=') in setOf("q", "query", "ll")
+                }?.substringAfter('=')?.removePrefix("loc:")
+                if (coordinates != null) return pair(coordinates)
             }
             return pair(normalized)
         }
@@ -64,9 +79,11 @@ internal data class MapPin(val latitude: Double, val longitude: Double) {
 internal const val mapPreviewWidth = 384
 internal const val mapPreviewHeight = 192
 internal const val mapZoom = 16
-private const val tileWorld = (1 shl mapZoom) * 256
+internal const val minMapZoom = 6
+internal const val maxMapZoom = 19
 
-internal data class MapViewport(val left: Int, val top: Int, val x: Double, val y: Double) {
+internal data class MapViewport(val left: Int, val top: Int, val x: Double, val y: Double, val zoom: Int) {
+    private val tileWorld = (1 shl zoom) * 256
     fun pin(horizontal: Double, vertical: Double): MapPin {
         val px = (left + horizontal * mapPreviewWidth).mod(tileWorld.toDouble())
         val py = (top + vertical * mapPreviewHeight).coerceIn(0.0, tileWorld.toDouble())
@@ -75,18 +92,20 @@ internal data class MapViewport(val left: Int, val top: Int, val x: Double, val 
     }
 
     fun position(pin: MapPin): Pair<Double, Double> {
-        val point = around(pin)
+        val point = around(pin, zoom)
         val wrappingX = (point.x - left + tileWorld / 2.0).mod(tileWorld.toDouble()) - tileWorld / 2.0
         return wrappingX / mapPreviewWidth to (point.y - top) / mapPreviewHeight
     }
 
     companion object {
-        fun around(pin: MapPin): MapViewport {
+        fun around(pin: MapPin, zoom: Int = mapZoom): MapViewport {
+            require(zoom in minMapZoom..maxMapZoom)
+            val tileWorld = (1 shl zoom) * 256
             val radians = Math.toRadians(pin.latitude)
             val x = (pin.longitude + 180) * tileWorld / 360
             val y = (1 - ln(tan(radians) + 1 / cos(radians)) / PI) * tileWorld / 2
             return MapViewport(floor(x - mapPreviewWidth / 2).toInt(),
-                floor(y - mapPreviewHeight / 2).toInt().coerceIn(0, tileWorld - mapPreviewHeight), x, y)
+                floor(y - mapPreviewHeight / 2).toInt().coerceIn(0, tileWorld - mapPreviewHeight), x, y, zoom)
         }
     }
 }

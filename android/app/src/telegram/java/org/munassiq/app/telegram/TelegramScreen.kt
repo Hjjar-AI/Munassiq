@@ -393,7 +393,7 @@ internal fun TelegramScreen(
                                 })) {
                                     ListingDetail(listing, current.categories, view, tick,
                                         unpublished = draft?.changes?.containsKey(listing.id) == true,
-                                        canEdit = allowDraft, preferences = preferences, preferenceVersion = preferenceVersion,
+                                        canEdit = allowDraft, changedAt = workspace.listingChanges[listing.id], preferences = preferences, preferenceVersion = preferenceVersion,
                                         onPreference = ::changePreference, onBookmark = { toggleBookmark(listing) },
                                         onEdit = { navigator.edit(listing.id, draftBase) },
                                         onDuplicate = { navigator.edit(listing.id, draftBase, copy = true) },
@@ -409,7 +409,8 @@ internal fun TelegramScreen(
                                         InlineBanner(stringResource(R.string.tg_edit_restore_unavailable), Tone.Warning)
                                     } else TelegramListingEditor(listing, navigator.kind, navigator.duplicate, navigator.selection,
                                         places = current.listings.map { it.location },
-                                        categories = current.categories, busy = view.busy, canSave = allowDraft, map = model::mapPreview,
+                                        duplicateNames = currentListings(current, draft, listing?.kind ?: navigator.kind).map(Listing::title),
+                                        categories = current.categories, busy = view.busy, canSave = allowDraft, map = model::mapPreviewAtZoom,
                                         demo = view.demo, onDirty = { if (page == TelegramPage.EDIT) navigator.editorDirty = it }, onSave = { value ->
                                             model.execute(after = { finishDraftEdit(showSaved = true) }) {
                                                 session.edit(value.id, value, expectedBase = base)

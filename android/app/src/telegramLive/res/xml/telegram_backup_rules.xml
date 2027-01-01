@@ -1,0 +1,5 @@
+<full-backup-content>
+        <exclude domain="file" path="catalog-workspace" />
+        <exclude domain="file" path="catalog-workspace.bak" />
+        <exclude domain="file" path="catalog-workspace.new" />
+</full-backup-content>

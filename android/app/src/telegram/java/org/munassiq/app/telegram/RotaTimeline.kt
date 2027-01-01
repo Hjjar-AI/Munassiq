@@ -103,12 +103,21 @@ internal fun WeeklySchedule(snapshot: Snapshot, now: Instant) {
     if (!expanded) return
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
-    val today = now.atZone(catalogZone).dayOfWeek
+    val today = now.atZone(catalogZone).toLocalDate()
+    val currentDay = today.dayOfWeek
     for (day in catalogWeek) {
-        val slots = snapshot.rota.weekly[day].orEmpty().sortedBy(Slot::start)
+        val isToday = day == currentDay
+        val slots = (if (isToday) snapshot.rota.slots(today) else snapshot.rota.weekly[day].orEmpty()).sortedBy(Slot::start)
         SectionHeader(day.getDisplayName(TextStyle.FULL, locale))
-        RotaTimeline(slots, snapshot.editors, now.takeIf { day == today })
+        if (isToday && today in snapshot.rota.overrides) Text(stringResource(R.string.tg_rota_override))
+        RotaTimeline(slots, snapshot.editors, now.takeIf { isToday })
         for (slot in slots) InfoLine(Glyph.CLOCK, context.getString(R.string.time_range, catalogMinuteClock(context, slot.start),
             catalogMinuteClock(context, slot.end)) + " · " + snapshot.editorName(slot.editor).orEmpty())
+    }
+    for ((date, slots) in snapshot.rota.overrides.toSortedMap()) {
+        if (date <= today) continue
+        SectionHeader(stringResource(R.string.tg_rota_dated_override, catalogCalendarDate(date, locale, weekday = true)))
+        if (slots.isEmpty()) Text(stringResource(R.string.tg_no_turn))
+        else RotaTimeline(slots, snapshot.editors)
     }
 }

@@ -430,9 +430,9 @@
         <item quantity="other">%1$d minutes before</item>
     </plurals>
   <string name="import_catalog">Import listings</string>
-  <string name="import_choose_file">Choose Excel or Markdown file</string>
+  <string name="import_choose_file">Choose Excel, Markdown, or CSV file</string>
   <string name="import_help">Review the entries and choose which ones to save as drafts.</string>
-  <string name="import_file_error">This file could not be read. Use the Munassiq Excel or Markdown template with up to 100 entries.</string>
+  <string name="import_file_error">This file could not be read. Use the Munassiq Excel, Markdown, or CSV template with up to 100 entries.</string>
   <string name="import_save_error">The drafts could not be saved. Check your access and try again.</string>
   <string name="import_row">Entry %1$d</string>
   <string name="import_kind">Listing type</string>

@@ -124,7 +124,7 @@ internal data class Rota(
     val weekly: Map<DayOfWeek, List<Slot>>,
     val overrides: Map<LocalDate, List<Slot>> = emptyMap()
 ) {
-    private fun slots(date: LocalDate) = overrides[date] ?: weekly[date.dayOfWeek].orEmpty()
+    fun slots(date: LocalDate) = overrides[date] ?: weekly[date.dayOfWeek].orEmpty()
 
     private fun turns(date: LocalDate): List<Turn> = slots(date).sortedBy { it.start }.mapNotNull { slot ->
         val start = date.atStartOfDay().plusMinutes(slot.start.toLong()).atZone(catalogZone).toInstant()
@@ -240,7 +240,8 @@ internal data class Workspace(
     val bookmarks: Set<String> = emptySet(),
     val inviteExported: Boolean = false,
     val savedEventUpdates: Map<String, SavedEventUpdate> = emptyMap(),
-    val reminderSourceProject: String? = null
+    val reminderSourceProject: String? = null,
+    val listingChanges: Map<String, Instant> = emptyMap()
 )
 
 internal interface CatalogTransport {

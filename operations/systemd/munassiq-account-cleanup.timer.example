@@ -1,3 +1,4 @@
+# OnCalendar uses server time. Persistent catches a missed run after reboot.
 [Unit]
 Description=Hourly cleanup of expired unverified Munassiq accounts
 

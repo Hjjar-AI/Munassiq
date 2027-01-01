@@ -38,7 +38,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.munassiq.app.withDisplayLanguage
 import org.munassiq.app.imports.CatalogImportRow
-import org.munassiq.app.imports.normalizedImportPhone
+import org.munassiq.app.ui.normalizeCatalogPhone
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -196,6 +196,7 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     internal suspend fun mapPreview(pin: MapPin) = mode.mapPreview(pin)
+    internal suspend fun mapPreviewAtZoom(pin: MapPin, zoom: Int) = mode.mapPreviewAtZoom(pin, zoom)
 
     internal fun refreshOnResume() {
         if (::mode.isInitialized && !mode.demo) {
@@ -230,7 +231,7 @@ class TelegramModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                     Listing(kind = if (row.kind == "event") ListingKind.EVENT else ListingKind.SERVICE,
                         title = row.title, description = row.description, location = row["location"],
                         start = row.startsAt, end = row.endsAt, speaker = row["speaker"], topic = row["topic"],
-                        contacts = normalizedImportPhone(row["phone"]).takeIf(String::isNotBlank)?.let { listOf("tel:$it") }.orEmpty(),
+                        contacts = normalizeCatalogPhone(row["phone"]).takeIf(String::isNotBlank)?.let { listOf("tel:$it") }.orEmpty(),
                         online = row["online_url"], registration = row["registration_url"],
                         mapPin = row["latitude"].toDoubleOrNull()?.let { MapPin(it, row["longitude"].toDouble()) },
                         serviceTypeNote = row["service_type"].takeIf { it == "center" }.orEmpty(),

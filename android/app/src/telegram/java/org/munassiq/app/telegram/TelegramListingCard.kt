@@ -22,7 +22,7 @@ internal fun Listing.isOngoing(now: Instant): Boolean =
 @Composable
 internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, saved: Boolean,
                          unpublished: Boolean, groupedDay: Boolean = false, bookmarkEnabled: Boolean = true,
-                         onBookmark: (() -> Unit)? = null, open: () -> Unit) {
+                         onBookmark: (() -> Unit)? = null, categoryLabels: List<String> = emptyList(), open: () -> Unit) {
     val context = LocalContext.current
     CatalogListingCard(onClick = open) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -31,6 +31,7 @@ internal fun ListingCard(listing: Listing, ongoing: Boolean, openNow: Boolean, s
         }
         EventHeader(listing.start?.let { catalogEventTime(context, it, listing.end, catalogZone, showDay = !groupedDay) },
             listing.placeLabel(), placeGlyph = listing.placeGlyph())
+        ListingCategoryLabels(categoryLabels)
         val savedPill = saved && onBookmark == null
         if (listing.kind == ListingKind.SERVICE) ServiceAvailability(listing.hours, openNow)
         if (ongoing || savedPill || unpublished)

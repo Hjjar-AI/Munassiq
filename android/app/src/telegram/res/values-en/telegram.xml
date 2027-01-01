@@ -400,4 +400,19 @@
   <string name="tg_ringtone_classic">Classic phone</string>
   <string name="tg_ringtone_chime">Soft chime</string>
   <string name="tg_ringtone_channel">Reminder ring · %1$s</string>
+    <string name="tg_similar_manual">Similar name: %1$s</string>
+    <string name="tg_similar_manual_note">Save the draft if this is a separate listing.</string>
+    <string name="tg_share_contacts">Include published contact details</string>
+    <string name="tg_share_event_links">Include published event links</string>
+    <string name="tg_report_listing">Report incorrect information</string>
+    <string name="tg_report_details">What should be corrected?</string>
+    <string name="tg_report_reference">Listing reference: %1$s</string>
+    <string name="tg_listing_change_seen">Last change seen in the %1$s publication</string>
+    <string name="tg_rota_override">A dated override applies today</string>
+    <string name="tg_rota_dated_override">Schedule override for %1$s</string>
+    <string name="tg_turn_alerts">Admin turn alerts</string>
+    <string name="tg_turn_alerts_hint">Get an alert when your turn starts, using the latest available schedule. Android may delay delivery.</string>
+    <string name="tg_turn_alert_title">Your admin turn has started</string>
+    <string name="tg_turn_alert_body">Your turn is %1$s Damascus time.</string>
+    <string name="tg_map_link_formats">Paste coordinates or a full map link containing them. For a shortened link, copy the coordinates first.</string>
 </resources>

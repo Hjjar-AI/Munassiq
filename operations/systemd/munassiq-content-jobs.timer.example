@@ -1,3 +1,4 @@
+# This cadence also drives registration lifecycle deadlines and archival jobs.
 [Unit]
 Description=Run Munassiq content lifecycle jobs each minute
 

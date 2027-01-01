@@ -25,6 +25,18 @@ class CatalogFilterTest {
         matchingListings(events, filter, bookmarks, now, archive).map(Listing::id)
 
     @Test
+    fun serviceTypeAndNormalizedPublicContactsNarrowSearch() {
+        val clinic = Listing("clinic", ListingKind.SERVICE, title = "Clinic", serviceType = ServiceType.CLINIC,
+            categoryIds = setOf("therapy"), contacts = listOf("tel:+963 11 1234567"))
+        val office = Listing("office", ListingKind.SERVICE, title = "Office", serviceType = ServiceType.CONTACT)
+        val categories = listOf(Category("therapy", "علاج نفسي"))
+        fun results(filter: CatalogFilter) = matchingListings(listOf(clinic, office), filter, emptySet(), now, false, categories)
+        assertEquals(listOf(clinic), results(CatalogFilter(query = "(١١) ١٢٣")))
+        assertEquals(listOf(clinic), results(CatalogFilter(query = "علاج")))
+        assertEquals(listOf(office), results(CatalogFilter(serviceType = ServiceType.CONTACT)))
+    }
+
+    @Test
     fun widgetsRefreshAtTheNextMorningOrEveningInDeviceTime() {
         val zone = ZoneId.of("America/New_York")
         assertEquals(Instant.parse("2026-03-07T13:00:00Z"),

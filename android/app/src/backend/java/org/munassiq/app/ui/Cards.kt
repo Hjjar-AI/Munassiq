@@ -50,7 +50,8 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable internal fun ListingCard(
     row: JSONObject, payload: JSONObject, heading: String, onOpen: () -> Unit, onEdit: (() -> Unit)?,
-    owned: Boolean = false, currency: String = "", now: Instant = Instant.now()
+    owned: Boolean = false, currency: String = "", now: Instant = Instant.now(),
+    categoryLabels: List<String> = emptyList()
 ) {
     val context = LocalContext.current
     val event = row.text("kind") != "service"
@@ -72,6 +73,7 @@ internal fun eventState(dates: List<EventDate>, now: Instant): Pair<Int, Tone>? 
             AppGlyph(Glyph.FORWARD, Modifier.size(18.dp), MaterialTheme.colorScheme.onSurfaceVariant)
         }
         EventHeader(date?.words(context), placeText(context, payload), date?.let { zoneNotes(it) }.orEmpty().take(1), moreDates(dates, now))
+        ListingCategoryLabels(categoryLabels)
         payload.text("speaker_name").takeIf(String::isNotBlank)?.let { InfoLine(Glyph.USER, it) }
         val type = payload.text("type").takeIf(String::isNotBlank)?.let { label(it) }
         listOfNotNull(type, priceText(payload, currency)).joinToString(" · ").takeIf(String::isNotBlank)?.let { InfoLine(Glyph.SERVICES, it) }

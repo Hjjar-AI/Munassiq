@@ -1,0 +1,12 @@
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="catalog-workspace" />
+        <exclude domain="file" path="catalog-workspace.bak" />
+        <exclude domain="file" path="catalog-workspace.new" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="catalog-workspace" />
+        <exclude domain="file" path="catalog-workspace.bak" />
+        <exclude domain="file" path="catalog-workspace.new" />
+    </device-transfer>
+</data-extraction-rules>

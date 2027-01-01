@@ -1,3 +1,4 @@
+# Enable when the Firebase project and service account are configured.
 [Unit]
 Description=Process Munassiq notifications every minute
 

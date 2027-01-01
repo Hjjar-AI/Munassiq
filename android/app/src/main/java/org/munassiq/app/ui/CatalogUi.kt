@@ -133,6 +133,12 @@ internal fun CatalogThemeChoices(preference: String?, onSelect: (String) -> Unit
 }
 
 @Composable
+internal fun ListingCategoryLabels(categories: List<String>) {
+    if (categories.isNotEmpty()) Text(categories.joinToString(" · "), style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
 fun CatalogSearch(query: String, modifier: Modifier = Modifier, onSearch: (() -> Unit)? = null, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
     val clear = stringResource(R.string.clear_search)

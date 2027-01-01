@@ -4,6 +4,21 @@ The intended service account is mhmmd. The actual static IP has not been supplie
 No Nginx config, certificate, production database, system service or firewall was
 installed/activated by the implementation work. Scripts render files for review.
 
+## Configuration choices
+
+| Setting | Choose before activation |
+| --- | --- |
+| Public endpoint | Static IPv4 or IPv6 with the matching IP-SAN certificate, or a domain with a publicly trusted certificate. The included generator targets the static-IP setup. |
+| Paths and service | Use `mhmmd` unless the deployment account changes. The generator lets you choose the runtime, private backup and journal paths, public root, Python environment, and Gunicorn port. |
+| Services and schedule | The generated files include the main app service and the account cleanup, account email, content, and notification timers. The separate backup cron defaults to Sunday at 03:00 server time. |
+| SMTP | Choose a provider's authenticated STARTTLS endpoint or a private relay. Fill in the `EMAIL_*` entries in `.env`. |
+| Firebase | Leave delivery disabled until the backend and Android client configurations refer to the same Firebase project. |
+| PDF exports | Set `EXPORT_FONT_PATH` to an Arabic-capable TrueType font readable by the service. The repository includes Noto Sans Arabic Regular under `android/app/src/main/res/font/`. |
+
+Start with [the backend environment example](../.env.example) and
+[the Android deployment example](../android/deployment.properties.example).
+Use `prepare_deployment.py --help` for every generator option.
+
 ## 1. Python and private storage
 
 Follow README's initial setup for your existing database/admin. For a new Python

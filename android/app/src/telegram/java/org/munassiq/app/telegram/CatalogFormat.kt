@@ -189,6 +189,7 @@ internal fun Workspace.encode(): JSONObject {
             "proposed_rota" to it.proposedRota.encode()) },
         "bookmarks" to JSONArray(bookmarks.sorted()), "invite_exported" to inviteExported,
         "reminder_source_project" to reminderSourceProject,
+        "listing_changes" to JSONObject(listingChanges.mapValues { it.value.toString() }),
         "saved_event_updates" to JSONArray(savedEventUpdates.values.map {
             json("id" to it.listingId, "revision" to it.revision, "title" to it.title, "observed" to it.observedAt.toString(),
                 "old_start" to it.oldStart.toString(), "old_end" to it.oldEnd?.toString(),
@@ -229,7 +230,10 @@ internal fun workspace(value: JSONObject): Workspace {
                 it.optional("old_end")?.let(Instant::parse), it.optional("new_start")?.let(Instant::parse),
                 it.optional("new_end")?.let(Instant::parse))
         }?.associateBy(SavedEventUpdate::listingId).orEmpty(),
-        value.optional("reminder_source_project")
+        value.optional("reminder_source_project"),
+        value.optJSONObject("listing_changes")?.let { changes ->
+            changes.keys().asSequence().associateWith { Instant.parse(changes.getString(it)) }
+        }.orEmpty()
     )
 }
 
@@ -259,7 +263,8 @@ internal interface TelegramMode {
     fun trustedTime(): Instant? = session.now()
     fun updateNotifications() = Unit
     fun markEventsShown(snapshot: Snapshot) = Unit
-    suspend fun mapPreview(pin: MapPin): ImageBitmap? = null
+    suspend fun mapPreview(pin: MapPin): ImageBitmap? = mapPreviewAtZoom(pin, mapZoom)
+    suspend fun mapPreviewAtZoom(pin: MapPin, zoom: Int): ImageBitmap? = null
     fun demoAction(action: DemoAction) = Unit
     fun demoEnrollment() = Unit
     fun sampleInvite(admin: Boolean): ByteArray = byteArrayOf()

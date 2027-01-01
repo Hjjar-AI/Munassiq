@@ -436,4 +436,19 @@
   <string name="tg_ringtone_classic">رنين تقليدي</string>
   <string name="tg_ringtone_chime">جرس ناعم</string>
   <string name="tg_ringtone_channel">رنين التذكير · %1$s</string>
+    <string name="tg_similar_manual">اسم مشابه: %1$s</string>
+    <string name="tg_similar_manual_note">احفظ المسودة إذا كان هذا إدراجًا منفصلًا.</string>
+    <string name="tg_share_contacts">تضمين معلومات التواصل المنشورة</string>
+    <string name="tg_share_event_links">تضمين روابط الفعالية المنشورة</string>
+    <string name="tg_report_listing">الإبلاغ عن معلومات غير صحيحة</string>
+    <string name="tg_report_details">ما الذي ينبغي تصحيحه؟</string>
+    <string name="tg_report_reference">مرجع الإدراج: %1$s</string>
+    <string name="tg_listing_change_seen">آخر تغيير رُصد في نشر %1$s</string>
+    <string name="tg_rota_override">يُطبّق اليوم جدول خاص</string>
+    <string name="tg_rota_dated_override">الجدول الخاص ليوم %1$s</string>
+    <string name="tg_turn_alerts">تنبيهات مناوبات المشرف</string>
+    <string name="tg_turn_alerts_hint">تنبيه عند بدء مناوبتك حسب آخر جدول متاح. قد يؤخره أندرويد.</string>
+    <string name="tg_turn_alert_title">بدأت مناوبتك</string>
+    <string name="tg_turn_alert_body">مناوبتك خلال %1$s بتوقيت دمشق.</string>
+    <string name="tg_map_link_formats">الصق الإحداثيات أو رابط خرائط كاملًا يتضمّنها. انسخ الإحداثيات أولًا عند استخدام رابط مختصر.</string>
 </resources>

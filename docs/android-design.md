@@ -1,4 +1,11 @@
-# Native design refresh — 2026-10-16
+# Android design notes
+
+The Django and Telegram editions share Compose components and design tokens.
+Keep catalog card headings and category labels, import review, and common input
+normalization in shared source. Use the edition's existing data and permissions
+when wiring those components.
+
+## Early design references
 
 Reviewed the 17 HTML files in /home/mhmmd/Downloads by reading their layout/content
 and styles. Material You Light 605757 and its duplicate, Material You Dark 5ce317,
@@ -25,7 +32,7 @@ System sans-serif fallback renders Arabic; no font or dependency was downloaded.
 
 ## Polish pass (component layer)
 
-Components.kt (shared `main` source set) adds reusable pieces: `Tone`, `StatusPill`,
+The shared `main` source set provides reusable pieces: `Tone`, `StatusPill`,
 `InlineBanner`, `EmptyState`, `InfoLine`/`InfoRow`, `QuickAction`, `ProgressButton`,
 `GroupCard` + `ActionRow` + `RowDivider`, `ToggleRow` (whole-row switch),
 `ChoiceChips`/`MultiChoiceChips`, `Avatar`, `StatTile` and a shimmer `SkeletonCard`.

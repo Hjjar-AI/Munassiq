@@ -1,3 +1,4 @@
+# Use the generated paths and keep APP_BIND on loopback behind Nginx.
 # Replace /absolute/path/munassiq and munassiq with your actual path/user.
 [Unit]
 Description=Munassiq API

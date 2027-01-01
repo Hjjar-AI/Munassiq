@@ -109,10 +109,16 @@ server {{
         'APP_BIND':f'127.0.0.1:{args.upstream_port}', 'APP_RUNTIME_DIR':str(runtime),
         'APP_PRIVACY_DIR':str(privacy), 'APP_BACKUP_DIR':str(backups), 'BACKUP_KEEP':'4',
         'APP_STATIC_DIR':str(public/'static'), 'APP_VENV_DIR':str(venv)}
-    # Merge these non-secret settings into .env; never overwrite existing secrets.
-    (output/'deployment.env.fragment').write_text('\n'.join(name+'='+shlex.quote(value) for name,value in values.items())+'\n')
+    fragment = '# Merge into .env. Keep existing secrets and see .env.example for SMTP, Firebase and PDF fonts.\n'
+    fragment += ''.join(name + '=' + shlex.quote(value) + '\n' for name, value in values.items())
+    (output/'deployment.env.fragment').write_text(fragment)
     (output/'android-deployment.properties.example').write_text(
-        f'server.origin=https://{host}\nserver.certificate={pem}\nmaps.tiles=\n')
+        '# Copy to android/deployment.properties for a connecting build.\n'
+        f'server.origin=https://{host}\n'
+        '# Use the public PEM for self-signed HTTPS or a private CA; leave blank for public trust.\n'
+        f'server.certificate={pem}\n'
+        '# Optional HTTPS XYZ template with {z}, {x}, and {y}. Blank disables tiles.\n'
+        'maps.tiles=\n')
     for template in (ROOT/'operations/systemd').glob('*.example'):
         text = template.read_text().replace('User=munassiq', 'User='+args.user)
         text = text.replace('WorkingDirectory=/absolute/path/munassiq', 'WorkingDirectory='+str(ROOT).replace('%', '%%'))

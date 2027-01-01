@@ -9,8 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
@@ -48,13 +48,59 @@ internal fun ListingDetail(
     listing: Listing, categories: List<Category>, view: TelegramView, now: Instant, unpublished: Boolean, canEdit: Boolean,
     preferences: TelegramPreferences, preferenceVersion: Int, onPreference: () -> Unit, onBookmark: () -> Unit,
     onEdit: () -> Unit, onDuplicate: () -> Unit, onRemove: () -> Unit, load: suspend (MapPin) -> ImageBitmap?,
-    open: (String) -> Unit, launch: (Intent, Intent?) -> Unit, copy: (String, Int) -> Unit, share: (String) -> Unit
+    open: (String) -> Unit, launch: (Intent, Intent?) -> Unit, copy: (String, Int) -> Unit, share: (String) -> Unit,
+    changedAt: Instant? = null
 ) {
     val context = LocalContext.current
     val saved = listing.id in view.workspace.bookmarks
     val event = listing.kind == ListingKind.EVENT
     val pin = listing.mapPin
     val online = listing.isOnlineOnly()
+    var shareOptions by rememberSaveable(listing.id) { mutableStateOf(false) }
+    var includeContacts by rememberSaveable(listing.id) { mutableStateOf(false) }
+    var includeLinks by rememberSaveable(listing.id) { mutableStateOf(false) }
+    var reportOpen by rememberSaveable(listing.id) { mutableStateOf(false) }
+    var reportText by rememberSaveable(listing.id) { mutableStateOf("") }
+    val eventLinks = listOf(listing.online, listing.registration, listing.pdf).filter(String::isNotBlank).distinct()
+    fun shareListing() {
+        val time = listing.start?.let {
+            catalogEventTime(context, it, listing.end, catalogZone, dayOnOwnLine = false) +
+                " · " + context.getString(R.string.tg_damascus)
+        }.orEmpty()
+        val contacts = listing.contactLinks.takeIf { includeContacts && !unpublished }.orEmpty()
+        val links = eventLinks.takeIf { includeLinks && !unpublished }.orEmpty()
+        share((listOf(listing.title, time, listing.location, pin?.link.orEmpty()) + contacts + links)
+            .filter(String::isNotBlank).distinct().joinToString("\n"))
+    }
+    if (shareOptions) AlertDialog(
+        onDismissRequest = { shareOptions = false },
+        title = { Text(stringResource(R.string.share)) },
+        text = {
+            Column {
+                if (listing.contactLinks.isNotEmpty()) ToggleRow(stringResource(R.string.tg_share_contacts), includeContacts) { includeContacts = it }
+                if (eventLinks.isNotEmpty()) ToggleRow(stringResource(R.string.tg_share_event_links), includeLinks) { includeLinks = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { shareOptions = false; shareListing() }) { Text(stringResource(R.string.share)) } },
+        dismissButton = { TextButton(onClick = { shareOptions = false }) { Text(stringResource(R.string.cancel)) } }
+    )
+    if (reportOpen && !unpublished) AlertDialog(
+        onDismissRequest = { reportOpen = false },
+        title = { Text(stringResource(R.string.tg_report_listing)) },
+        text = {
+            CatalogField(stringResource(R.string.tg_report_details), reportText,
+                { reportText = it.take(1000) }, singleLine = false, minLines = 3)
+        },
+        confirmButton = {
+            TextButton(enabled = reportText.isNotBlank(), onClick = {
+                share(listOf(context.getString(R.string.tg_report_listing), listing.title, listing.location,
+                    context.getString(R.string.tg_report_reference, listing.id), reportText.trim())
+                    .filter(String::isNotBlank).joinToString("\n"))
+                reportOpen = false
+            }) { Text(stringResource(R.string.share)) }
+        },
+        dismissButton = { TextButton(onClick = { reportOpen = false }) { Text(stringResource(R.string.cancel)) } }
+    )
     fun directions() {
         val target = pin ?: return
         val coordinates = "${target.latitudeText},${target.longitudeText}"
@@ -71,16 +117,20 @@ internal fun ListingDetail(
         if (unpublished) StatusPill(stringResource(R.string.tg_unpublished), tone = Tone.Warning)
         else if (listing.isOngoing(now)) StatusPill(stringResource(R.string.tg_ongoing), tone = Tone.Success)
         listing.start?.let { TelegramHijriCaption(it.atZone(catalogZone).toLocalDate()) }
+        if (!unpublished && changedAt != null) {
+            val date = catalogCalendarDate(changedAt.atZone(catalogZone).toLocalDate(), LocalConfiguration.current.locales[0])
+            Text(stringResource(R.string.tg_listing_change_seen, date), style = MaterialTheme.typography.labelMedium)
+        }
     }
     val start = listing.start
     CatalogListingActions {
         CatalogSecondaryAction(Glyph.SHARE, stringResource(R.string.share)) {
-            val time = start?.let {
-                catalogEventTime(context, it, listing.end, catalogZone, dayOnOwnLine = false) +
-                    " · " + context.getString(R.string.tg_damascus)
-            }.orEmpty()
-            share(listOf(listing.title, time, listing.location, pin?.link.orEmpty()).filter(String::isNotBlank).joinToString("\n"))
+            includeContacts = false
+            includeLinks = false
+            if (!unpublished && (listing.contactLinks.isNotEmpty() || eventLinks.isNotEmpty())) shareOptions = true
+            else shareListing()
         }
+        if (!unpublished) CatalogSecondaryAction(Glyph.ALERT, stringResource(R.string.tg_report_listing)) { reportOpen = true }
         if (event && start != null) CatalogSecondaryAction(Glyph.EVENTS, stringResource(R.string.add_calendar)) {
             launch(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                 .putExtra(CalendarContract.Events.TITLE, listing.title)
