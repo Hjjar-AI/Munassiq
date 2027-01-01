@@ -47,18 +47,25 @@ Add **Next saved event** or **Upcoming events** from the Android launcher. The s
 widget shows one event and its reminder time when available. The upcoming widget
 shows the next two events. Both use the last published catalog saved on the device.
 Android schedules updates around 8 a.m. and 6 p.m. in phone time and can deliver them
-later. Event times use Damascus time. The widgets follow the app’s appearance
-settings. Tap **Refresh** at the top left to fetch the latest Telegram catalog
+later. An event that has started stays, marked **Ongoing**, until it ends. Widgets
+also redraw after changes in the app and around a shown event’s start or end. Event times use Damascus time. The widgets follow the app’s appearance
+settings; with **System** on Android 12 or later, they switch with the phone.
+Tap an event card to open that event. Tap **Refresh** at the top left to fetch the latest Telegram catalog
 in Live or refresh from the fictional catalog in Demo. A failed manual refresh
 keeps the saved widget data and offers **Retry**.
 
 Saving a listing gives a short vibration when Android touch feedback is on.
 New notification categories start with vibration enabled. For existing categories,
 open **You → Settings → Notifications → Android notification settings**.
-Enable **Ring for saved-event reminders** in Notifications for a brief call-style
-alert. Choose **Mellow ring** (the default), **Classic phone**, or **Soft chime**.
+Enable **Ring for saved-event reminders** in Notifications for a call-style
+alert that plays the ringtone five times. Choose **Mellow ring** (the default), **Classic phone**, or **Soft chime**.
 Android’s ring, vibrate, and silent modes still apply. **Send test notification**
 previews the current choice.
+
+On Android 12 or later, reminder settings can show **Allow on-time reminders**.
+Allowing exact alarms gets reminders to you on time. A battery-friendly alarm is
+always scheduled as a backup, and without access it is the only one, so reminders
+can arrive late or be skipped if the event has already started.
 
 ## Recover or move a catalog
 
@@ -78,7 +85,7 @@ previews the current choice.
   and Services can be filtered by service type.
 - Details show the last listing change this device saw in a verified publication.
   Share starts with the title, date, and location. Add published contacts or event
-  links explicitly. **Report incorrect information** prepares a text report for
+  links explicitly. **Report incorrect information** (the flag icon) prepares a text report for
   the reader to share with their chosen recipient.
 - Admin settings show today's effective rota and later dated overrides. Live
   admins can opt into best-effort turn alerts. Encrypted workspace files and their

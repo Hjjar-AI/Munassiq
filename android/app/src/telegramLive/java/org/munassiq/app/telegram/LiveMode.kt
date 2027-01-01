@@ -102,6 +102,7 @@ private class LiveMode(private val context: Context) : TelegramMode {
 
     override fun updateNotifications() {
         syncTelegramNotifications(context, session.state)
+        runCatching { CatalogWidgets.render(context) }
     }
 
     override fun markEventsShown(snapshot: Snapshot) {

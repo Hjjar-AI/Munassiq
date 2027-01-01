@@ -27,6 +27,7 @@ import java.util.concurrent.Executor
 private const val workTag = "telegram-catalog"
 private const val alertsWork = "telegram-catalog-alerts"
 private const val reminderAction = "org.munassiq.telegram.DELIVER_REMINDER"
+private const val exactReminderRequest = 1
 
 private fun workerState(context: Context) = context.getSharedPreferences("telegram-work", Context.MODE_PRIVATE)
 
@@ -82,6 +83,8 @@ internal fun syncTelegramNotifications(
     val previous = persisted.getStringSet("reminder-ids", emptySet()).orEmpty().toSet()
     val active = mutableSetOf<String>()
     val changes = persisted.edit()
+    val alarms = context.getSystemService(AlarmManager::class.java)
+    val exact = canUseExactAlarms(context)
     for (listing in snapshot.listings) {
         val offset = desired[listing.id] ?: continue
         val start = listing.start ?: continue
@@ -90,6 +93,12 @@ internal fun syncTelegramNotifications(
         val id = listing.id
         val fingerprint = "$project:$id:$at:$start"
         active += id
+        // An on-time alarm on top of the battery-friendly one below, which stays as the backup.
+        // Delivery is recorded, so whichever arrives second does nothing.
+        if (exact && at > now) runCatching {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toEpochMilli(),
+                reminderAlarm(context, id, exactReminderRequest, project, start, offset))
+        }
         val unchanged = persisted.getString("reminder:$id", null) == fingerprint
         val delivered = persisted.getString("delivered:$id", null) == "$project:$start:$offset"
         val restoreMissed = restoreOverdue && unchanged && !delivered
@@ -100,12 +109,8 @@ internal fun syncTelegramNotifications(
             changes.remove("reminder:$id")
             continue
         }
-        val intent = reminderIntent(context, id).putExtra("project", project)
-            .putExtra("start", start.toString()).putExtra("offset", offset)
-        val alarm = requireNotNull(PendingIntent.getBroadcast(context, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_UPDATE_CURRENT))
-        context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,
-            maxOf(now, at).toEpochMilli(), alarm)
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, maxOf(now, at).toEpochMilli(),
+            reminderAlarm(context, id, 0, project, start, offset))
         changes.putString("reminder:$id", fingerprint)
     }
     for (id in previous - active) {
@@ -174,12 +179,21 @@ private fun syncTurnAlert(context: Context, workspace: Workspace, now: Instant, 
 private fun reminderIntent(context: Context, id: String) = Intent(context, TelegramReminderReceiver::class.java)
     .setAction(reminderAction).setData(Uri.Builder().scheme("munassiq-reminder").appendPath(id).build())
 
-internal fun pendingReminderAlarm(context: Context, id: String): PendingIntent? =
-    PendingIntent.getBroadcast(context, 0, reminderIntent(context, id),
+private fun reminderAlarm(
+    context: Context, id: String, request: Int, project: String, start: Instant, offset: Int
+): PendingIntent {
+    val intent = reminderIntent(context, id).putExtra("project", project)
+        .putExtra("start", start.toString()).putExtra("offset", offset)
+    return requireNotNull(PendingIntent.getBroadcast(context, request, intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_UPDATE_CURRENT))
+}
+
+internal fun pendingReminderAlarm(context: Context, id: String, request: Int = 0): PendingIntent? =
+    PendingIntent.getBroadcast(context, request, reminderIntent(context, id),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_NO_CREATE)
 
 private fun cancelReminderAlarm(context: Context, id: String) {
-    pendingReminderAlarm(context, id)?.let {
+    for (request in listOf(0, exactReminderRequest)) pendingReminderAlarm(context, id, request)?.let {
         context.getSystemService(AlarmManager::class.java).cancel(it)
         it.cancel()
     }
@@ -201,7 +215,8 @@ class TelegramReminderReceiver : BroadcastReceiver() {
         val manager = WorkManager.getInstance(context)
         val request = OneTimeWorkRequestBuilder<TelegramWorker>().addTag(workTag)
         val operation = when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED ->
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
                 manager.enqueueUniqueWork("telegram-restore-alarms", ExistingWorkPolicy.KEEP,
                     request.setInputData(workDataOf("restore" to true)).build())
             reminderAction -> {

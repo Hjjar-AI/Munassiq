@@ -12,6 +12,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.ui.graphics.toArgb
@@ -23,6 +24,7 @@ import org.munassiq.app.R
 import org.munassiq.app.ui.CatalogThemeMode
 import org.munassiq.app.ui.catalogEventTime
 import org.munassiq.app.withDisplayLanguage
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
@@ -44,7 +46,7 @@ abstract class CatalogWidgetProvider(private val saved: Boolean) : AppWidgetProv
                 }
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> CatalogWidgets.schedule(context)
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> updateInBackground(context)
             else -> super.onReceive(context, intent)
         }
     }
@@ -52,11 +54,10 @@ abstract class CatalogWidgetProvider(private val saved: Boolean) : AppWidgetProv
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
         updateInBackground(context, mapOf(saved to ids))
 
-    override fun onDisabled(context: Context) = CatalogWidgets.schedule(context)
+    override fun onDisabled(context: Context) = updateInBackground(context)
 
     private fun updateInBackground(context: Context, targets: Map<Boolean, IntArray>? = null) =
         runInBackground(context) { app ->
-            CatalogWidgets.schedule(app)
             CatalogWidgets.render(app, targets)
         }
 
@@ -84,7 +85,8 @@ internal object CatalogWidgets {
         false to manager.getAppWidgetIds(ComponentName(context, UpcomingEventsWidget::class.java))
     )
 
-    fun schedule(context: Context) {
+    /** [events] are the ones on show, and [now] is the catalog's clock, which the demo moves by hand. */
+    fun schedule(context: Context, events: List<Listing> = emptyList(), now: Instant = Instant.now()) {
         val manager = AppWidgetManager.getInstance(context) ?: return
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = Intent(context, UpcomingEventsWidget::class.java).setAction(refreshAction)
@@ -98,17 +100,24 @@ internal object CatalogWidgets {
         }
         val alarm = PendingIntent.getBroadcast(context, 0, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val refresh = nextWidgetRefresh(Instant.now(), ZoneId.systemDefault())
+        val real = Instant.now()
+        val daily = nextWidgetRefresh(real, ZoneId.systemDefault())
+        // Measured from the catalog's clock, so a demo time in the past cannot make the alarm fire in a loop.
+        val change = nextWidgetChange(events, now)?.let { real.plus(Duration.between(now, it)) }?.takeIf { it < daily }
         // A non-waking, inexact alarm avoids running the app just to refresh the launcher.
-        alarms.setWindow(AlarmManager.RTC, refresh.toEpochMilli(), 90 * 60_000L, alarm)
+        alarms.setWindow(AlarmManager.RTC, (change ?: daily).toEpochMilli(),
+            (if (change != null) 10 else 90) * 60_000L, alarm)
     }
 
     fun render(context: Context, targets: Map<Boolean, IntArray>? = null, refreshFailed: Boolean = false) = synchronized(renderLock) {
         val manager = AppWidgetManager.getInstance(context) ?: return@synchronized
         val destinations = targets ?: ids(context, manager)
-        if (destinations.values.all { it.isEmpty() }) return@synchronized
+        if (destinations.values.all { it.isEmpty() }) return@synchronized schedule(context)
         val cached = runCatching { readWidgetWorkspace(context) }.getOrNull()
-        update(context, manager, destinations, cached?.first, cached?.second ?: Instant.now(), refreshFailed = refreshFailed)
+        val now = cached?.second ?: Instant.now()
+        update(context, manager, destinations, cached?.first, now, refreshFailed = refreshFailed)
+        val shown = cached?.first?.let { widgetEvents(it, true, now) + widgetEvents(it, false, now) }.orEmpty()
+        schedule(context, shown, now)
     }
 
     fun clear(context: Context) = synchronized(renderLock) {
@@ -146,22 +155,29 @@ internal object CatalogWidgets {
                 saved -> R.string.tg_widget_no_saved
                 else -> R.string.tg_widget_no_upcoming
             }))
-            views.visibleText(R.id.widget_first_time, first?.start?.let {
-                catalogEventTime(words, it, null, catalogZone, dayOnOwnLine = false)
-            })
+            views.visibleText(R.id.widget_first_time, first?.let { widgetTime(words, it, now) })
             views.setViewVisibility(R.id.widget_secondary_card, if (second != null || reminder != null) View.VISIBLE else View.GONE)
             views.visibleText(R.id.widget_second, second?.title)
             views.visibleText(R.id.widget_second_time, when {
                 reminder != null -> words.getString(R.string.tg_widget_reminder_time,
                     catalogEventTime(words, reminder, null, catalogZone, dayOnOwnLine = false))
-                second?.start != null -> catalogEventTime(words, second.start, null, catalogZone, dayOnOwnLine = false)
-                else -> null
+                else -> second?.let { widgetTime(words, it, now) }
             })
-            val open = Intent(context, TelegramActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            if (saved && project != null) open.putExtra(telegramSavedUpdatesExtra, project)
-            views.setOnClickPendingIntent(R.id.widget_content, PendingIntent.getActivity(context, if (saved) 401 else 402, open,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            fun opens(code: Int, extra: String?, value: String?): PendingIntent {
+                val intent = Intent(context, TelegramActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                if (extra != null) intent.putExtra(extra, value)
+                return PendingIntent.getActivity(context, code, intent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            }
+            val home = opens(if (saved) 401 else 402, telegramSavedUpdatesExtra.takeIf { saved && project != null }, project)
+            views.setOnClickPendingIntent(R.id.widget_content, home)
+            // Each card opens its own event. A card that holds only a reminder belongs to the first one.
+            for ((card, event, code) in listOf(Triple(R.id.widget_primary_card, first, 403),
+                Triple(R.id.widget_secondary_card, second ?: first, 405))) {
+                views.setOnClickPendingIntent(card,
+                    event?.let { opens(code + (if (saved) 0 else 1), telegramListingExtra, it.id) } ?: home)
+            }
             val provider = if (saved) SavedEventsWidget::class.java else UpcomingEventsWidget::class.java
             val refresh = Intent(context, provider).setAction(manualRefreshAction).putExtra(refreshProject, project)
             views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context, 0, refresh,
@@ -190,6 +206,7 @@ internal object CatalogWidgets {
     private fun RemoteViews.applyAppTheme(context: Context) {
         val display = context.getSharedPreferences("display", Context.MODE_PRIVATE)
         val theme = CatalogThemeMode.fromPreference(display.getString("theme", null))
+        if (Build.VERSION.SDK_INT >= 31 && theme == CatalogThemeMode.SYSTEM) return followSystemTheme(context)
         val systemDark = (Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         val dark = theme.isDark(systemDark)
@@ -219,6 +236,30 @@ internal object CatalogWidgets {
         setTextColor(R.id.widget_second_time, metadata)
     }
 
+    /** Hands the launcher both palettes, so it follows the phone's theme without waiting for a redraw. */
+    @RequiresApi(31)
+    private fun RemoteViews.followSystemTheme(context: Context) {
+        setInt(R.id.widget_content, "setBackgroundResource", R.drawable.telegram_widget_surface_system)
+        setInt(R.id.widget_primary_card, "setBackgroundResource", R.drawable.telegram_widget_card_system)
+        setInt(R.id.widget_secondary_card, "setBackgroundResource", R.drawable.telegram_widget_card_system)
+        fun text(light: Int, dark: Int, vararg ids: Int) = ids.forEach { setColorInt(it, "setTextColor", light, dark) }
+        val dynamic = TelegramPreferences(context).dynamicColor
+        text(if (dynamic) dynamicLightColorScheme(context).primary.toArgb() else context.getColor(R.color.telegram_widget_accent),
+            if (dynamic) dynamicDarkColorScheme(context).primary.toArgb() else context.getColor(R.color.telegram_widget_accent_dark),
+            R.id.widget_refresh, R.id.widget_heading)
+        text(context.getColor(R.color.telegram_widget_text), context.getColor(R.color.telegram_widget_text_dark),
+            R.id.widget_first, R.id.widget_second)
+        text(context.getColor(R.color.telegram_widget_metadata), context.getColor(R.color.telegram_widget_metadata_dark),
+            R.id.widget_first_time, R.id.widget_second_time)
+    }
+
+    /** An event that has started says so, and shows when it ends. */
+    private fun widgetTime(words: Context, listing: Listing, now: Instant): String? = listing.start?.let { start ->
+        val ongoing = listing.isOngoing(now)
+        val time = catalogEventTime(words, start, listing.end.takeIf { ongoing }, catalogZone, dayOnOwnLine = false)
+        if (ongoing) "${words.getString(R.string.tg_ongoing)} · $time" else time
+    }
+
     private fun RemoteViews.visibleText(id: Int, text: String?) {
         setViewVisibility(id, if (text == null) View.GONE else View.VISIBLE)
         if (text != null) setTextViewText(id, text)
@@ -238,5 +279,10 @@ internal fun nextWidgetRefresh(now: Instant, zone: ZoneId): Instant {
 
 internal fun widgetEvents(workspace: Workspace, saved: Boolean, now: Instant): List<Listing> =
     workspace.published?.listings.orEmpty().asSequence()
-        .filter { it.kind == ListingKind.EVENT && it.start?.isAfter(now) == true && (!saved || it.id in workspace.bookmarks) }
+        .filter { it.kind == ListingKind.EVENT && it.start != null && (it.end ?: it.start)?.isAfter(now) == true &&
+            (!saved || it.id in workspace.bookmarks) }
         .sortedBy { it.start }.take(if (saved) 1 else 2).toList()
+
+/** The next moment at which one of these events starts or ends. */
+internal fun nextWidgetChange(events: List<Listing>, now: Instant): Instant? =
+    events.flatMap { listOfNotNull(it.start, it.end) }.filter { it > now }.minOrNull()

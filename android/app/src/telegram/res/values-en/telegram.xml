@@ -351,7 +351,6 @@
   <string name="tg_opens_on">Opens %1$s at %2$s</string>
   <string name="tg_view_lecture_pdf">View lecture PDF</string>
   <string name="tg_view_pdf">View PDF</string>
-  <string name="tg_registration_unavailable">Registration unavailable</string>
   <string name="tg_catalog_offline">Offline · saved catalog</string>
   <string name="tg_catalog_stale">Refresh needed · last verified %1$s</string>
   <string name="tg_address_copied">Address copied</string>
@@ -391,7 +390,13 @@
   <string name="tg_widget_refreshing">Refreshing…</string>
   <string name="tg_widget_refresh_failed">Could not refresh the catalog. Retry.</string>
   <string name="tg_reminder_ringing">Ring for saved-event reminders</string>
-  <string name="tg_reminder_ringing_hint">A call-style alert with a brief ring. In vibrate mode, the phone only vibrates.</string>
+  <string name="tg_exact_alarms">Allow on-time reminders</string>
+  <string name="tg_remove_filter">Remove filter: %1$s</string>
+  <string name="tg_widget_sample_event">Family medicine workshop</string>
+  <string name="tg_widget_sample_event_2">Scientific lecture</string>
+  <string name="tg_widget_sample_time">Thursday · 6:00 PM</string>
+  <string name="tg_exact_alarms_hint">Battery saving can delay reminders. Allow exact alarms in Android settings to get them on time.</string>
+  <string name="tg_reminder_ringing_hint">A call-style alert that rings five times. In vibrate mode, the phone only vibrates.</string>
   <string name="tg_reminder_call_title">Reminder call · %1$s</string>
   <string name="tg_dismiss_reminder">Dismiss alert</string>
   <string name="tg_open_reminder_event">Open event</string>

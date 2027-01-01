@@ -20,7 +20,7 @@ import org.munassiq.app.ui.*
 internal enum class AccessSection(val title: Int, val glyph: Glyph) {
     APPEARANCE(R.string.tg_settings_appearance, Glyph.THEME),
     NOTIFICATIONS(R.string.tg_settings_notifications, Glyph.BELL),
-    ADMIN(R.string.tg_admin_tools, Glyph.CLOCK),
+    ADMIN(R.string.tg_admin_tools, Glyph.DASHBOARD),
     BACKUP(R.string.tg_invites_backup, Glyph.LOCK),
     SWITCH(R.string.tg_switch_catalog, Glyph.LINK),
     SUPPORT(R.string.tg_settings_support, Glyph.INFO)
@@ -104,7 +104,7 @@ private fun AppearanceSettings(scope: SettingsScope, theme: String, onLanguage: 
             CatalogWidgets.updateTheme(context)
             scope.onPreference()
         }
-        CatalogClockSetting()
+        CatalogClockSetting(scope.onPreference)
         ToggleRow(stringResource(R.string.tg_hijri), appearance.second) {
             preferences.hijri = it
             scope.onPreference()

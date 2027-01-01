@@ -29,7 +29,7 @@ enum class Glyph(val directional: Boolean = false) {
     EVENTS, SERVICES, MAP, REGISTRATIONS, SETTINGS, BACK(true), FORWARD(true), BACKWARD(true), CHEVRON_DOWN, CLOSE,
     PLUS, MINUS, CHECK, SEARCH, CLOCK, SHARE, COPY, LINK, DOWNLOAD, EDIT, INFO, ALERT, USER, TAG, EYE,
     EYE_OFF, POLICIES, REQUESTS, DASHBOARD, FILTER, BELL, GLOBE, THEME, LOGOUT(true), TRASH, VERIFIED, MAIL,
-    LOCK, PHONE, HEART, HEART_FILLED, STAR
+    LOCK, PHONE, HEART, HEART_FILLED, STAR, FLAG
 }
 
 /** Decorative icon; the text beside it provides the accessible label. */
@@ -167,6 +167,10 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color, unit: Float, stroke:
             if (glyph == Glyph.HEART_FILLED) drawPath(it, color) else drawPath(it, color, style = stroke)
         }
         Glyph.STAR -> star?.let { drawPath(it, color, style = stroke) }
+        Glyph.FLAG -> {
+            line(6f, 3f, 6f, 21f); line(6f, 4f, 18f, 4f); line(18f, 4f, 15f, 8.5f)
+            line(15f, 8.5f, 18f, 13f); line(18f, 13f, 6f, 13f)
+        }
     }
 }
 

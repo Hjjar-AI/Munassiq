@@ -1,0 +1,5 @@
+<resources>
+    <!-- Widget backgrounds for the System theme: the launcher picks these or the values-night ones. -->
+    <item name="telegram_widget_surface_system" type="drawable">@drawable/telegram_widget_surface</item>
+    <item name="telegram_widget_card_system" type="drawable">@drawable/telegram_widget_card</item>
+</resources>

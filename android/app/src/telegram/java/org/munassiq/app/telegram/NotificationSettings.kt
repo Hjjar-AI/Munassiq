@@ -1,8 +1,13 @@
 package org.munassiq.app.telegram
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.*
@@ -15,6 +20,10 @@ import androidx.core.content.ContextCompat
 import org.munassiq.app.R
 import org.munassiq.app.ui.*
 
+/** Before Android 12 no access is needed; after that the person grants it in Android settings. */
+internal fun canUseExactAlarms(context: Context) =
+    Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
 /** Reminders for saved events, and checks for new ones. */
 @Composable
 internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
@@ -26,6 +35,9 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
     val ringtone = remember(scope.version) { prefs.reminderRingtone }
     val favoriteReminder = remember(snapshot.project, scope.version) { prefs.favoriteReminder(snapshot.project) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scope.onPreference() }
+    // Coming back from Android settings reschedules reminders and redraws this screen.
+    val exactAccess = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { scope.onPreference() }
+    val exact = remember(scope.version) { canUseExactAlarms(context) }
     var testResult by rememberSaveable { mutableStateOf<Int?>(null) }
     fun sendTest() {
         testResult = if (postTelegramTestNotification(context)) R.string.tg_test_notification_sent
@@ -49,10 +61,21 @@ internal fun NotificationSettings(scope: SettingsScope, snapshot: Snapshot) {
                 if (minutes != null && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+        if (Build.VERSION.SDK_INT >= 31 && !scope.view.demo && !exact) {
+            GroupCardBody { Text(stringResource(R.string.tg_exact_alarms_hint), style = MaterialTheme.typography.bodySmall) }
+            ActionRow(Glyph.BELL, stringResource(R.string.tg_exact_alarms)) {
+                // Some phones lack this screen; reminders then keep using the backup alarm.
+                runCatching {
+                    exactAccess.launch(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        Uri.parse("package:${context.packageName}")))
+                }
+            }
+        }
         ToggleRow(stringResource(R.string.tg_reminder_ringing), ringing, subtitle = stringResource(R.string.tg_reminder_ringing_hint)) {
             prefs.reminderRinging = it
             testResult = null
             scope.onPreference()
+            if (it && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (ringing) GroupCardBody {
             TelegramChoice(stringResource(R.string.tg_reminder_ringtone),

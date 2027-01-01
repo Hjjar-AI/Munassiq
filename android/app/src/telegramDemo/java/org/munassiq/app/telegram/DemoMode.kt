@@ -63,7 +63,10 @@ private class DemoMode(private val context: Context) : TelegramMode {
     }
 
     private fun clock() = Instant.ofEpochSecond(preferences.getLong("clock", sampleTime.epochSecond))
-    override fun updateNotifications() = notifications.sync(session.state, clock())
+    override fun updateNotifications() {
+        notifications.sync(session.state, clock())
+        runCatching { CatalogWidgets.render(context) }
+    }
 
     private fun seed() {
         val strings = context.withDisplayLanguage(westernDigits = true).resources

@@ -1,6 +1,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/tg_widget_upcoming"
     android:initialLayout="@layout/telegram_event_widget"
+    android:previewLayout="@layout/telegram_widget_preview_upcoming"
     android:minWidth="180dp"
     android:minHeight="176dp"
     android:targetCellWidth="3"

@@ -45,12 +45,13 @@ private fun clockPreferences(context: Context) = context.getSharedPreferences("d
 internal fun uses24HourClock(context: Context): Boolean = clockPreferences(context).getBoolean(clockFormatKey, false)
 
 @Composable
-internal fun CatalogClockSetting() {
+internal fun CatalogClockSetting(onChange: () -> Unit = {}) {
     val context = LocalContext.current
     var use24Hours by remember(context) { mutableStateOf(uses24HourClock(context)) }
     ToggleRow(stringResource(R.string.use_24_hour_clock), use24Hours) { enabled ->
         clockPreferences(context).edit().putBoolean(clockFormatKey, enabled).apply()
         use24Hours = enabled
+        onChange()
     }
 }
 

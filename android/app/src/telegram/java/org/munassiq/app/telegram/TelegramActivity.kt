@@ -72,6 +72,7 @@ class TelegramActivity : ComponentActivity() {
                     if (!isFinishing && !isDestroyed) recreate()
                 }) { language ->
                     getSharedPreferences("display", MODE_PRIVATE).edit().putString("language", language).apply()
+                    telegramModel.preferencesChanged() // Redraws the widgets in the new language.
                     recreate()
                 }
             }

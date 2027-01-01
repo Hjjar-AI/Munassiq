@@ -19,7 +19,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -35,7 +40,7 @@ import java.time.temporal.ChronoUnit
 internal const val telegramCatalogListTag = "telegram-catalog-list"
 internal const val telegramCatalogFilterSheetTag = "telegram-catalog-filter-sheet"
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun TelegramCatalogList(
     view: TelegramView, kind: ListingKind, turn: Turn?, now: Instant, trusted: Boolean, draft: Draft?,
@@ -87,6 +92,17 @@ internal fun TelegramCatalogList(
         serviceType = null
         if (event && archiveVisible) onArchive(false)
     }
+    // One chip for each filter in use; tapping it removes just that one.
+    val activeFilters = buildList<Pair<String, () -> Unit>> {
+        if (event && archiveVisible) add(stringResource(R.string.archive) to { onArchive(false) })
+        if (period != "all") add(stringResource(if (period == "today") R.string.tg_today else R.string.tg_this_week) to { period = "all" })
+        categories?.firstOrNull { it.id == validCategory }?.let { add(it.name to { category = "" }) }
+        if (filter.cityKey.isNotEmpty()) add(city to { city = "" })
+        serviceType?.let { add(stringResource(it.labelId()) to { serviceType = null }) }
+        if (openNow) add(stringResource(R.string.tg_open_now) to { openNow = false })
+        if (hasMap) add(stringResource(R.string.tg_has_map) to { hasMap = false })
+        if (savedOnly) add(stringResource(R.string.tg_saved) to { savedOnly = false })
+    }
     val refreshLabel = stringResource(R.string.tg_kb_refresh)
     val pending = workspace.attempt != null || workspace.move != null
     CatalogPullToRefresh(isRefreshing = view.refreshing, onRefresh = onRefresh,
@@ -129,6 +145,19 @@ internal fun TelegramCatalogList(
                         }
                         if (categoryRemoved) InlineBanner(stringResource(R.string.tg_category_filter_removed), Tone.Info,
                             onDismiss = { categoryRemoved = false }, live = true)
+                        if (activeFilters.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((label, remove) in activeFilters) {
+                                val description = stringResource(R.string.tg_remove_filter, label)
+                                InputChip(selected = false, onClick = remove, label = { Text(label) },
+                                    trailingIcon = { AppGlyph(Glyph.CLOSE, Modifier.size(16.dp)) },
+                                    // Replaced, so the chip is not mistaken for the switch of the same name.
+                                    modifier = Modifier.clearAndSetSemantics {
+                                        contentDescription = description
+                                        role = Role.Button
+                                        onClick { remove(); true }
+                                    })
+                            }
+                        }
                         if (onNewListing != null || filterCount > 0) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (onNewListing != null) Button(onClick = onNewListing, enabled = canCreateDraft && !view.busy,

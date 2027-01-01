@@ -124,13 +124,6 @@ internal fun ListingDetail(
     }
     val start = listing.start
     CatalogListingActions {
-        CatalogSecondaryAction(Glyph.SHARE, stringResource(R.string.share)) {
-            includeContacts = false
-            includeLinks = false
-            if (!unpublished && (listing.contactLinks.isNotEmpty() || eventLinks.isNotEmpty())) shareOptions = true
-            else shareListing()
-        }
-        if (!unpublished) CatalogSecondaryAction(Glyph.ALERT, stringResource(R.string.tg_report_listing)) { reportOpen = true }
         if (event && start != null) CatalogSecondaryAction(Glyph.EVENTS, stringResource(R.string.add_calendar)) {
             launch(Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
                 .putExtra(CalendarContract.Events.TITLE, listing.title)
@@ -139,6 +132,14 @@ internal fun ListingDetail(
                 .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.toEpochMilli())
                 .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, (listing.end ?: start.plusSeconds(3600)).toEpochMilli()), null)
         }
+        CatalogSecondaryAction(Glyph.SHARE, stringResource(R.string.share)) {
+            includeContacts = false
+            includeLinks = false
+            if (!unpublished && (listing.contactLinks.isNotEmpty() || eventLinks.isNotEmpty())) shareOptions = true
+            else shareListing()
+        }
+        // Reporting is rare, so it is only an icon at the end of the row.
+        if (!unpublished) GlyphAction(Glyph.FLAG, R.string.tg_report_listing) { reportOpen = true }
     }
     val project = view.workspace.connection?.project
     if (saved && !unpublished && project != null && event && listing.start?.isAfter(now) == true) {

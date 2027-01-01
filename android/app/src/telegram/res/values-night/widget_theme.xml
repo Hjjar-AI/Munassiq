@@ -1,0 +1,4 @@
+<resources>
+    <item name="telegram_widget_surface_system" type="drawable">@drawable/telegram_widget_surface_dark</item>
+    <item name="telegram_widget_card_system" type="drawable">@drawable/telegram_widget_card_dark</item>
+</resources>

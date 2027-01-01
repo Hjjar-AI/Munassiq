@@ -265,6 +265,10 @@
     <string name="tg_already_connected">هذا الجهاز متصل بدليل بالفعل. راجع بيانات الجهاز في الإعدادات قبل الاتصال بدليل آخر.</string>
   <string name="tg_filters">تصفية</string>
   <string name="tg_filters_count">تصفية (%1$d)</string>
+  <string name="tg_remove_filter">إزالة التصفية: %1$s</string>
+  <string name="tg_widget_sample_event">ورشة طب الأسرة</string>
+  <string name="tg_widget_sample_event_2">محاضرة علمية</string>
+  <string name="tg_widget_sample_time">الخميس · 6:00 م</string>
   <string name="tg_clear_filters">مسح عوامل التصفية</string>
   <string name="tg_verified_at">تم التحقق · %1$s</string>
   <string name="tg_just_now">الآن</string>
@@ -375,7 +379,6 @@
   <string name="tg_opens_on">يفتح %1$s الساعة %2$s</string>
   <string name="tg_view_lecture_pdf">عرض ملف المحاضرة (PDF)</string>
   <string name="tg_view_pdf">عرض ملف PDF</string>
-  <string name="tg_registration_unavailable">التسجيل غير متاح</string>
   <string name="tg_catalog_offline">غير متصل · بيانات محفوظة</string>
   <string name="tg_catalog_stale">تحتاج إلى تحديث · آخر تحقق %1$s</string>
   <string name="tg_address_copied">تم نسخ العنوان</string>
@@ -427,7 +430,9 @@
   <string name="tg_widget_refreshing">جارٍ التحديث…</string>
   <string name="tg_widget_refresh_failed">تعذّر تحديث الدليل. حاول مجددًا.</string>
   <string name="tg_reminder_ringing">رنين تذكيرات الفعاليات المحفوظة</string>
-  <string name="tg_reminder_ringing_hint">تنبيه شبيه بالمكالمة برنين قصير. في وضع الاهتزاز، يهتز الهاتف فقط.</string>
+  <string name="tg_exact_alarms">السماح بالتذكير في موعده</string>
+  <string name="tg_exact_alarms_hint">قد يؤخّر توفير البطارية التذكيرات. اسمح بالمنبّهات الدقيقة من إعدادات أندرويد لتصلك في موعدها.</string>
+  <string name="tg_reminder_ringing_hint">تنبيه شبيه بالمكالمة يرنّ خمس مرات. في وضع الاهتزاز، يهتز الهاتف فقط.</string>
   <string name="tg_reminder_call_title">اتصال تذكير · %1$s</string>
   <string name="tg_dismiss_reminder">إغلاق التنبيه</string>
   <string name="tg_open_reminder_event">فتح الفعالية</string>

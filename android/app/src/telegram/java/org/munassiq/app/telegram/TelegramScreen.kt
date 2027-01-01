@@ -383,9 +383,8 @@ internal fun TelegramScreen(
                                     CatalogImportScreen(names, onSave = { model.saveImportedListings(current.project, it) },
                                         onSaved = { navigator.jump(TelegramPage.REVIEW) })
                                 }
-                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(gap = 10.dp, bottom = if (listing.kind != ListingKind.EVENT && listing.registration.isBlank()) null else ({
-                                    if (listing.registration.isBlank()) DisabledReason(stringResource(R.string.tg_registration_unavailable))
-                                    else Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                TelegramPage.DETAILS -> if (listing != null && current != null && draftBase != null) TelegramPane(gap = 10.dp, bottom = if (listing.registration.isBlank()) null else ({
+                                    Button(onClick = { open(listing.registration) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                                         AppGlyph(Glyph.LINK, Modifier.size(18.dp))
                                         Spacer(Modifier.width(8.dp))
                                         Text(stringResource(R.string.tg_registration_action))
