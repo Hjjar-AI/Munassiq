@@ -33,6 +33,7 @@ import java.time.format.DecimalStyle
 import java.time.temporal.ChronoUnit
 
 internal const val telegramCatalogListTag = "telegram-catalog-list"
+internal const val telegramCatalogFilterSheetTag = "telegram-catalog-filter-sheet"
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -231,7 +232,7 @@ private fun FilterSheet(
     onArchive: (Boolean) -> Unit, onClear: () -> Unit, onChange: (CatalogFilter) -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onClose) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(CatalogGutter),
+        Column(Modifier.testTag(telegramCatalogFilterSheetTag).fillMaxWidth().verticalScroll(rememberScrollState()).padding(CatalogGutter),
             verticalArrangement = Arrangement.spacedBy(CatalogGap)) {
             SectionHeader(stringResource(R.string.tg_filters))
             if (archive != null) {

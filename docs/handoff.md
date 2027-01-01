@@ -11,10 +11,11 @@ open for the Django edition, Telegram Live, and Demo. The active branch is
 `Final`. The two agent commits entered its history through merge `9dd39d9`
 with reviewed files from `97bc628`.
 
-The review integration passed 202 Django tests, 17 repository script tests, and
-the local source checks. Earlier Android evidence at `1a52986` included workflow
-02 review and workflow 03 on API 24/35. Later source changes still need Android
-compile, lint, and device runs. [Evidence and earlier checkpoints](history/handoff-2026-12-31.md)
+On `332671e`, repository checks, Android compile/JVM tests, lint, and the Django
+suite passed. Workflow 03 found one Telegram Demo test failure on both API levels.
+The test searched for a category by text shared by the new card label and the
+filter option. The follow-up scopes the tap to the filter sheet.
+[Work log](work-log.md) · [Earlier Android evidence](history/handoff-2026-12-31.md)
 
 Production setup still needs a public endpoint, SMTP, Firebase, service activation,
 and launch content. Ship the Django server and Android update together when

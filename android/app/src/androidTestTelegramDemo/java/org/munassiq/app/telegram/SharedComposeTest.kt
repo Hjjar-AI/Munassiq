@@ -20,7 +20,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
@@ -248,7 +250,8 @@ class SharedComposeTest {
         search.performTextReplacement("")
         search.performImeAction()
         app.onNodeWithText(string(R.string.tg_filters)).performClick()
-        app.onNodeWithText(category.name).performScrollTo().performClick()
+        val filterSheet = hasAnyAncestor(hasTestTag(telegramCatalogFilterSheetTag))
+        app.onNode(filterSheet and hasText(category.name) and hasClickAction()).performScrollTo().performClick()
         app.onNodeWithText(string(R.string.close)).performScrollTo().performClick()
         app.onNodeWithText(resultCount(1)).assertExists()
 

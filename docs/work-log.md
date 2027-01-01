@@ -375,3 +375,15 @@ Use the [handoff](handoff.md) for current status and the [plan](plan.md) for ope
   with 17 repository script tests. Relative Markdown links, both CSV sheets,
   and deployment generation with a reserved example IP were checked. Android
   compile, lint, JVM, and device runs remain open for this batch.
+
+## 2027-01-01 — Hosted checks and category-filter test fix
+
+- Repository checks, Android compile/JVM, Android lint, and the Django suite
+  passed on `332671e`. [Repository](https://github.com/Hjjar-AI/Munassiq/actions/runs/53109876601) ·
+  [Android review](https://github.com/Hjjar-AI/Munassiq/actions/runs/53109884050) ·
+  [Lint](https://github.com/Hjjar-AI/Munassiq/actions/runs/53109892007) ·
+  [Django](https://github.com/Hjjar-AI/Munassiq/actions/runs/53109880340)
+- Both Telegram Demo emulator runs stopped at the category-filter selection,
+  with 50 of 51 tests passing on each API. The category name is now also shown
+  on the listing card. The test targets the clickable option in the filter
+  sheet. [Emulator failure](https://github.com/Hjjar-AI/Munassiq/actions/runs/53109888216)
