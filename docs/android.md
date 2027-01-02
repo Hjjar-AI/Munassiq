@@ -4,6 +4,8 @@ The Android source is under `android/`. Follow [AGENTS.md](../AGENTS.md)
 for build authorization and [the handoff](handoff.md) for current CI evidence
 and acceptance status.
 
+For reusable toolchain setup and resource checks, see [Android toolchains](https://github.com/Hjjar-AI/Notes/blob/Final/android/build-and-toolchains/android-toolchains-shared-sdks-and-gradle-caches.md) and [Android string locale preflight](https://github.com/Hjjar-AI/Notes/blob/Final/tools/android/string-locales.md).
+
 ## Shared tool layout
 
 The project wrapper pins Gradle 8.14.9 and its official distribution checksum.

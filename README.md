@@ -182,10 +182,11 @@ The content-job timer examples are not activated automatically.
 - [Remaining work](docs/plan.md)
 - [Git and manual workflows](docs/git.md)
 
-## Shared references on this workstation
+<a id="shared-references-on-this-workstation"></a>
 
-The shared guide root is `/mnt/Common/General Pograming and IDE Related Guides`. Paths below start there.
+## Shared guides in Notes
 
-- Hosting and activation at `Operations/hosting.md`.
-- Database setup and restore rehearsal at `Operations/postgresql.md`.
-- Backup and restore design at `Verification and Recovery/Encrypted Backups - Format and Recovery Design.md`.
+- [Host and update a Python web app](https://github.com/Hjjar-AI/Notes/blob/Final/operations/deployment/host-and-update-python-web-app.md)
+- [Backup strategy and restore rehearsal](https://github.com/Hjjar-AI/Notes/blob/Final/operations/server-administration/backup-strategy-and-restore.md)
+- [Android development guides](https://github.com/Hjjar-AI/Notes/blob/Final/android/README.md)
+- [GitHub Actions workflow design](https://github.com/Hjjar-AI/Notes/blob/Final/git/github-actions/README.md)

@@ -4,6 +4,8 @@ The intended service account is mhmmd. The actual static IP has not been supplie
 No Nginx config, certificate, production database, system service or firewall was
 installed/activated by the implementation work. Scripts render files for review.
 
+For shared setup and terminology, see [Python application hosting](https://github.com/Hjjar-AI/Notes/blob/Final/operations/deployment/host-and-update-python-web-app.md) and [Nginx reverse proxy](https://github.com/Hjjar-AI/Notes/blob/Final/operations/nginx/nginx-reverse-proxy-practical-guide.md).
+
 ## Configuration choices
 
 | Setting | Choose before activation |

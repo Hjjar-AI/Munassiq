@@ -5,6 +5,8 @@ start services, accept uploads or include patient data. Run them as mhmmd, using
 its backend virtual environment. Six isolated integration tests, including a real disposable backup/restore drill, passed.
 No live data has been backed up or restored by this work.
 
+For general snapshot and rehearsal procedures, see [Backup strategy and restore rehearsal](https://github.com/Hjjar-AI/Notes/blob/Final/operations/server-administration/backup-strategy-and-restore.md). This guide owns the backup contents, deletion journal and activation steps for Munassiq.
+
 ## Configure storage
 
 Choose private folders on this computer, separate from the runtime. For example:

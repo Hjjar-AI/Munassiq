@@ -44,6 +44,8 @@ JSON workflow for moving a complete Telegram catalog.
 `kind` و`title` واستخدم أسماء الحقول الموجودة في القالب. يُستخدم هذا
 القالب لاستيراد المسودات، ويُستخدم JSON لنقل دليل تلغرام كامل.
 
+For an offline check of a CSV against a column contract, see [Contributor CSV preflight](https://github.com/Hjjar-AI/Notes/blob/Final/tools/data-import/README.md). The Android importer applies the listing-specific validation described here.
+
 ## Instructions for contributors
 
 - In Excel, fill one row per listing. Keep the first worksheet and its column names. Use `event` or `service` in the `kind` column. In Markdown, start each entry with `## Event` or `## Service` and keep the field names from the template.
